@@ -9,6 +9,10 @@ import { researchPolicy } from "#record/config/research-policy.ts";
 import { routeLabels } from "#knowledge/labels.ts";
 import { setLink, takeLinkBack } from "#knowledge/link-fix.ts";
 import { listFindings, proposeLearning, resolveFinding, runIngest, runLint, runRevert, setMaturity } from "#knowledge/operations.ts";
+import { lookAgain } from "#knowledge/related/after-adding.ts";
+import { decideLook } from "#knowledge/related/look.ts";
+import { decideRelated } from "#knowledge/related/decide.ts";
+import { looksNow, requestsIn } from "./related-service.ts";
 import { fileAnswer } from "#knowledge/file-answer.ts";
 import { actorFor } from "#contracts/events/grammar.ts";
 import { isMarkedRestricted } from "#record/config/restricted.ts";
@@ -26,8 +30,8 @@ export function reviewAges(configDir: string): { exploratory: number; validated:
   }
 }
 
-/** `repoPath`: the product's code. Left out: the repository that the settings are in. */
-export const makeWikiPort = (repoPath?: string): WikiApi => ({
+/** `repoPath`: the product's code. Left out: the repository that the settings are in. `hostDir`: where the workshop notes what models were asked, and what that cost. */
+export const makeWikiPort = (repoPath?: string, hostDir?: string): WikiApi => ({
   ingest: async (f, vaultPath, storeDir, model, sourceSlug, sourceContent, focus, by, vault, promotion) => {
     // r34 (research.md R10): material a person confirmed at their bench — labelled with where it came from, and always at least one page.
     if (promotion && !(/^p-[0-9a-f]{10}$/.test(promotion.id) && sourceSlug === `bench/${promotion.id}` && promotion.origins.length > 0 && promotion.origins.every((o) => (ORIGINS as readonly string[]).includes(o)))) return { refused: "invalid-move", detail: "this promotion is not well formed" };
@@ -54,8 +58,17 @@ export const makeWikiPort = (repoPath?: string): WikiApi => ({
     if (vault === "workshop" && !("refused" in r) && r.commit) await commitWorkshopUpdated(f.commands, `link-${r.commit.slice(0, 12)}`, [r.page], r.commit, actorFor(by));
     return r as unknown as import("#durable/types.ts").JSON;
   },
-  revert: async (f, vaultPath, ingestUnit, by, vault, digest) => {
-    const result = await runRevert(f, vaultPath, ingestUnit, by, digest);
+  related: async (f, vaults, storeDir, resolve, key, command, by, vault) => {
+    const actor = actorFor(by), place = { f, vaults, scope: vault, storeDir }, linking = { f, vaults, storeDir, model: resolve, ...(hostDir ? { requests: requestsIn(hostDir, f.factoryId) } : {}) };
+    if (command.do === "offer") return (await looksNow(linking, vault)) as unknown as import("#durable/types.ts").JSON;
+    if (command.do === "again") return (await lookAgain(linking, vault, command.unit)) as unknown as import("#durable/types.ts").JSON;
+    if (command.do === "look" || command.do === "stop" || command.do === "go-on" || command.do === "leave") return (await decideLook(linking, vault, key, actor, command)) as unknown as import("#durable/types.ts").JSON;
+    const r = await decideRelated(place, key, actor, command);
+    if (vault === "workshop" && !("refused" in r) && r.commit) await commitWorkshopUpdated(f.commands, `related-${r.decision}`, [], r.commit, actor);
+    return r as unknown as import("#durable/types.ts").JSON;
+  },
+  revert: async (f, vaultPath, ingestUnit, by, vault, digest, links) => {
+    const result = await runRevert(f, vaultPath, ingestUnit, by, digest, links && { f, scope: vault, ...links });
     if (vault === "workshop" && !("refused" in result)) await commitWorkshopUpdated(f.commands, ingestUnit, [], result.commit, by);
     return result as unknown as Promise<import("#durable/types.ts").JSON>;
   },

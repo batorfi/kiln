@@ -80,7 +80,7 @@ test("a learning: listed, proposed once for the workshop, and a restricted one s
 const DEAD = "# Refunds\n\nIt waits while the payment is tried again. See [[lost|a map]].\n", RETRY = "# Trying again\n\nThree times.\n";
 const finds: Script = (i, n) => (i.role === "keeper" ? keeper(i, n) : said({ findings: [{ page: "pages/refunds.md", kind: "unlinked", words: "tried again", to: "pages/retry.md", text: "It speaks of trying again" }, { page: "pages/retry.md", kind: "unlinked", words: "made up", to: "refunds", text: "not so" }] }));
 const lay = (r: ActRig): void => { writeFileSync(join(r.wiki, "pages/refunds.md"), DEAD); writeFileSync(join(r.wiki, "pages/retry.md"), RETRY); git(r.wiki, "add", "-A"); git(r.wiki, "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-qm", "laid"); };
-const line = async (r: ActRig, kind: string, page: string) => (await r.acts.findings())!.find((x) => x.kind === kind && (x.page?.name === page))!;
+const line = async (r: ActRig, kind: string, page: string) => (await r.acts.findings())!.find((x) => x.kind === kind && x.page?.name === page && (kind !== "link" || x.link?.what !== "index"))!; // that the index does not name a page is a finding of the kind "link" too, and of two from one moment either can be first
 
 test("links (g13): found, shown as they would be, set by one press or in the terminal, and taken back", () => both(async (a, b) => {
   for (const r of [a, b]) { lay(r); const d = await r.done((await r.acts.lint("factory", by)).id); assert.equal(d.state, "done", d.reason); }

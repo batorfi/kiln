@@ -11,7 +11,7 @@ import { lastName, listPages, type Scope } from "./find.ts";
 import { markRestricted, routeLabels } from "./labels.ts";
 import { detectCuratorEdits, type WikiRefusal } from "./operations.ts";
 import { commitAnswerFiled } from "./store.ts";
-import { commitUnitWork, ensureVault, findCommitForUnit, readVaultFile, writeVaultFile } from "./vault.ts";
+import { commitUnitWork, ensureVault, findCommitForUnit, readVaultFile, vaultFileAt, writeVaultFile } from "./vault.ts";
 
 export interface Drawn { scope: Scope; page: string; title: string; origins: readonly Origin[] }
 export interface AnswerPage { into: Scope; question: string; answer: string; drawn: Drawn[]; by: string; model: string; restricted: boolean }
@@ -49,10 +49,10 @@ export async function fileAnswer(f: Factory, vault: string, scope: "factory" | "
   const unit = `answer-${a.session}`, path = `pages/${a.name}.md`;
   await ensureVault(vault);
   await detectCuratorEdits(f.commands, vault);
-  const why = await whyNotNamed(vault, scope, a.name, a.text);
-  if (why) return refuse(why);
   let commit = await findCommitForUnit(vault, unit);
-  if (commit && (await readVaultFile(vault, path)) !== a.text) return refuse("this answer was filed already, under another name or with other words");
+  const why = commit ? null : await whyNotNamed(vault, scope, a.name, a.text);
+  if (why) return refuse(why);
+  if (commit && (await vaultFileAt(vault, commit, path)) !== a.text) return refuse("this answer was filed already, under another name or with other words");
   if (!commit) {
     await writeVaultFile(vault, path, a.text);
     const index = (await readVaultFile(vault, "index.md")) ?? "# Index\n";

@@ -11,7 +11,7 @@
 // (`wiki.learning-recorded`), and a workshop-vault op (`wiki.workshop-updated`, mirroring `wiki.ingest-
 // completed` again, tagged `vault: "workshop"`). None of these needed a new `contentPair` — every new field is
 // either an id, a commit hash, or a list of paths, never free text.
-import { arrayOf, contentPair, entry, int, nonEmpty, obj, oneOfStr, str, strOrNull, type CatalogEntry } from "./builder.ts";
+import { arrayOf, bool, contentPair, entry, int, nonEmpty, obj, oneOfStr, str, strOrNull, type CatalogEntry } from "./builder.ts";
 
 export const knowledgeEntries: CatalogEntry[] = [
   entry("wiki.ingest-started", obj({ unit: nonEmpty, source: nonEmpty, scope: oneOfStr("factory", "workshop"), model: nonEmpty, where: oneOfStr("local", "private", "remote"), kind: oneOfStr("document") }, ["unit", "source"])), // r56 (FR-065): whose knowledge, by which model and where; `document`: a person gave it
@@ -33,4 +33,10 @@ export const knowledgeEntries: CatalogEntry[] = [
   entry("wiki.workshop-updated", obj({ unit: nonEmpty, pagesWritten: arrayOf(str), commit: strOrNull, vault: oneOfStr("workshop") }, ["unit", "pagesWritten", "vault"])),
   // r34 (BENCH-7, data-model.md §7): a person raised or lowered a page's maturity; `checkedAgainst` is a reference (code, measurement or source), required to reach "validated"
   entry("wiki.maturity-changed", obj({ page: nonEmpty, from: strOrNull, to: oneOfStr("exploratory", "validated", "decided"), checkedAgainst: strOrNull }, ["page", "from", "to"])),
+  // r64 (KNOW-7, data-model.md): relations between pages, found by a model and checked by KILN. A relation is named by its key, a digest. No text of a page and no reason is here (FR-020); what a model cost is in the events of its unit.
+  entry("wiki.related-found", obj({ from: nonEmpty, scope: oneOfStr("factory", "workshop"), set: int, suggested: int, dropped: int, model: nonEmpty, usd: { type: "number", minimum: 0 }, failed: bool }, ["from", "scope", "set", "suggested", "dropped"])),
+  entry("wiki.related-decided", obj({ relation: nonEmpty, scope: oneOfStr("factory", "workshop"), what: oneOfStr("accepted", "turned-down", "brought-back", "removed", "undone"), by: nonEmpty, commit: strOrNull }, ["relation", "scope", "what", "by", "commit"])),
+  entry("wiki.related-look-started", obj({ look: nonEmpty, scope: oneOfStr("factory", "workshop"), pages: int, leftOut: int, model: nonEmpty, where: oneOfStr("local", "private", "remote"), mostUsd: { type: "number", minimum: 0 }, by: nonEmpty }, ["look", "scope", "pages", "leftOut", "model", "where", "mostUsd", "by"])),
+  entry("wiki.related-look-stopped", obj({ look: nonEmpty, why: oneOfStr("person", "limit", "model", "settings"), read: int, by: strOrNull }, ["look", "why", "read", "by"])),
+  entry("wiki.related-look-completed", obj({ look: nonEmpty, read: int, found: int, dropped: int, by: strOrNull }, ["look", "read", "found", "dropped", "by"])),
 ];

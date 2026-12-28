@@ -159,6 +159,12 @@ export async function commitPersonsPage(vaultPath: string, path: string, person:
   return (await git(vaultPath, ["log", "-1", "--format=%H", "--", path])).trim();
 }
 
+/** r64: lines about related pages, in one commit. With KILN's mark, so that it is found again after a kill and is not taken for an edit of the text; under a person's name when they decided it. */
+export async function commitRelations(vaultPath: string, unit: string, paths: string[], person: string | null, summary: string): Promise<string> {
+  await git(vaultPath, ["commit", "-q", ...(person ? [`--author=${person.replace(/^human@/, "")} <${person}>`] : []), "-m", `${summary}\n\nkiln-unit: ${unit}`, "--only", "--", ...paths]);
+  return (await findCommitForUnit(vaultPath, unit))!;
+}
+
 /** r34: the files one commit changed. */
 export async function filesInCommit(vaultPath: string, commit: string): Promise<string[]> {
   return (await git(vaultPath, ["show", "--format=", "--name-only", commit])).split("\n").filter((l) => l !== "");
@@ -182,17 +188,18 @@ export async function commitsTouching(vaultPath: string, relativePath: string): 
   return out.trim().split("\n").filter((h) => h.length > 0).reverse();
 }
 
-/** r34: every committed page with the last commit that changed it, and when (ms). One pass over the log. */
+/** r34: every committed page with the last commit that changed it, and when (ms). One pass over the log. r64: a commit that only sets links between pages is no update of them, or it would put off a review that is due. */
 export async function lastPageCommits(vaultPath: string): Promise<{ page: string; commit: string; at: number }[]> {
   const present = new Set((await git(vaultPath, ["ls-tree", "-r", "-z", "--name-only", "HEAD", "pages"]).catch(() => "")).split("\0").filter((p) => p.endsWith(".md")));
   const out = new Map<string, { page: string; commit: string; at: number }>();
-  let current = { commit: "", at: 0 };
+  let current = { commit: "", at: 0 }, links = false;
   // "-z" leaves names as they are; each commit's own line starts the block of its files
-  for (const part of (await git(vaultPath, ["log", "-z", "--name-only", "--no-renames", "--format=%x01%H %ct", "--", "pages"]).catch(() => "")).split(/[\0\n]/)) {
+  for (const part of (await git(vaultPath, ["log", "-z", "--name-only", "--no-renames", "--format=%x01%H %ct %(trailers:key=kiln-unit,valueonly,separator=%x2C)", "--", "pages"]).catch(() => "")).split(/[\0\n]/)) {
     if (part.startsWith("\x01")) {
-      const [commit, seconds] = part.slice(1).split(" ");
+      const [commit, seconds, unit] = part.slice(1).split(" ");
+      links = /^related-/.test(unit ?? "");
       current = { commit, at: Number(seconds) * 1000 };
-    } else if (present.has(part) && !out.has(part)) out.set(part, { page: part, ...current });
+    } else if (!links && present.has(part) && !out.has(part)) out.set(part, { page: part, ...current });
   }
   return [...out.values()];
 }

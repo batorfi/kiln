@@ -1,0 +1,46 @@
+{
+ "$id": "kiln:event:wiki.related-found/1",
+ "additionalProperties": false,
+ "properties": {
+  "dropped": {
+   "type": "integer"
+  },
+  "failed": {
+   "type": "boolean"
+  },
+  "from": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "scope": {
+   "enum": [
+    "factory",
+    "workshop"
+   ],
+   "type": "string"
+  },
+  "set": {
+   "type": "integer"
+  },
+  "suggested": {
+   "type": "integer"
+  },
+  "usd": {
+   "minimum": 0,
+   "type": "number"
+  }
+ },
+ "required": [
+  "from",
+  "scope",
+  "set",
+  "suggested",
+  "dropped"
+ ],
+ "title": "wiki.related-found (version 1)",
+ "type": "object"
+}

@@ -17,5 +17,6 @@ pr-writer: standard
 spike-engineer: standard # like the worker: it writes code (r35)
 keeper: standard # it works often, and judges nothing (human@batorfi, 2026-12-24)
 wiki-lint: standard
+page-linker: cheap # it is asked often and shortly; KILN checks each answer, and a person decides on older pages (human@batorfi, 2026-12-28)
 notebook-keeper: standard # it reads private notes: they are sent only after `kiln note settings --remote-keeper on` (human@batorfi, 2026-12-28)
 feed-sorter: standard # it reads what a person fed: that is sent only after `kiln feed settings --sorting elsewhere` (human@batorfi, 2026-12-28)

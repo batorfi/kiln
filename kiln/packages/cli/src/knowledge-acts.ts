@@ -4,18 +4,23 @@ import { actorFor } from "#contracts/events/grammar.ts";
 import type { Factory } from "#durable/factory.ts";
 import { collect, fromReader, readRecord } from "#durable/record/read.ts";
 import { withReader } from "#durable/record/tools.ts";
-import type { WikiLearningDocData } from "#durable/types.ts";
+import type { RelatedCommand, WikiLearningDocData } from "#durable/types.ts";
 import { documentFault } from "#knowledge/document.ts";
 import { changedElsewhere, pageSource, savePage, type NotSaved, type Saved } from "#knowledge/edit-page.ts";
 import { listPages, pageNamed, type Scope } from "#knowledge/find.ts";
 import { markRestricted } from "#knowledge/labels.ts";
 import { pageIsRestricted } from "#knowledge/lint.ts";
+import { isLooking } from "#knowledge/related/after-adding.ts";
+import type { Decided } from "#knowledge/related/decide.ts";
+import type { LookNow } from "#knowledge/related/look.ts";
+import { linksToTake } from "#knowledge/related/take.ts";
 import { planTakeBack, type TakenBack } from "#knowledge/take-back.ts";
 import { readVaultFile } from "#knowledge/vault.ts";
 import { isMarkedRestricted } from "#record/config/restricted.ts";
 import { sayRight } from "#record/config/knowledge-rights.ts";
 import type { ModelChoice } from "#bench/promote.ts";
 import { feedDocument } from "./feed-document.ts";
+import { looksNow, ofAddition, requestsIn, turnedDown, waiting, type Looks, type OfAddition, type RelationLine } from "./related-service.ts";
 import { mayWrite, openFindings, partsOf, type FindingLine, type KnowledgeCtx, type ShownPart } from "./knowledge-service.ts";
 
 type Own = "factory" | "workshop";
@@ -29,13 +34,15 @@ const FAULTS = { name: 400, empty: 400, "not-text": 400, "too-large": 413, secre
 const NOT_SAVED = { "not-here": 403, "not-found": 404, taken: 409, changed: 409, "too-large": 413, secret: 422, refused: 400 } as const;
 export interface Ingest { in: Own; name: string; text: string; focus?: string; restricted?: boolean }
 export interface IngestPlan { id: string; name: string; scope: Own; model: string; where: ModelChoice["locality"]; signs: number; restricted: boolean; /** Nothing would be sent: it may not leave this machine, and the model is not on it. It can be kept as a page. */ stays: boolean; /** Confirms exactly this: the text, the place and the model. */ digest: string }
-export interface Work { id: string; what: "ingest" | "lint" | "learning"; scope: Own; name: string; by: string; model: string | null; where: string | null; state: "waiting" | "running" | "done" | "failed"; at: number; pages: string[]; found?: number; reason?: string; reverted?: true; unit?: string }
+export interface Work { id: string; what: "ingest" | "lint" | "learning"; scope: Own; name: string; by: string; model: string | null; where: string | null; state: "waiting" | "running" | "done" | "failed"; at: number; pages: string[]; found?: number; reason?: string; reverted?: true; unit?: string; /** r64: what belongs with its pages. */ related?: OfAddition; /** What its model and the one that links cost. */ usd?: number }
 interface Mine extends Work { over: boolean }
 export interface ActDeps {
   f: Factory; store: string; hostDir: string; vaults: Record<Own, string>;
   ctx(): KnowledgeCtx;
   /** Throws when none is configured. */
   modelOf(role: "keeper" | "wiki-lint"): ModelChoice;
+  /** r64: the model of the role `page-linker`. Null: none is set. */
+  linker?(): string | null;
 }
 const own = (s: string): Own => { if (s !== "factory" && s !== "workshop") throw new ActError(s === "team" ? 403 : 400, s === "team" ? changedElsewhere("team", "")! : `there is no knowledge base "${s.slice(0, 40)}"`); return s; };
 const idOf = (scope: Own, name: string): string => `${scope}:${name}`;
@@ -121,6 +128,13 @@ export class KnowledgeActs {
       out.set(`lint:${d.unit}`, { id: `lint:${d.unit}`, what: "lint", scope: d.scope, name: d.scope, by: e.actor, model: d.model ?? null, where: d.where ?? null, state: found !== undefined ? "done" : "failed", at: typeof e.time === "string" ? Date.parse(e.time) : Number(e.time), pages: [], unit: d.unit, ...(found !== undefined ? { found } : { reason: failed ? t?.outcome?.message?.split("\n")[0].slice(0, 300) ?? "the model did not finish" : LEFT }) });
     }
     for (const m of this.#mine.values()) { const w = out.get(m.id); if (!w || (m.over && m.state === "failed" && w.state === "failed")) out.set(m.id, this.#shown(m)); }
+    // r64: what came of linking, and what both models cost
+    const said = new Map<string, { set: number; suggested: number; failed?: boolean; model?: string; usd?: number }>(), cost = new Map<string, number>();
+    for (const e of events) if (e.type === "wiki.related-found") { const d = e.data as { from: string; set: number; suggested: number; usd?: number }; said.set(String(d.from), { ...d, usd: (said.get(String(d.from))?.usd ?? 0) + (d.usd ?? 0) }); } // every try costs
+    for (const r of requestsIn(this.#d.hostDir, this.#d.f.factoryId)()) if (r.unit !== null && r.usd > 0) cost.set(String(r.unit), (cost.get(String(r.unit)) ?? 0) + r.usd);
+    const added = [...out.values()].filter((w) => w.what === "ingest" && w.unit && w.state === "done"), views = new Map(await Promise.all([...new Set(added.map((w) => w.scope))].map(async (s) => [s, (await this.#d.ctx().view?.(s)) ?? null] as const)));
+    for (const w of added) { const v = views.get(w.scope), r = v && ofAddition(v, w.unit!, w.pages, said.get(w.unit!), isLooking(this.#d.f, w.unit!)); if (r) w.related = r; }
+    for (const w of out.values()) { const usd = (w.unit ? cost.get(w.unit) ?? 0 : 0) + (w.related?.usd ?? 0); if (usd > 0) w.usd = usd; }
     return [...out.values()].sort((a, b) => b.at - a.at);
   }
 
@@ -164,6 +178,15 @@ export class KnowledgeActs {
     }
     return { done, left };
   }
+  /** r64 (contracts/related.md): what a person does with links that they were shown, or with a look through a base. */
+  async related<T = Decided>(scopeName: string, command: RelatedCommand, by: string): Promise<T> { const scope = own(scopeName); this.#may(scope, by); return heard(await this.#d.f.wikiRelated(randomUUID(), command, actorFor(by), scope)); }
+  look(scopeName: string, command: RelatedCommand, by: string): Promise<LookNow> { return this.related<LookNow>(scopeName, command, by); }
+  async lookAgain(id: string, by: string): Promise<unknown> { const w = await this.#ingested(id); return this.related(w.scope, { do: "again", unit: w.unit }, by); }
+  /** The suggestions of one base, what was turned down, and what a look would cost. */
+  async relatedNow(scopeName: string): Promise<{ in: Own; waiting: RelationLine[]; down: RelationLine[] } & Looks> {
+    const scope = own(scopeName), v = await this.#d.ctx().view?.(scope); if (!v) throw new ActError(409, "what KILN knows of related pages cannot be read now");
+    return { in: scope, waiting: waiting(v), down: turnedDown(v), ...(await looksNow({ f: this.#d.f, vaults: this.#d.vaults, storeDir: this.#d.store, model: () => this.#d.linker?.() ?? null, requests: requestsIn(this.#d.hostDir, this.#d.f.factoryId) }, scope)) };
+  }
   async unlink(finding: string, by: string): Promise<{ finding: string; page: string }> { const scope = await this.#scopeOf(finding, by); return heard(await this.#d.f.wikiLink(finding, { undo: true }, actorFor(by), scope)); }
   async maturity(o: { in: string; name: string; to: string; against?: string }, by: string): Promise<{ page: string; from: string; to: string; commit: string }> {
     const scope = own(o.in); this.#may(scope, by);
@@ -180,7 +203,7 @@ export class KnowledgeActs {
   }
   /** FR-074: which pages go, and which change back. */
   async whatGoes(id: string): Promise<{ id: string; changes: TakenBack[]; digest: string }> {
-    const w = await this.#ingested(id), p = await planTakeBack(this.#d.vaults[w.scope], w.unit);
+    const w = await this.#ingested(id), p = await planTakeBack(this.#d.vaults[w.scope], w.unit, linksToTake({ f: this.#d.f, vaults: this.#d.vaults, scope: w.scope, storeDir: this.#d.store }));
     if ("why" in p) throw new ActError(409, p.why, p.conflicts ? { conflicts: p.conflicts } : {});
     return { id, changes: p.changes, digest: p.digest };
   }

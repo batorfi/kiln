@@ -1,0 +1,38 @@
+{
+ "$id": "kiln:event:wiki.related-look-completed/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "dropped": {
+   "type": "integer"
+  },
+  "found": {
+   "type": "integer"
+  },
+  "look": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "read": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "look",
+  "read",
+  "found",
+  "dropped",
+  "by"
+ ],
+ "title": "wiki.related-look-completed (version 1)",
+ "type": "object"
+}

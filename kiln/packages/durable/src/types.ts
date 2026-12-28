@@ -758,6 +758,52 @@ export interface FiledAnswer { name: string; text: string; digest: string; sessi
 export interface WikiQueryDocData {
   answer?: string;
 }
+/** r64: how one page belongs with another. Six kinds; the other four phrases say the same from the other page. */
+export type RelationKind = "rests on" | "part of" | "example of" | "replaces" | "contradicts" | "see also";
+export type RelationPhrase = RelationKind | "is the ground for" | "has the part" | "has the example" | "is replaced by";
+/** `set`: at least one of the two files has the line. `dropped`: a quoted place or a page is gone; it may come again. */
+export type RelationState = "open" | "set" | "turned-down" | "dropped";
+/** `kiln.relation`, keyed by base and pair. `a` and `b` are names of pages in the order of the alphabet, one of the workshop with `workshop/` before it. The files say what is related; this says what waits, what a person decided, and what KILN wrote. */
+export interface RelationDocData {
+  scope?: "factory" | "workshop"; a?: string; b?: string;
+  /** Read from a to b. */
+  kind?: RelationPhrase; reason?: string; quotes?: { a: string; b: string };
+  /** Its number in its base, for the terminal. It stays the same. */
+  n?: number;
+  /** The unit of an addition, or a look. */
+  from?: string; state?: RelationState;
+  /** The pages that have the line by KILN, and those for which it waits for a person. */
+  lines?: string[]; wants?: string[];
+  /** The pages for which a person did not want it. */
+  down?: string[];
+  by?: string; at?: number;
+  /** The last decision, and how it was before: what undoing goes back to. */
+  last?: { decision: string; what: RelationWriting["what"]; was: RelationStand };
+  /** What is being written: kept before the commit, so that a crash in between is brought to its end. */
+  writing?: RelationWriting;
+}
+export interface RelationStand { state: RelationState; lines: string[]; wants: string[]; down: string[] }
+/** `found`: a line on a page that was just added. `person`: the commit is under their name. */
+export interface RelationWriting extends RelationStand { decision: string; what: "found" | "accepted" | "turned-down" | "brought-back" | "removed" | "undone"; by: string; at: number; person: boolean; summary: string; /** How many answers did not count, by their fault: for whoever asks again after a kill. */ dropped?: Record<string, number> }
+/** What a person does with relations, one or several that they saw together, or with a look through a whole base. `digest`: of the relation as it was shown. */
+export type RelatedCommand =
+  | { do: "accept" | "turn-down" | "bring-back" | "remove"; relations: { key: string; digest?: string }[] } | { do: "undo"; decision: string }
+  | { do: "look"; model: string; mostUsd: number; all?: boolean } | { do: "stop" | "leave"; look: string } | { do: "go-on"; look: string; mostUsd?: number; /** As it was shown, when the settings name another one than before. */ model?: string } | { do: "again"; unit: string }
+  /** Changes nothing: what a look would cost, and how the last one stands. */
+  | { do: "offer"; all?: boolean };
+/** `kiln.related-read`, keyed by base and page. `digest`: of the page without its section, as a look read it last. `ended`: the line ends that the file had before KILN wrote the heading. */
+export interface RelatedReadDocData {
+  digest?: string; at?: number; ended?: string;
+  /** The look that read it last, what it was judged beside, and what came of it. */
+  look?: string; asked?: string[]; found?: number; dropped?: Record<string, number>;
+}
+/** `kiln.related-look`, keyed by base and number. */
+export interface RelatedLookDocData {
+  id?: string; scope?: "factory" | "workshop"; /** Names, as they were at the start. Which of them are read is in `kiln.related-read`. */ pages?: string[]; all?: boolean;
+  model?: string; where?: "local" | "private" | "remote"; mostUsd?: number; by?: string; at?: number;
+  state?: "running" | "stopped" | "limit" | "failed" | "done"; found?: number; read?: number; dropped?: Record<string, number>; leftOut?: { restricted: number };
+  /** Why it does not run, in words, and since when it is so. */ why?: string; endedAt?: number;
+}
 /** `kiln.wiki-learning`, keyed by learning id (r24 data-model.md §4) — a learning's own proposal lifecycle:
  * recorded the moment the revealing event is ingested, later proposed to the workshop wiki, then either
  * accepted (the ingest into `knowledge/workshop/` settled) or refused outright for touching restricted content

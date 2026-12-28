@@ -1,0 +1,7 @@
+l1-page 880
+l2-added 1500
+l3-look 1080
+l4-suggestions 1450
+l5-states 1260
+l6-terminal 1480
+l7-narrow 1950 1270

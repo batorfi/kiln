@@ -1,0 +1,50 @@
+{
+ "$id": "kiln:event:wiki.related-decided/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "commit": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "relation": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "scope": {
+   "enum": [
+    "factory",
+    "workshop"
+   ],
+   "type": "string"
+  },
+  "what": {
+   "enum": [
+    "accepted",
+    "turned-down",
+    "brought-back",
+    "removed",
+    "undone"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "relation",
+  "scope",
+  "what",
+  "by",
+  "commit"
+ ],
+ "title": "wiki.related-decided (version 1)",
+ "type": "object"
+}

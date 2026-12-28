@@ -45,5 +45,9 @@ export function pageParts(markdown: string): PagePart[] {
   }
   return out;
 }
+/** The same length and lines, with nothing in it. */
+export const blank = (s: string): string => s.replace(/[^\n]/g, "\0");
+/** The text with its front matter and its blocks of code blanked. A block that nobody closed goes to the end, as every reader takes it. */
+export const withoutBlocks = (text: string): string => text.replace(/^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, blank).replace(/^[ \t]*(`{3,}|~{3,})(?:[\s\S]*?^[ \t]*\1[^\n]*$|[\s\S]*)/gm, blank);
 /** What a page links to: `[[name|words]]`, outside code. */
 export const linksIn = (parts: readonly PagePart[]): string[] => [...new Set(parts.flatMap((p) => ("text" in p && p.kind !== "code" ? [p.text] : p.kind === "table" ? p.rows.flat() : [])).flatMap((t) => [...t.replace(/`[^`\n]*`/g, "").matchAll(/\[\[([^\]\n]+)\]\]/g)].map((m) => m[1].split(/[|#]/)[0].trim())).filter(Boolean))];

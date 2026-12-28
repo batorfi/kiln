@@ -42,7 +42,7 @@ import { clarify, clarifyOf, type ClarifyApi } from "./gate/clarify.ts";
 import { clarifyKind } from "./gate/clarify-task.ts";
 import { proofKind } from "./walk/proof.ts";
 import { allowCommands, commandsView, safePointKind, type CommandsView } from "./walk/commands.ts";
-import type { CommandSet, LinkHow } from "./types.ts";
+import type { CommandSet, LinkHow, RelatedCommand } from "./types.ts";
 import { cleanCloneVerifyKind } from "./tasks/clean-clone-task.ts";
 import { makeWalkApi, type WalkApi } from "./walk/api.ts";
 import { decideProposal } from "./record/proposal.ts";
@@ -122,7 +122,10 @@ export interface WikiApi {
   resolveFinding(f: Factory, findingId: string, resolvedBy: string): Promise<JSON>;
   /** Sets the link of a finding right, or takes that back. Optional, as `maturity` is. */
   link?(f: Factory, vaultPath: string, storeDir: string, findingId: string, how: LinkHow, by: string, vault: "factory" | "workshop"): Promise<JSON>;
-  revert(f: Factory, vaultPath: string, ingestUnit: string, by: string, vault: "factory" | "workshop", digest?: string): Promise<JSON>;
+  /** r64: relations between pages, and a look through a whole base for new ones. Both bases are given: a page of the factory may belong with one of the workshop. */
+  related?(f: Factory, vaults: { factory: string; workshop: string }, storeDir: string, /** As the settings have it at the moment it is asked: a look runs for long. */ model: () => string | null, key: string, command: RelatedCommand, by: string, vault: "factory" | "workshop"): Promise<JSON>;
+  /** `links`: where the relations of these pages are kept, which go with them. */
+  revert(f: Factory, vaultPath: string, ingestUnit: string, by: string, vault: "factory" | "workshop", digest?: string, links?: { vaults: { factory: string; workshop: string }; storeDir: string }): Promise<JSON>;
   /** r34 (FR-062): a person says how settled a page is. Optional: a port written before it has none, and the command is then refused. */
   maturity?(f: Factory, vaultPath: string, page: string, to: string, checkedAgainst: string | undefined, by: string, vault: "factory" | "workshop"): Promise<JSON>;
   /** r24 T044-T046 (contracts/drift-and-learnings.md §Learnings.4): the ONE place a page ever crosses from a
@@ -315,6 +318,7 @@ export interface Factory {
   wikiFindings(): Promise<JSON | Refusal>;
   wikiResolveFinding(findingId: string, resolvedBy: string): Promise<JSON | Refusal>;
   wikiLink(findingId: string, how: LinkHow, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
+  wikiRelated(key: string, command: RelatedCommand, by: string, vault: "factory" | "workshop"): Promise<JSON | Refusal>;
   /** r56: `digest` is what the person was shown of it. */
   wikiRevert(ingestUnit: string, by: string, digest?: string): Promise<JSON | Refusal>;
   wikiProposeLearning(learningId: string, by: string): Promise<JSON | Refusal>;
@@ -477,10 +481,15 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
       if (refusal) return Promise.resolve(refusal);
       return wikiPort?.link ? wikiPort.link(factory, vault === "workshop" ? workshopVaultPath : vaultPath, opts.store, findingId, how, by, vault) : Promise.resolve(noWikiPort);
     },
+    wikiRelated: (key, command, by, vault) => {
+      const refusal = wikiEditRefusal(by, vault);
+      if (refusal) return Promise.resolve(refusal);
+      return wikiPort?.related ? wikiPort.related(factory, { factory: vaultPath, workshop: workshopVaultPath }, opts.store, () => services.policy?.resolveModelFor("page-linker") ?? null, key, command, by, vault) : Promise.resolve(noWikiPort);
+    },
     wikiRevert: (ingestUnit, by, digest) => {
       const refusal = wikiEditRefusal(by);
       if (refusal) return Promise.resolve(refusal);
-      return wikiPort ? wikiPort.revert(factory, vaultPath, ingestUnit, by, "factory", digest) : Promise.resolve(noWikiPort);
+      return wikiPort ? wikiPort.revert(factory, vaultPath, ingestUnit, by, "factory", digest, { vaults: { factory: vaultPath, workshop: workshopVaultPath }, storeDir: opts.store }) : Promise.resolve(noWikiPort);
     },
     wikiMaturity: (page, to, checkedAgainst, by, vault) => {
       const refusal = wikiEditRefusal(by, vault);
@@ -505,7 +514,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     wikiWorkshopRevert: (ingestUnit, by, digest) => {
       const refusal = wikiEditRefusal(by, "workshop");
       if (refusal) return Promise.resolve(refusal);
-      return wikiPort ? wikiPort.revert(factory, workshopVaultPath, ingestUnit, by, "workshop", digest) : Promise.resolve(noWikiPort);
+      return wikiPort ? wikiPort.revert(factory, workshopVaultPath, ingestUnit, by, "workshop", digest, { vaults: { factory: vaultPath, workshop: workshopVaultPath }, storeDir: opts.store }) : Promise.resolve(noWikiPort);
     },
     feedAct: async (key, command, by) => (await feedAct(services, key, command, by)) as JSON,
     bench,
@@ -551,6 +560,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         wikiFindings: factory.wikiFindings,
         wikiResolveFinding: factory.wikiResolveFinding,
         wikiLink: factory.wikiLink,
+        wikiRelated: factory.wikiRelated,
         wikiRevert: factory.wikiRevert,
         wikiProposeLearning: factory.wikiProposeLearning,
         wikiMaturity: factory.wikiMaturity,

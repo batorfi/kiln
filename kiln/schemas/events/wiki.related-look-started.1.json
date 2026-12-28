@@ -1,0 +1,55 @@
+{
+ "$id": "kiln:event:wiki.related-look-started/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "leftOut": {
+   "type": "integer"
+  },
+  "look": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "mostUsd": {
+   "minimum": 0,
+   "type": "number"
+  },
+  "pages": {
+   "type": "integer"
+  },
+  "scope": {
+   "enum": [
+    "factory",
+    "workshop"
+   ],
+   "type": "string"
+  },
+  "where": {
+   "enum": [
+    "local",
+    "private",
+    "remote"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "look",
+  "scope",
+  "pages",
+  "leftOut",
+  "model",
+  "where",
+  "mostUsd",
+  "by"
+ ],
+ "title": "wiki.related-look-started (version 1)",
+ "type": "object"
+}

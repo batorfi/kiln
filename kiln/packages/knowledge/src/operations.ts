@@ -36,9 +36,12 @@ import { isMarkedRestricted, restrictedIn } from "#record/config/restricted.ts";
 import { runsElsewhere, whereRuns } from "#workers/conversation.ts";
 import { nameInIndex } from "./index-lines.ts";
 import { lookAt, missingLink } from "./link-fix.ts";
+import { follow, type Place } from "./related/decide.ts";
+import { relatedPart, withRelated } from "./related/section.ts";
+import { linksToTake } from "./related/take.ts";
 import { takeBack } from "./take-back.ts";
 import { markRestricted, pagePaths, routeLabels, stampPages, type Stamp } from "./labels.ts";
-import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, headCommitAuthor, listUncuratedCommits, readVaultFile, removeUncommittedSource, VaultGitError, writeVaultFile } from "./vault.ts";
+import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, headCommitAuthor, inTurn, listUncuratedCommits, readVaultFile, removeUncommittedSource, VaultGitError, writeVaultFile } from "./vault.ts";
 
 export interface WikiRefusal {
   refused: "invalid-move";
@@ -193,6 +196,7 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
     pagesWritten = (await filesInCommit(vaultPath, (await findCommitForUnit(vaultPath, unitId))!)).filter((p) => !p.startsWith("raw/"));
   }
   if (!(await findCommitForUnit(vaultPath, unitId))) for (const p of await pagePaths(vaultPath, pagesWritten)) if (p.startsWith("pages/")) await nameInIndex(vaultPath, p);
+  if (!(await findCommitForUnit(vaultPath, unitId))) await keepRelated(vaultPath, await pagePaths(vaultPath, pagesWritten));
   const paths = [...new Set([`raw/${sourceSlug}.md`, ...pagesWritten, "index.md"])];
   const commit = await finalizeKeeperWork(vaultPath, unitId, paths, output?.summary || `ingest: ${sourceSlug}`, restoring(vaultPath, storeDir));
   await commitIngestCompleted(f.commands, unitId, pagesWritten, commit, by);
@@ -202,6 +206,13 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
   return { ...output, pagesWritten, commit, unit: unitId };
 }
 
+/** r64 (R7): a keeper that writes a page anew as a whole forgets what belongs with it. The lines under "Related" are not its own to drop. */
+async function keepRelated(vaultPath: string, paths: readonly string[]): Promise<void> {
+  for (const p of paths.filter((x) => x.startsWith("pages/") && !isConceptPath(x))) {
+    const part = relatedPart((await committedVaultFile(vaultPath, p)) ?? ""), now = await readVaultFile(vaultPath, p);
+    if (part !== "" && now !== undefined && relatedPart(now) !== part) await writeVaultFile(vaultPath, p, withRelated(now, part));
+  }
+}
 /** r56 (R1): how many pages a keeper elsewhere was not given. Absent when there is none, or it runs here. */
 async function heldBack(vaultPath: string, model: string): Promise<{ heldBack?: number }> {
   const n = runsElsewhere(model) ? [...(await restrictedIn(vaultPath)).paths].filter((p) => p.startsWith("pages/")).length : 0;
@@ -314,11 +325,13 @@ export async function resolveFinding(f: Factory, findingId: string, resolvedBy: 
 }
 
 /** r56 (FR-074): `digest` is what a person was shown of it; then only that is done. */
-export async function runRevert(f: Factory, vaultPath: string, ingestUnit: string, by: string, digest?: string): Promise<{ commit: string } | WikiRefusal> {
+export async function runRevert(f: Factory, vaultPath: string, ingestUnit: string, by: string, digest?: string, related?: Place): Promise<{ commit: string } | WikiRefusal> {
   await detectCuratorEdits(f.commands, vaultPath);
-  const done = await takeBack(vaultPath, ingestUnit, digest);
+  if (related) await inTurn(vaultPath, () => follow(related)); // what people did to the files counts, and what a kill left is brought to its end
+  const done = await takeBack(vaultPath, ingestUnit, digest, related && linksToTake(related));
   if ("why" in done) return refuse(done.why);
   await commitReverted(f.commands, ingestUnit, done.commit, by);
+  if (related) await inTurn(vaultPath, () => follow(related)); // the suggestions for these pages end with them
   return done;
 }
 
