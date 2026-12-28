@@ -256,5 +256,5 @@ window.kilnDeep = function (kit, o) {
     if (what === "version") return seeVersion(id, n);
     mode = null; chosen = null; return seeOne(id);
   }
-  return { list: function () { return get(""); }, row: row, runs: runs, which: which, month: month, see: see };
+  return { list: function () { return o.get("/bench/deep"); }, row: row, runs: runs, which: which, month: month, see: see };
 };
