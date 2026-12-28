@@ -32,7 +32,7 @@ test("a clear brief goes straight to a plan", () => with_({ answers: { ask: () =
 test("an answer that cannot be read is asked for once more; without questions KILN goes on, without a plan it stops and says why", () => with_({ answers: { ask: () => "I have none", plan: () => "a fine plan" } }, async (bed, r, f) => {
   const id = r.begin(); bed.bench.deep.move(id, "asking"); await r.run(f, id);
   assert.deepEqual(r.asked.map((a) => a.step), ["ask", "ask", "plan", "plan"]);
-  assert.match(r.asked[1]!.brief, /Your last answer could not be used: it is not one block of JSON/);
+  assert.match(r.asked[1]!.brief, /Your last answer could not be used: it is not one whole block of JSON/);
   assert.deepEqual([r.state(id).state, r.state(id).was, r.state(id).why], ["stopped", "planning", "model"]);
 }));
 

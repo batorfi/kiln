@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { briefOf } from "#bench/deep/brief.ts";
 import { goOn } from "#bench/deep/review.ts";
+import { blockOf } from "#bench/deep/session.ts";
 import type { SourceMeta } from "#bench/deep/sources.ts";
 import { section } from "#bench/deep/steps/section.ts";
 import { withBed } from "../support/factory.ts";
@@ -118,9 +119,15 @@ test("the money was used up before anything could be checked: it stops and says 
   goOn(deep, id, 3); await r.run(f, id); assert.equal(r.state(id).state, "review", r.state(id).says ?? ""); assert.ok(deep.findings(id).some((x) => !x.dropped));
 }));
 
-test("the small jobs of a section are asked with little thought; the writing is not", () => {
+test("every step is asked with little thought, and a cut-off answer is not taken for a whole one", () => {
   const little = new Map<string, boolean>(), seen = (step: string) => (b: string, n: number, i: Parameters<NonNullable<typeof ANSWERS.source>>[2]) => { little.set(step, i.thinksLittle === true); return ANSWERS[step]!(b, n, i); };
   return goWith({ answers: Object.fromEntries(["words", "choice", "source", "enough", "write", "around"].map((s) => [s, seen(s)])) }, async ({ bed, r, f }) => {
-    await r.run(f, approved(bed, r)); assert.deepEqual([...little].sort(), [["around", false], ["choice", true], ["enough", true], ["source", true], ["words", true], ["write", false]]);
+    await r.run(f, approved(bed, r)); assert.deepEqual([...little].sort(), ["around", "choice", "enough", "source", "words", "write"].map((s) => [s, true]));
+    assert.equal(blockOf('```json\n{"title": "T", "paragraphs": [{"text": "a", "kind": "prose"}, {"text": "b'), null); assert.deepEqual(blockOf('As {you} asked: {"a": {"b": 1}}'), { a: { b: 1 } });
   });
 });
+
+test("a section that asks for more leaves two sources for each one after it", () => go({ answers: { enough: (b) => ({ missing: "more", searches: [`more section ${Number(/Topic (\d)/.exec(b)![1]) + 1}`] }) } }, async ({ bed, r, f }) => {
+  const id = approved(bed, r, { sections: 3, usd: 5 }); await r.run(f, id, writing); const { deep } = bed.bench;
+  const by = [1, 2, 3].map((n) => new Set(deep.findings(id).filter((x) => x.section === n).map((x) => x.source)).size); assert.ok(by.every((n) => n >= 2), by.join()); assert.ok(new Set(deep.findings(id).map((x) => x.source)).size <= 8);
+}));

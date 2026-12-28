@@ -217,7 +217,7 @@ The page is in the knowledge base. Under "Related" it leads to an older research
 
 - **It lives on the Bench, under Research**, beside the single question, which stays as it is. A finished research is found under Knowledge, with a filter for research.
 - **The research agent** is a new role, `deep-researcher`, on the standard model, in KILN's own settings Gemini 4 Neon. It researches the sections, and writes the prose in a step of its own from the checked findings. The words it is told are read and approved by the person before they go in.
-- **The numbers for the lengths** (pages, sources) are proposals. What a research costs and how long it takes is not known before the trial. The $1.50 and the forty minutes in the stories and designs are invented.
+- **The numbers for the lengths** (pages, sources) are proposals. What a research costs and how long it takes is not known before the trial. The $1.50 and the forty minutes in the stories and designs are invented. After the first real run human@batorfi set the highest costs to $1.25, $2.50 and $4.50 (2026-12-28).
 - **Which sources are academic** is decided by what KILN can see: a journal or conference, a university or a preprint archive, named authors and references. The page shows it, and the person can correct it.
 - **Research reads public pages, and what the person gives it.** Of a factory it reads only the pages that the brief lists, never code. Books and pages behind a login are out of scope.
 - **Everybody in the workshop can read a completed research.** Sharing it with a team follows the existing way for workshop pages.

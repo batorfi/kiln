@@ -49,8 +49,8 @@ export function webOf(d: PlanDeps, brief: Brief): { web: PlanContent["web"]; wit
     without,
   };
 }
-/** Tokens in and out that one request of each kind is reckoned with, thinking included. The first four are small jobs, for which the model thinks little. The brief and the plan are paid from the same limit. */
-const ASKS = { ask: [1_000, 2_300], plan: [1_500, 4_600], words: [1_500, 500], choice: [2_000, 400], enough: [2_500, 700], source: [5_000, 1_300], chapter: [5_000, 4_000], again: [3_500, 800], around: [8_000, 3_500], meaning: [9_000, 2_500] } as const;
+/** Tokens in and out that one request of each kind is reckoned with, thinking included. Measured on 2026-12-28 with gemini-4-neon, except for what comes after the chapters. The brief and the plan are paid from the same limit. */
+const ASKS = { ask: [1_000, 2_300], plan: [1_500, 4_600], words: [1_500, 750], choice: [2_000, 1_100], enough: [2_500, 800], source: [5_000, 1_700], chapter: [5_000, 4_000], again: [3_500, 800], around: [8_000, 3_500], meaning: [9_000, 2_500] } as const;
 export function reckoned(price: { input: number; output: number } | null, sections: number, sources: number, meaning: boolean, usdEach = 0): number | undefined {
   if (!price) return undefined;
   const one = (k: keyof typeof ASKS, n: number): number => (n * (ASKS[k][0] * price.input + ASKS[k][1] * price.output)) / 1e6;

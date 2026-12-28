@@ -13,7 +13,7 @@ import type { Finding } from "../records.ts";
 import { academicHost, describe, figures, passages, type SourceMeta } from "../sources.ts";
 import { briefText, DeepStop, material, numbers, rows, str, type DeepStep, type Stage, type StepContext } from "../session.ts";
 
-const WORDS = 4, MORE_WORDS = 2, LONGEST_WORDS = 200, OFFERED = 24, FINDINGS = 8;
+const WORDS = 4, MORE_WORDS = 2, LONGEST_WORDS = 200, OFFERED = 24, FINDINGS = { short: 5, standard: 6, deep: 6 } as const;
 export interface Offer { ref: string; title: string; from: "you" | "search" }
 /** What the limits of the plan leave, over all steps so far. */
 export function used(c: Pick<StepContext, "d" | "records" | "id">): { searches: number; sources: number } {
@@ -95,15 +95,18 @@ export function checkedFinding(f: Record<string, unknown>, source: SourceRow, n:
 export function sourceStage(c: StepContext, n: number, o: { heading: string; about: string; section: number }): Stage {
   const source = sourceOf(c, n), save = (found: Omit<Finding, "n">[], said: { title?: string; by?: string; date?: string }): void => { c.records.addFindings(c.id, found); c.records.keep(c.id, "sources", String(n), metaOf(c, n, said)); c.records.keep(c.id, c.step, `source/${n}`, { findings: found.length }); };
   return {
-    name: `source/${n}`, longest: 5_000, small: true,
-    brief: `${o.heading}\n\n${material(`source ${n}, ${source.url ?? source.ref}`, passages(source.text, o.about))}\n\nSay what this source tells about it: at most ${FINDINGS} findings, the most important first. An empty list is right for a source that says nothing about it.\nAnswer: {"findings": [{"text": "one statement in your own words, with its conditions", "quote": "the words of the source that show it, copied exactly, at most 300 characters", "questions": [1]}], "title": "its title", "by": "who wrote or published it, if it says so", "date": "when, if it says so"}`,
+    name: `source/${n}`, longest: 5_000,
+    brief: `${o.heading}\n\n${material(`source ${n}, ${source.url ?? source.ref}`, passages(source.text, o.about))}\n\nSay what this source tells about it: at most ${FINDINGS[c.brief.length]} findings, the most important first. An empty list is right for a source that says nothing about it.\nAnswer: {"findings": [{"text": "one statement in your own words, with its conditions", "quote": "the words of the source that show it, copied exactly, at most 300 characters", "questions": [1]}], "title": "its title", "by": "who wrote or published it, if it says so", "date": "when, if it says so"}`,
     take(a, last) {
       if (!Array.isArray(a.findings) && !last) return 'there is no list "findings"';
-      save(rows(a.findings).slice(0, FINDINGS).flatMap((f) => checkedFinding(f, source, n, o.section, c.brief.questions.length) ?? []), { title: str(a.title, 300), by: str(a.by, 200), date: str(a.date, 40) });
+      save(rows(a.findings).slice(0, FINDINGS[c.brief.length]).flatMap((f) => checkedFinding(f, source, n, o.section, c.brief.questions.length) ?? []), { title: str(a.title, 300), by: str(a.by, 200), date: str(a.date, 40) });
     },
     giveUp() { save([], {}); }, // one source less
   };
 }
+/** The sections after this one that nobody has looked into: each keeps two sources, so that the first ones do not take all. */
+const later = (c: StepContext): number => c.plan().sections.filter((_s, i) => i + 1 > c.n && !c.records.step(c.id, `section/${i + 1}`)).length;
+const spare = (c: StepContext): number => c.plan().limits.sources - used(c).sources - 2 * later(c);
 /** So many sources for this section: what is left is shared among the sections that are open. */
 function share(c: StepContext): number {
   const plan = c.plan(), before = c.records.note<number>(c.id, c.step, "share");
@@ -127,7 +130,7 @@ export const section: DeepStep = {
     if (plan.web.search && !note("words")) {
       const before = plan.sections.slice(0, c.n - 1).flatMap((_x, i) => c.records.note<string[]>(c.id, `section/${i + 1}`, "words") ?? []);
       return {
-        name: "words", longest: 4_000, small: true,
+        name: "words", longest: 4_000,
         brief: `${heading(c, s)}\n\n${before.length > 0 ? `Searched for already, for other sections:\n${before.map((w) => `- ${w}`).join("\n")}\n\n` : ""}Name at most ${WORDS} searches for this section. They go to a search service outside: use general words of the field, and no name, figure or detail that only the brief or the factory has.\nAnswer: {"searches": ["at most ${LONGEST_WORDS} characters each"]}`,
         take(a, last) { const w = words(a.searches, WORDS); if (w.length === 0 && !last) return "there is no search in it"; keep("words", w); },
         giveUp() { keep("words", [about.slice(0, LONGEST_WORDS)]); },
@@ -141,13 +144,13 @@ export const section: DeepStep = {
         const had = new Set(round === 2 ? note<Offer[]>("offers/1")!.map((o) => o.ref) : []), all = [...own, ...(await searchFor(c, wanted))];
         keep(`offers/${round}`, all.filter((o, i) => !had.has(o.ref) && all.findIndex((x) => x.ref === o.ref) === i).slice(0, OFFERED));
       }
-      const offers = note<Offer[]>(`offers/${round}`)!, most = round === 1 ? share(c) : note<number>("more") ?? Math.min(2, plan.limits.sources - used(c).sources);
+      const offers = note<Offer[]>(`offers/${round}`)!, most = round === 1 ? share(c) : note<number>("more") ?? Math.max(0, Math.min(2, spare(c)));
       if (round === 2) keep("more", most);
       if (!note(`choice/${round}`)) {
         if (offers.length === 0 || most <= 0) keep(`choice/${round}`, []);
         else if (offers.length <= most) keep(`choice/${round}`, offers.map((_o, i) => i + 1));
         else return {
-          name: `choice/${round}`, longest: 4_000, small: true,
+          name: `choice/${round}`, longest: 4_000,
           brief: `${heading(c, s)}\n\n${material("what was found", offers.map((o, i) => { const paper = academicHost(o.ref); return `${i + 1}. ${o.title || "(no title)"} (${o.ref.slice(0, 200)})${paper ? `, ${paper}` : ""}`; }).join("\n"))}\n\nChoose what to read for this section: at most ${most}, the most useful first, and then up to three that KILN reads if one of them cannot be read. Prefer whoever made or measured a thing before those who write about it.${s.sources.length > 1 ? " Take both kinds of sources, if both are there." : ""}\nAnswer: {"read": [numbers of the list]}`,
           take(a, last) { const read = numbers(a.read).filter((n) => n <= offers.length).slice(0, most + 3); if (read.length === 0 && !last) return "it names no number of the list"; keep(`choice/${round}`, read.length > 0 ? read : offers.slice(0, most).map((_o, i) => i + 1)); },
           giveUp() { keep(`choice/${round}`, offers.slice(0, most).map((_o, i) => i + 1)); },
@@ -168,10 +171,10 @@ export const section: DeepStep = {
         return sourceStage(c, n, { heading: heading(c, s), about, section: c.n });
       }
       if (round === 1 && !note("enough")) {
-        const found = c.records.findings(c.id).filter((f) => f.section === c.n && !f.dropped), left = Math.min(MORE_WORDS, plan.limits.searches - used(c).searches), shut = found.some((f) => sourceOf(c, f.source).restricted), more = plan.web.search && !shut && left > 0 && plan.limits.sources > used(c).sources; // FR-029: words that follow from something restricted are not searched for
+        const found = c.records.findings(c.id).filter((f) => f.section === c.n && !f.dropped), left = Math.min(MORE_WORDS, plan.limits.searches - used(c).searches), shut = found.some((f) => sourceOf(c, f.source).restricted), more = plan.web.search && !shut && left > 0 && spare(c) > 0; // FR-029: words that follow from something restricted are not searched for
         if (found.length === 0 && !more) { keep("enough", { missing: "", searches: [], disagree: [] }); return null; }
         return {
-          name: "enough", longest: 4_000, small: true,
+          name: "enough", longest: 4_000,
           brief: `${heading(c, s)}\n\n${material("the findings so far", found.map((f) => `F${f.n} (source ${f.source}): ${f.text}`).join("\n") || "none")}\n\nIs something still missing that this section needs? ${more ? `Name at most ${left} other searches, or none.` : "No more searches are possible: only name it."} And where do two sources disagree?\nAnswer: {"missing": "what is still open, or an empty text", "searches": [], "disagree": [{"text": "on what they disagree, and why if it can be seen", "findings": [4, 9]}]}`,
           take(a) {
             const known = new Map(found.map((f) => [f.n, f.source]));

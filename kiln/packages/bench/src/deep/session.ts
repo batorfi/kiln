@@ -27,7 +27,7 @@ export const planDeps = (d: DeepDeps): PlanDeps => { const research = d.research
 /** The research stops, for this reason, and says so to its author. */
 export class DeepStop extends Error { override name = "DeepStop"; readonly why: WhyStopped; constructor(why: WhyStopped, says: string) { super(says); this.why = why; } }
 export interface Stage {
-  name: string; brief: string; longest?: number; /** A small job: the model thinks little first. */ small?: true;
+  name: string; brief: string; longest?: number;
   /** Keeps what the answer says. Words: what is wrong with it, and it is asked once more. `last`: it was asked twice, so take what can be taken. */
   take(answer: Record<string, unknown>, last: boolean): string | void;
   /** Two answers could not be used. Without this the research stops. */
@@ -49,10 +49,10 @@ export const material = (what: string, text: string): string => `<material: ${wh
 export const str = (v: unknown, most = 2_000): string => (typeof v === "string" || typeof v === "number" ? visible(String(v)).replace(/\s+/g, " ").trim().slice(0, most) : "");
 export const rows = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x)) : []);
 export const numbers = (v: unknown): number[] => [...new Set((Array.isArray(v) ? v : []).map((x) => Number(typeof x === "string" ? x.replace(/^\D+/, "") : x)).filter((n) => Number.isInteger(n) && n > 0))];
-/** The one block of JSON in an answer. */
+/** The one block of JSON in an answer. Of one that was cut off nothing is taken: what is whole inside it would pass for the answer. */
 export function blockOf(text: string): Record<string, unknown> | null {
   for (let from = text.indexOf("{"); from >= 0; from = text.indexOf("{", from + 1)) {
-    try { const v = JSON.parse(text.slice(from, text.lastIndexOf("}") + 1)) as unknown; if (typeof v === "object" && v !== null && !Array.isArray(v)) return v as Record<string, unknown>; } catch { /* a bracket in the words before it */ }
+    try { const v = JSON.parse(text.slice(from, text.lastIndexOf("}") + 1)) as unknown; if (typeof v === "object" && v !== null && !Array.isArray(v)) return v as Record<string, unknown>; } catch { if (/^\{\s*"/.test(text.slice(from, from + 40))) return null; /* else a bracket in the words before it */ }
     if (from > 4_000) return null;
   }
   return null;
@@ -106,7 +106,7 @@ export function deepHandler(d: DeepDeps, steps: Record<string, DeepStep>): Sessi
         records.put(c.id, c.step, `asked/${session.id}/${progress.answers}`, stage.name);
         const wrong = records.note<{ session: string; says: string }>(c.id, c.step, wrongAt(stage.name));
         return {
-          role: RESEARCHER, model: session.model!, purse: records.purse(c.id, c.step), longestReply: stage.longest ?? 8_000, ...(stage.small ? { thinksLittle: true } : {}), ...(c.does.waitedFor ? { waitedFor: true } : {}),
+          role: RESEARCHER, model: session.model!, purse: records.purse(c.id, c.step), longestReply: stage.longest ?? 8_000, thinksLittle: true, /* every step is one bounded job whose answer KILN checks. Left to itself a model thought until its answer was cut off, and that was paid for twice */ ...(c.does.waitedFor ? { waitedFor: true } : {}),
           brief: `Step: ${stage.name.split("/")[0]}\n\n${stage.brief}${wrong?.session === session.id ? `\n\nYour last answer could not be used: ${wrong.says}. Answer again, with the one block of JSON and nothing after it.` : ""}`,
         };
       });
@@ -119,7 +119,7 @@ export function deepHandler(d: DeepDeps, steps: Record<string, DeepStep>): Sessi
           if (stage && stage.name === records.note(c.id, c.step, `asked/${at}`)) {
             const before = records.note<{ session: string; at: string; says: string }>(c.id, c.step, wrongAt(stage.name)), last = before?.session === session.id && before.at !== at, block = blockOf(answer);
             records.together(() => {
-              const wrong = block ? stage.take(block, last) : "it is not one block of JSON in the form that the message shows";
+              const wrong = block ? stage.take(block, last) : "it is not one whole block of JSON in the form that the message shows. If it was cut off, say less";
               if (typeof wrong === "string") {
                 if (!last) records.put(c.id, c.step, wrongAt(stage.name), { session: session.id, at, says: wrong });
                 else if (stage.giveUp) stage.giveUp();

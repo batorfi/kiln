@@ -39,7 +39,7 @@ test("turned down it stays away, also when KILN looks again; a person brings it 
 test("a quote that is in neither page counts for nothing, and a restricted concept is not told to a model elsewhere", { timeout: 90_000 }, () => withDeep(async (x) => {
   await complete(x); await looked(x); assert.deepEqual(await linkDocs(x.c.w.storeDir), []);
   const page = join(x.vault, "pages/concept/docs/capture.md"); writeFileSync(page, readFileSync(page, "utf8").replace("---\n", "---\nrestricted: true\n")); const before = x.asked.length;
-  const d = { f: x.c.live.f, vaults: { factory: x.vault, workshop: x.shop }, storeDir: x.c.w.storeDir, model: () => MODEL }, sent = () => x.asked.slice(before).map((a) => a.i.brief ?? "").join("\n");
+  const d = { f: x.c.live.f, vaults: { factory: x.vault, workshop: x.shop }, storeDir: x.c.w.storeDir, model: () => MODEL }, sent = () => x.asked.slice(before).map((a) => a.i.brief ?? "").filter((b) => !/<page-\w+ name="[^"]*-for-this-factory">/.test(b)).join("\n"); // the look at the factory's own page may still run, with a model on this machine
   await suggestLinks(d, RESEARCH, "again-2", undefined, () => "remote"); assert.match(sent(), /Inspections stop/, "the open ones are asked about"); assert.doesNotMatch(sent(), /30 days|docs\/capture/);
   await suggestLinks(d, RESEARCH, "again-3"); assert.match(sent(), /30 days/, "a model on this machine may read it");
 }, { linker: said({ there: "words that stand nowhere here" }) }));

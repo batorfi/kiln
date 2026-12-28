@@ -42,7 +42,18 @@ What worked: the four questions were to the point, the plan divided the subject 
 - **A plan would have said that it costs about nothing.** The price in the settings is for one token and was read as one for a million. It also did not name who runs the model. Both were found before anything was sent.
 - **What a plan is reckoned with left out the brief and the plan itself**, about $0.11, which are paid from the same limit.
 
-With these numbers a short research is reckoned at about $0.95 and a standard one at about $1.78, which is more than their limits of $0.50 and $1.50. A deep one is reckoned at about $3.48, within its $4. Tried again after the changes: not yet.
+human@batorfi raised the limits of $0.50, $1.50 and $4 to $1.25, $2.50 and $4.50 the same day.
+
+## The second try
+
+The same brief, $1.08 of $1.25, 12 searches, 525 seconds. **It found much and wrote no page.** From eight sources, seven of which were put to the model (WebKit, MDN, web.dev, SQLite, Firebase, Dropbox, Couchbase), it kept 44 findings, and none was dropped: the quoted words of each stand in their source. Then both answers for the first chapter were cut off at 12,000 tokens, of which about 10,000 were thinking ($0.39), and the money did not suffice for more. What was changed:
+
+- **Every step is asked with little thought**, not only the small jobs. A step is one bounded job, and KILN checks its answer.
+- **A cut-off answer is known as one.** What was whole inside it passed for the answer, so the model was told that it had no paragraphs, and wrote as much again.
+- **A section leaves two sources for each one after it.** The first had taken five of eight, and the third got none.
+- **Five or six findings of a source, not eight.** 44 findings are too many for two pages, and each is paid for twice, when it is found and when it is written up.
+
+With what was measured, a short research is reckoned at about $1.04, a standard one at $1.99 and a deep one at $3.94. A deep one could reach the 60 percent that finding out may use, before its last sections. Not tried again yet.
 
 ## Not tried yet
 

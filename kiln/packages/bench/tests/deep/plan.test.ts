@@ -18,8 +18,8 @@ test("sections are read as they were given, and what does not fit is left out", 
 });
 test("the plan says the most it takes, and everything that leaves the machine", () => {
   const p = planFrom(deps(), BRIEF, "T", sections);
-  assert.deepEqual(p.limits, { sections: 2, searches: 40, sources: 20, usd: 1.5 });
-  assert.ok(p.likely.usd! > 0.2 && p.likely.usd! <= 1.5, String(p.likely.usd));
+  assert.deepEqual(p.limits, { sections: 2, searches: 40, sources: 20, usd: 2.5 });
+  assert.ok(p.likely.usd! > 0.2 && p.likely.usd! <= 2.5, String(p.likely.usd));
   assert.equal(p.likely.minutes, undefined, "nobody knows yet how long it takes");
   assert.deepEqual(p.leaves.map((l) => l.split(":")[0]), ["To Parallel", "To OpenRouter", "To the sites it finds"]);
   assert.match(p.leaves[1]!, /the concept, 1 page of billing, what is read/);

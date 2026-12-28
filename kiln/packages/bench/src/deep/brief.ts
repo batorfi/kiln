@@ -9,9 +9,9 @@ export type SourceKind = "industrial" | "academic";
 /** What a length may take at most. `pages` and `sections` are what the page is planned for; time is not promised, because only earlier researches can tell it. */
 export interface Size { pages: number; sources: number; searches: number; sections: number; usd: number }
 export const LENGTHS: Readonly<Record<Length, Size>> = {
-  short: { pages: 2, sources: 8, searches: 16, sections: 3, usd: 0.5 },
-  standard: { pages: 6, sources: 20, searches: 40, sections: 6, usd: 1.5 },
-  deep: { pages: 15, sources: 45, searches: 90, sections: 12, usd: 4 },
+  short: { pages: 2, sources: 8, searches: 16, sections: 3, usd: 1.25 },
+  standard: { pages: 6, sources: 20, searches: 40, sections: 6, usd: 2.5 },
+  deep: { pages: 15, sources: 45, searches: 90, sections: 12, usd: 4.5 },
 };
 export const MOST_QUESTIONS = 3;
 /** A page of the factory that the agent may read, at the version that was in force when it was offered. `read`: the person left it in. */
