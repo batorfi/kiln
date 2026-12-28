@@ -7,6 +7,7 @@ import { join, relative } from "node:path";
 import { readEvents } from "#durable/record/simple-log.ts";
 import { openGuardedSqlite } from "#durable/simple-sqlite.ts";
 import { COMMANDS, meantBy } from "../src/command-list.ts";
+import { allowClaude } from "./support/allow-claude.ts";
 import { AS_CLAUDE, kiln } from "./support/kiln.ts";
 import { made } from "./support/made-factory.ts";
 
@@ -28,7 +29,7 @@ test("every command for the person, run as Claude Code with every yes there is, 
   const bench = (): string => { const db = openGuardedSqlite(join(host, "bench", "bench.db")); try { return JSON.stringify((db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[]).map(({ name }) => [name, db.prepare(`SELECT * FROM "${name}"`).all()])); } finally { db.close(); } };
   // to read makes an empty bench: it is there before. The lock beside the record names who had it open last
   for (const a of [["note", "list"], ["record", "status", "--store", factory.storePath]]) await kiln([...a, "--host-dir", host, "--config-dir", config], { HOME: home }, 60_000, root); await kiln(["gate", "read", "--store", factory.storePath, "--host-dir", host, "--config-dir", config], { HOME: home }, 60_000, root);
-  const before = filesOf(root), had = bench(), wrong: string[] = []; let kept = 0;
+  await allowClaude(host, config, factory.storePath); const before = filesOf(root), had = bench(), wrong: string[] = []; let kept = 0;
   await some(asked, 12, async ({ name, argv }) => {
     const r = await kiln(argv, { ...AS_CLAUDE, HOME: home, OPENROUTER_API_KEY: "", PARALLEL_API_KEY: "" }, 90_000, root);
     if (r.code === 0 && /^Nothing is done yet/.test(r.stdout)) kept++; else if (r.code === 0 || r.code === null || !/Nothing was done and nothing waits/.test(r.stderr)) wrong.push(`${name}: ${r.code} ${r.stdout.slice(0, 200)} ${r.stderr.slice(0, 300)}`);

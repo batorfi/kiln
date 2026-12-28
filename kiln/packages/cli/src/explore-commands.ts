@@ -12,14 +12,14 @@ import { driftedPages } from "#scan/pages.ts";
 import { printable } from "#scan/secrets.ts";
 import { factsOf, hotSpotView, mapView, statusView, undescribed, type Citation } from "#explore/look.ts";
 import { firstPages, scan, withSpace, type Progress } from "#explore/serve.ts";
-import { contentsOf, findSpace, homeOf, isSpaceStore, listSpaces, openSpace, removeSpace, type Home, type Space } from "#explore/space.ts";
+import { contentsOf, homeOf, isSpaceStore, listSpaces, openSpace, removeSpace, type Home, type Space } from "#explore/space.ts";
 import { planTests, runTests } from "#explore/tests.ts";
 import { GitFailure } from "#scan/git.ts";
 import { readWorkshopConfig } from "#record/config/read.ts";
 import { benchArgs, type BenchArgs } from "./bench-args.ts";
 import { askedAbout, askIt, correctIt, entries, forget, keepIt, questions, traceIt } from "./explore-ask.ts";
 import { budgetOf, choices, choose, ensureSettings, inUse, modelFor, takeModel } from "./explore-model.ts";
-
+import { mayShow, spaceNamed } from "./viewer.ts";
 const MAIN = fileURLToPath(new URL("./main.ts", import.meta.url));
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln explore open <repository> [--name <name>] [--exclude <folder>]...    makes a private copy and a profile
@@ -99,9 +99,9 @@ function ownerOf(configDir: string): string | undefined {
 }
 /** The first word may be left out when there is one space: then it belongs to what follows it. */
 export async function spaceAnd(d: Desk, words: string[]): Promise<{ s: Space; rest: string | undefined }> {
-  if (words.length === 2) return { s: await findSpace(d.home, words[0]), rest: words[1] };
-  if (words.length === 1 && !(await listSpaces(d.home)).some((s) => s.name === words[0])) return { s: await findSpace(d.home), rest: words[0] };
-  return { s: await findSpace(d.home, words[0]), rest: undefined };
+  if (words.length === 2) return { s: await spaceNamed(d.home, words[0]), rest: words[1] };
+  if (words.length === 1 && !mayShow(await listSpaces(d.home), (x) => x.store).some((s) => s.name === words[0])) return { s: await spaceNamed(d.home), rest: words[0] };
+  return { s: await spaceNamed(d.home, words[0]), rest: undefined };
 }
 
 async function open(d: Desk, repository: string | undefined): Promise<number> {
@@ -129,7 +129,7 @@ It takes about ${lasting(estimate.ms)}. If a model on this machine is to describ
 }
 
 async function list(d: Desk): Promise<number> {
-  const all = await listSpaces(d.home);
+  const all = mayShow(await listSpaces(d.home), (s) => s.store);
   d.say(all.length === 0 ? "There is no explore space. Open one: kiln explore open <repository>" : all.map((s) => `${s.name}${s.state === "ready" ? "" : ` (${s.state})`}\n  ${s.repository}\n  opened by ${s.openedBy} on ${s.openedAt.slice(0, 10)}, commit ${short(s.commit)}`).join("\n"),
     all.map((s) => ({ space: s.name, state: s.state, repository: s.repository, commit: s.commit, openedBy: s.openedBy, openedAt: s.openedAt, dir: s.dir })));
   return 0;
@@ -139,7 +139,7 @@ const PHASES: Record<string, string> = { inventory: "listing the files", structu
 const phaseOf = (p: { phase?: string; module?: number }): string => (p.phase?.startsWith("understanding") ? `describing module ${p.module ?? 1}` : (PHASES[p.phase ?? ""] ?? "starting"));
 
 async function scanIt(d: Desk, name: string | undefined): Promise<number> {
-  const s = await findSpace(d.home, name);
+  const s = await spaceNamed(d.home, name);
   if (d.a.has("background")) {
     const log = join(s.dir, "scan.log"), out = openSync(log, "a", 0o600);
     const child = spawn(process.execPath, [MAIN, "explore", "scan", s.name, "--by", d.by, "--home", d.home.home, "--host-dir", d.hostDir, "--config-dir", d.configDir, ...(d.a.has("no-model") ? ["--no-model"] : [])], { stdio: ["ignore", out, out], detached: true });
@@ -173,7 +173,7 @@ async function scanIt(d: Desk, name: string | undefined): Promise<number> {
 }
 
 async function status(d: Desk, name: string | undefined): Promise<number> {
-  const s = await findSpace(d.home, name), v = await statusView(s), use = inUse(s), drifted = v.scanned ? await driftedPages(s.knowledge, v.scanned.commit, s.code) : [];
+  const s = await spaceNamed(d.home, name), v = await statusView(s), use = inUse(s), drifted = v.scanned ? await driftedPages(s.knowledge, v.scanned.commit, s.code) : [];
   const scanning = { never: `not yet. Start it: kiln explore scan ${s.name}`, running: `running: ${phaseOf(v.scan)}`, interrupted: `interrupted while ${phaseOf(v.scan)}. Go on with it: kiln explore scan ${s.name}`, done: "finished" }[v.scan.state];
   const behind = v.behind === null ? "" : v.behind === 0 ? ", which is the repository's current one" : `. The repository has ${count(v.behind, "newer commit")}: kiln explore scan ${s.name}`;
   d.say(`${s.name}
@@ -205,14 +205,14 @@ async function map(d: Desk, words: string[]): Promise<number> {
 }
 
 async function hot(d: Desk, name: string | undefined): Promise<number> {
-  const s = await findSpace(d.home, name), v = hotSpotView(await factsOf(s)), p = v.period;
+  const s = await spaceNamed(d.home, name), v = hotSpotView(await factsOf(s)), p = v.period;
   const when = p ? `${count(p.commits, "commit")}${p.from ? `, ${p.from} to ${p.to}` : ""}${p.shallow ? ". The history is shallow, so older changes are missing" : ""}` : "";
   d.say(v.failed ? `The history could not be read: ${v.failed}` : [v.files.length ? "Files that change often and are complex: where a change most often goes wrong." : "No file changed more than once and is complex.", ...v.files.map((f) => `  ${f.file}\n    changed ${count(f.changes, "time")}, complexity ${f.complexity}`), "", `Counted from ${when}. This is about files, not about people.`].join("\n"), v);
   return v.failed ? 1 : 0;
 }
 
 async function tests(d: Desk, name: string | undefined): Promise<number> {
-  const s = await findSpace(d.home, name), o = { env: d.a.all("env"), ...(d.a.one("setup") === undefined ? {} : { setup: d.a.one("setup")! }) };
+  const s = await spaceNamed(d.home, name), o = { env: d.a.all("env"), ...(d.a.one("setup") === undefined ? {} : { setup: d.a.one("setup")! }) };
   const plan = await planTests(s, o);
   if (plan.commands.length === 0) throw new ExploreError(`no command that runs tests was found in "${s.name}"`);
   const about = `${plan.setup === null ? "" : `First, once:\n  ${plan.setup}\n`}${plan.commands.length === 1 ? "This command" : "These commands"}, each up to three times, to tell a failing test from a flaky one:\n${plan.commands.map((c) => `  ${c}`).join("\n")}
@@ -263,7 +263,7 @@ async function model(d: Desk, words: string[]): Promise<number> {
 
 async function remove(d: Desk, name: string | undefined): Promise<number> {
   if (name === undefined) throw new Usage("name the space to remove");
-  const s = await findSpace(d.home, name), parts = await contentsOf(s), keep = d.a.one("keep-knowledge");
+  const s = await spaceNamed(d.home, name), parts = await contentsOf(s), keep = d.a.one("keep-knowledge");
   const asked = askedAbout(d.hostDir, d.by, s), stay = asked === 0 ? "" : `\nYour ${count(asked, "private question")} about it ${asked === 1 ? "stays" : "stay"} in your own store. To delete them too: kiln explore forget --all, before or after.`;
   if (!d.a.has("yes")) {
     d.say(`This deletes the space "${s.name}":\n${parts.map((p) => `  ${p.what}: ${p.path} (${size(p.bytes)})${keep !== undefined && p.path === s.knowledge ? `\n    first copied to ${resolve(keep)}` : ""}`).join("\n")}\n${s.repository} is not touched.${stay}\n\nNothing has been deleted. To delete it, add --yes.${keep === undefined ? " To keep the pages, add --keep-knowledge <folder>." : ""}`, { removed: false, space: s.name, parts });

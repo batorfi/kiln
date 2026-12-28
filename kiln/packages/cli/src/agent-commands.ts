@@ -36,7 +36,7 @@ export async function mcpCommand(args: string[]): Promise<number> {
 
 const when = (at: number): string => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }), WHERE = { here: "its model runs on this machine", elsewhere: "its model runs elsewhere" };
 const lineOf = (c: ClientLine): string => `${plain(c.name)}: ${WHERE[c.where]}; may ask about ${c.about.map(plain).join(", ") || "nothing that is still there"}; asked ${c.asked} time${c.asked === 1 ? "" : "s"} this week${c.last ? `, last ${when(c.last)}` : ""}${c.held > 0 ? `; ${c.held} time${c.held === 1 ? "" : "s"} something was held back` : ""}`;
-const STATE: Record<AnswerLine["state"], string> = { answered: "answered", held: "part held back", refused: "refused" };
+const STATE: Record<AnswerLine["state"], string> = { answered: "answered", held: "part held back", refused: "refused", prepared: "prepared" };
 
 export async function agentCommand(args: string[]): Promise<number> {
   const a = benchArgs(args, { values: ["about", "runs", "host-dir", "config-dir"], switches: ["yes", "json"] }), wrong = (why: string): number => { process.stderr.write(`${why}\n${USAGE}\n`); return 2; };

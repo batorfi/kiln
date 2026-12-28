@@ -7,11 +7,15 @@ import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { readAddress } from "#server/door/address.ts";
 import type { Step } from "#server/prepared-port.ts";
 import { askedBy } from "./acting.ts";
+import { recordClient } from "./agent-service.ts";
+import { thingsOf } from "./agent-things.ts";
 import { filled, meantBy } from "./command-list.ts";
 import { DEFAULT_CONFIG_DIR } from "./editor-service.ts";
-import { carryOut, NotKept, prepare, stepsOf, throwAway, withSteps } from "./prepared.ts";
+import { carryOut, NotKept, placeOf, prepare, stepsOf, throwAway, withSteps } from "./prepared.ts";
+import { allowedFor, behind, isFree, NotAllowed } from "./shown.ts";
 import { terminal, type Asker } from "./spike-commands.ts";
 import { plain } from "./team-words.ts";
+import { NotShown } from "./viewer.ts";
 import { personHere } from "./web-operator.ts";
 
 export const CONFIRM_USAGE = `usage: kiln confirm [--list] [--all]              what Claude Code prepared and what waits for you. --all: also what ended
@@ -33,15 +37,24 @@ export async function asAgent(client: string, argv: readonly string[], go: (argv
   const m = meantBy(argv), json = argv.includes("--json"), no = (why: string, code: number): number => { console.error(plain(why)); return code; };
   if (m.name === null) return argv[0]?.startsWith("_") ? no("this is a part of KILN and no command", 2) : argv.length <= 1 || argv.slice(1).every((a) => a === "--help") ? go(argv.slice(0, 1)) : no(`KILN has no command "kiln ${argv.slice(0, 2).join(" ")}". Nothing was done`, 2);
   if (m.name === "confirm" && m.kind === "person") return no("Only the person can do this, in KILN or in a terminal of their own. kiln confirm --list shows what waits", 3);
-  if (m.kind === "reads" || m.kind === "own") return go(argv);
   if (argv.includes("--help")) return go([argv[0]!]);
+  const reading = m.kind === "reads" || m.kind === "own"; if (reading && isFree(m)) return go(argv);
   if (m.kind === "terminal") return no(`This needs a terminal of the person: ${filled(m.does, m.rest)}. The line to type there:\n  ${lineOf(argv)}`, 2);
-  try {
+  const keep = async (): Promise<number> => { try {
     const k = await prepare(argv, m, client, { piped }), s = k.step, page = await preparedPage(k.hostDir, s.about?.key.startsWith("factory:") ? s.about.place : null);
     if (json) { console.log(JSON.stringify({ prepared: s.number, says: s.says, confirmAt: page ?? `kiln confirm ${s.number}` })); return 0; }
     console.log(plain(["Nothing is done yet. The person decides this, so it waits for them:", "", `  ${s.says}${s.about ? ` (${s.about.name})` : ""}`, ...factsOf(s).map((l) => `  ${l}`), "", `They confirm it ${page ? `at ${page}, or ` : ""}in a terminal of their own: kiln confirm ${s.number}`, ...(k.fresh ? [] : ["It was prepared before, and waits since then."])].join("\n"))); return 0;
-  } catch (e) { if (e instanceof NotKept) return no(`Nothing was done and nothing waits: ${e.message}`, e.code); throw e; }
+  } catch (e) { if (e instanceof NotKept || e instanceof NotShown) return no(`Nothing was done and nothing waits: ${e.message}`, e instanceof NotKept ? e.code : 3); throw e; } };
+  if (isFree(m)) return keep();
+  try {
+    const p = await placeOf(m.rest, process.cwd()), d = { hostDir: p.hostDir, configDir: p.configDir }, all = existsSync(p.hostDir) ? await thingsOf(p.hostDir, p.configDir) : [], t = p.about ? all.find((x) => x.key === p.about!.key) ?? null : null;
+    if (t === null && m.rest.some((a) => /^--(?:store|vault-path)(?:=|$)/.test(a))) throw new NotAllowed("KILN does not know this folder as a factory of this workshop, so nobody can have allowed it");
+    const a = await allowedFor(client, m, t, all, d), usual = t === null && (m.skill === "knowledge" || m.skill === "roadmap"), r = await behind(client, a, all, { ...d, usual }, reading ? async () => go(argv) : keep);
+    if (reading) await recordClient(p.hostDir, `script:${slug(client)}`, { type: "client.answered", data: { name: client, tool: "kiln", command: m.name, ...(t ? { about: t.key } : {}), held: r.held, ...(r.left > 0 ? { left: r.left } : {}), served: r.pages.length > 0 ? { pages: r.pages } : {} } });
+    return r.code;
+  } catch (e) { if (e instanceof NotKept || e instanceof NotAllowed) return no(`${reading ? "" : "Nothing was done and nothing waits: "}${e.message}`, e instanceof NotKept ? e.code : 3); throw e; }
 }
+const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 export const factsOf = (s: Step): string[] => [...(s.costs ? [`Costs: ${s.costs}`] : []), ...(s.sends ? [`Leaves this machine: ${s.sends}`] : []), ...(s.deletes ? [`Deletes: ${s.deletes}`] : [])];
 const when = (at: number): string => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 export const STATE_WORDS: Record<Step["state"], string> = { waits: "waits for you", taken: "it is not known whether this was carried out", done: "done", refused: "KILN refused it", "thrown-away": "thrown away", "older-state": "not done: it was for an older state", "too-old": "not done: nobody confirmed it in seven days", over: "not done: its gate is over" };

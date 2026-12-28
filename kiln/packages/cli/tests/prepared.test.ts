@@ -10,17 +10,18 @@ import type { GateDraftDocData } from "#durable/gate/answers.ts";
 import { collect, fromReader, readRecord } from "#durable/record/read.ts";
 import { withReader } from "#durable/record/tools.ts";
 import { personHere } from "../src/web-operator.ts";
+import { allowClaude } from "./support/allow-claude.ts";
 import { AS_CLAUDE, kiln, type Ran } from "./support/kiln.ts";
 import { GOOD, openPlayed, type Writes } from "../../durable/tests/walk/support-child/feature-owner.ts";
 import { approveRoadmap, openRoadmap, withRows } from "../../durable/tests/walk/support-child/roadmap.ts";
 
 const FIRST = `${GOOD["concept.md"]}\n## Open questions\n\n- Q: Cards only? → suggested: Yes | Invoices too\n`, G = "gate:retry:1-concept:1";
-const writes: Writes = (role) => (role === "feature-researcher" ? { "known.md": "# Known\n\nShort.\n" } : role === "concept-writer" ? { "concept.md": FIRST } : { "design.md": "# Design\n\n## Parts\n\nOne.\n\n## Alternatives\n\nNone.\n\n## Risks\n\nFew.\n" });
+const writesOf = (concept: string): Writes => (role) => (role === "feature-researcher" ? { "known.md": "# Known\n\nShort.\n" } : role === "concept-writer" ? { "concept.md": concept } : { "design.md": "# Design\n\n## Parts\n\nOne.\n\n## Alternatives\n\nNone.\n\n## Risks\n\nFew.\n" });
 interface X { f: Factory; host: string; store: string; me: string; claude(...a: string[]): Promise<Ran>; person(...a: string[]): Promise<Ran> }
-async function atGate(go: (x: X) => Promise<void>): Promise<void> {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "k68g-"))), host = join(dir, "host"), store = join(dir, "s"), home = join(dir, "me"); mkdirSync(host); mkdirSync(home); const f = await openPlayed(dir, { writes });
-  const at = ["--host-dir", host, "--config-dir", join(dir, "none")], x: X = { f, host, store, me: personHere(host, join(dir, "none")), claude: (...a) => kiln([...a, ...at], { ...AS_CLAUDE, HOME: home }, 60_000, dir), person: (...a) => kiln([...a, ...at], { HOME: home }, 60_000, dir) };
-  try { await f.ready; await f.serve(); await withRows(f, [{ id: "retry", short: "Retry" }]); await openRoadmap(f); await approveRoadmap(f, "retry"); await f.walks.next("retry"); await go(x); } finally { await f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 25 }); }
+async function atGate(go: (x: X) => Promise<void>, concept = FIRST): Promise<void> {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "k68g-"))), host = join(dir, "host"), store = join(dir, "s"), home = join(dir, "me"); mkdirSync(host); mkdirSync(home); const f = await openPlayed(dir, { writes: writesOf(concept) });
+  const at = ["--host-dir", host, "--config-dir", join(dir, "conf")], x: X = { f, host, store, me: personHere(host, join(dir, "conf")), claude: (...a) => kiln([...a, ...at], { ...AS_CLAUDE, HOME: home }, 60_000, dir), person: (...a) => kiln([...a, ...at], { HOME: home }, 60_000, dir) };
+  try { await f.ready; await f.serve(); await withRows(f, [{ id: "retry", short: "Retry" }]); await openRoadmap(f); await approveRoadmap(f, "retry"); await f.walks.next("retry"); await allowClaude(host, join(dir, "conf"), store); await go(x); } finally { await f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 25 }); }
 }
 const number = (r: Ran): number => { assert.equal(r.code, 0, r.stdout + r.stderr); return Number(/kiln confirm (\d+)/.exec(r.stdout)![1]); };
 const steps = async (host: string): Promise<typeof import("../src/prepared.ts")> => { assert.ok(statSync(host)); return import("../src/prepared.ts"); };
@@ -37,7 +38,7 @@ test("a gate: Claude writes the answers, prepares the approval and cannot confir
   assert.deepEqual(await carryOut(x.host, of(early), x.me), { how: "older-state" }, "an answer was written since");
   const two = await Promise.all([carryOut(x.host, of(n), x.me), carryOut(x.host, of(n), x.me)]); assert.deepEqual(two.map((r) => r.how).sort(), ["done", "gone"], JSON.stringify(two));
   const events = await withReader(x.store, (r) => collect(readRecord(fromReader(r)))) as any[], settled = events.find((e) => e.type === "gate.settled" && e.subject === G); assert.deepEqual([settled.data.decidedBy, settled.data.preparedWith], [x.me, "Claude Code"]);
-  assert.deepEqual(readEvents(join(x.host, "events.jsonl")).filter((e) => e.type !== "client.prepared").map((e) => [e.type, e.actor, (e.data as any).why ?? (e.data as any).outcome]), [["client.dropped", "system", "older-state"], ["client.confirmed", x.me, "done"]]);
+  assert.deepEqual(readEvents(join(x.host, "events.jsonl")).filter((e) => ["client.dropped", "client.confirmed"].includes(e.type)).map((e) => [e.type, e.actor, (e.data as any).why ?? (e.data as any).outcome]), [["client.dropped", "system", "older-state"], ["client.confirmed", x.me, "done"]]);
 }));
 test("what cannot be kept: a gate that does not wait, a factory that does not run, words that look like a key, a file that is not there", () => atGate(async (x) => {
   const at = ["--store", x.store], no = async (say: RegExp, ...a: string[]): Promise<void> => { const r = await x.claude(...a); assert.notEqual(r.code, 0, r.stdout); assert.match(r.stderr, say); };
@@ -48,3 +49,8 @@ test("what cannot be kept: a gate that does not wait, a factory that does not ru
 test("the person runs the same command as always, and nothing is prepared", () => atGate(async (x) => {
   assert.equal((await x.person("gate", "answer", "Q1", "a", "--store", x.store)).code, 0); const r = await x.person("gate", "approve", "--store", x.store, "--yes"); assert.equal(r.code, 0, r.stderr); assert.match(r.stdout, /Concept is approved/); assert.equal((await x.person("confirm", "--list")).stdout.trim(), "Nothing that was prepared waits for you.");
 }));
+test("a gate whose document is restricted is not shown to Claude Code, and it cannot prepare a decision on it. The person reads it as always", () => atGate(async (x) => {
+  const at = ["--store", x.store]; assert.match((await x.person("gate", "read", "--all", ...at)).stdout, /Most failures are short/);
+  for (const a of [["gate", "read", "--all"], ["gate", "read", "--json"], ["gate", "brief", "--gate", G], ["gate", "changes"], ["gate", "approve"], ["record", "show"]]) { const r = await x.claude(...a, ...at); assert.doesNotMatch(`${r.stdout}${r.stderr}`, /Most failures are short/, a.join(" ")); }
+  const r = await x.claude("gate", "read", ...at); assert.notEqual(r.code, 0); assert.match(r.stderr, /this feature is restricted, so the person reads it in KILN/);
+}, `---\nrestricted: true\n---\n${FIRST}`));

@@ -8,11 +8,11 @@ import type { Cited, Claim } from "#explore/claims.ts";
 import { ExploreError } from "#explore/clone.ts";
 import { placeOf, type Corrected, type Kept } from "#explore/keep.ts";
 import { withSpace } from "#explore/serve.ts";
-import { findSpace, listSpaces, type Home, type Space } from "#explore/space.ts";
+import { listSpaces, type Home, type Space } from "#explore/space.ts";
 import { drawn, entriesOf, treeOf } from "#explore/trace.ts";
 import { short, spaceAnd, Usage, type Desk } from "./explore-commands.ts";
 import { budgetOf, inUse, modelFor } from "./explore-model.ts";
-
+import { mayShow, spaceNamed } from "./viewer.ts";
 const WIDTH = 100;
 const wrapped = (text: string, indent: string): string => { const out = [""]; for (const w of text.split(" ")) { if (out.at(-1) !== "" && out.at(-1)!.length + w.length + 1 > WIDTH) out.push(w); else out[out.length - 1] += `${out.at(-1) === "" ? "" : " "}${w}`; } return out.join(`\n${indent}`); };
 /** Files as r44 builds on: `{file, from, to, commit}`. */
@@ -46,7 +46,7 @@ export function answerText(q: Mine): string {
 
 /** What can be traced. No model. */
 export async function entries(d: Desk, words: string[]): Promise<number> {
-  const { s, rest } = words.length === 0 ? { s: await findSpace(d.home), rest: undefined } : await spaceAnd(d, words);
+  const { s, rest } = words.length === 0 ? { s: await spaceNamed(d.home), rest: undefined } : await spaceAnd(d, words);
   const { m } = await scannedMaterial(s), low = rest?.toLowerCase(), all = (await entriesOf(m)).filter((e) => low === undefined || `${e.kind} ${e.name} ${e.handler ?? ""} ${e.file}`.toLowerCase().includes(low));
   const title = { http: "Requests", job: "Jobs", event: "Events", command: "Commands" }, out: string[] = [];
   for (const kind of ["http", "job", "event", "command"] as const) {
@@ -87,7 +87,7 @@ async function asked(d: Desk, words: string[], mode: "ask" | "trace", missing: s
 }
 
 export async function questions(d: Desk, name: string | undefined): Promise<number> {
-  const s = await findSpace(d.home, name), store = openPrivate(d.hostDir, d.by);
+  const s = await spaceNamed(d.home, name), store = openPrivate(d.hostDir, d.by);
   try {
     const all = questionsOf(store, s), state = (q: Mine): string => (q.keptAs ? `kept as ${q.keptAs}` : q.state === "complete" ? (q.answer && confirmed(q.answer).length > 0 ? "answered" : "not known") : { waiting: "waiting", running: "being answered", stopped: "stopped, no answer", cancelled: "stopped" }[q.state] ?? "not begun");
     d.say(all.length === 0 ? `You have asked nothing about "${s.name}". Ask: kiln explore ask ${s.name} "<question>"` : `${all.map((q) => `${q.id}  ${q.mode === "trace" ? "trace of " : ""}${q.text.replace(/\s+/g, " ")}\n          ${new Date(q.askedAt).toISOString().slice(0, 10)}, ${state(q)}`).join("\n")}\n\nOnly you can see these. Delete one: kiln explore forget <question>`, all.map(answerJson));
@@ -107,7 +107,7 @@ export function askedAbout(hostDir: string, by: string, s: Space): number {
 async function spaceOf(d: Desk, question: string): Promise<string> {
   const store = openPrivate(d.hostDir, d.by);
   try {
-    const q = questionNamed(store, question), s = (await listSpaces(d.home)).find((x) => x.id === q.space);
+    const q = questionNamed(store, question), s = mayShow(await listSpaces(d.home), (x) => x.store).find((x) => x.id === q.space);
     if (!s) throw new ExploreError(`the space that "${question}" was asked about is not here any more`);
     return s.name;
   } finally {
@@ -117,7 +117,7 @@ async function spaceOf(d: Desk, question: string): Promise<string> {
 
 export async function keepIt(d: Desk, question: string | undefined): Promise<number> {
   if (question === undefined) throw new Usage("name the question to keep");
-  const name = await spaceOf(d, question), as = d.a.one("as"), s = await findSpace(d.home, name);
+  const name = await spaceOf(d, question), as = d.a.one("as"), s = await spaceNamed(d.home, name);
   const k = (await withSpace(d.home, name, { by: d.by }, (x) => x.run({ do: "keep", question, ...(as === undefined ? {} : { as }) }))) as unknown as Kept;
   d.say(`${k.already ? "It is a page already" : "Kept. Everyone who can read this knowledge base can now read the question and the answer"}: ${join(s.knowledge, k.page)}`, { space: name, ...k, path: join(s.knowledge, k.page) });
   return 0;
@@ -136,7 +136,7 @@ export async function correctIt(d: Desk, words: string[]): Promise<number> {
 
 /** Deletes questions with their answers. One that is being answered is stopped first. */
 export async function letGo(home: Home, by: string, store: BenchStore, which: { sessionId: string; state: string; space?: string }[]): Promise<void> {
-  const spaces = await listSpaces(home);
+  const spaces = mayShow(await listSpaces(home), (s) => s.store);
   for (const q of which) {
     const s = spaces.find((x) => x.id === q.space);
     if (["waiting", "running"].includes(q.state)) { if (s) await withSpace(home, s.name, { by }, (x) => x.run({ do: "stop", session: q.sessionId })).catch(() => {}); if (["waiting", "running"].includes(store.session(q.sessionId)?.state ?? "")) store.setState(q.sessionId, "cancelled"); }

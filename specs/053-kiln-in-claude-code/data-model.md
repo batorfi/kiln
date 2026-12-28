@@ -35,5 +35,7 @@ waits ─┬─ the person confirms ─▶ taken ─┬▶ done
 | `client.prepared` | workshop | name, command, about, number |
 | `client.confirmed` | workshop | name, command, about, number, how it ended. The actor is the person |
 | `client.dropped` | workshop | name, number, why |
+| `client.answered` | workshop | As since r44, with the tool `kiln`: the command, the names of the pages that the answer names, and how many things were left out |
+| `client.refused` | workshop | As since r44, with the tool `kiln`: the command |
 
 A decision at a gate carries `preparedWith: "Claude Code"` beside who decided. A draft at a gate carries the same until the person changes it. No event holds a text.

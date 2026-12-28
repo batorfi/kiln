@@ -36,10 +36,14 @@ const titleOf = (text: string, name: string): string => {
   return (/^#[ \t]+(.+?)[ \t]*#*[ \t]*$/m.exec(text.slice(front.length))?.[1] ?? /^title:[ \t]*["']?(.+?)["']?[ \t]*$/m.exec(front)?.[1] ?? name.split("/").at(-1)!).trim();
 };
 
+/** r68 (FR-018): for a command that Claude Code runs: which pages of a base are not listed. Null: all are. It is set once for the whole process, before the command. */
+let hidden: ((b: Base) => Promise<(e: Entry) => boolean>) | null = null;
+export const hidePages = (h: typeof hidden): void => { hidden = h; };
 /** Every page, by base and name. A link is not followed, whether it is a page or a folder on the way (FR-042). */
 export async function listPages(bases: readonly Base[]): Promise<Entry[]> {
   const out: Entry[] = [];
   for (const b of bases) {
+    const closed = await hidden?.(b), first = out.length;
     const root = await realpath(b.path).catch(() => null);
     if (root === null) continue;
     const top = b.scope === "team" ? root : join(root, "pages");
@@ -49,6 +53,7 @@ export async function listPages(bases: readonly Base[]): Promise<Entry[]> {
       const texts = await Promise.all(paths.slice(i, i + 64).map((p) => readFile(join(root, p), "utf8").catch(() => null)));
       texts.forEach((text, k) => { if (text === null) return; const path = paths[i + k], name = nameIn(path); out.push({ scope: b.scope, name, path, title: titleOf(text, name), kind: kindOf(name, path, text), text }); });
     }
+    if (closed) out.splice(first, out.length, ...out.slice(first).filter((e) => !closed(e)));
   }
   return out;
 }

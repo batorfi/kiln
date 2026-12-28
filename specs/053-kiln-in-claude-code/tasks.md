@@ -41,11 +41,11 @@ description: "Task list for KILN in Claude Code (r68)"
 
 **Goal**: restricted content does not reach Claude. **Independent test**: `cli/tests/shown.test.ts`.
 
-- [ ] T014 [US4] The test of SC-004 in `cli/tests/shown.test.ts`: a marked sentence in a restricted page, a document of a restricted feature, a held-back path, a note, a Feed item, a concept, a research, the record and a secret; every reading command run as Claude Code. It must find some first.
-- [ ] T015 [US4] Tests, then the permission: "Claude Code" among the other agents, always elsewhere, the knock, a factory that works only on this machine, and what works without a permission: `cli/src/{agent-service,agent-rules,acting}.ts` (R6, FR-017).
-- [ ] T016 [US4] The first net in the commands that show content or list several factories: `cli/src/{wiki,gate-paper,concept,feed,note,research,explore,record,now,needs,meet,health,insight}-commands.ts` (R5, FR-018).
-- [ ] T017 [US4] Tests, then the second net in `cli/src/shown.ts`: output held to its end, secrets, lines of restricted texts, the sentence that something is missing, 2 MB.
-- [ ] T018 [US4] What Claude Code was given and what it prepared, in the workshop's record and for the page: `cli/src/agent-service.ts` (FR-020).
+- [x] T014 [US4] The test of SC-004 in `cli/tests/shown.test.ts`: a marked sentence in a restricted page, a document of a restricted feature, a held-back path, a note, a Feed item, a concept, a research, the record and a secret; every reading command run as Claude Code. It must find some first.
+- [x] T015 [US4] Tests, then the permission: "Claude Code" among the other agents, always elsewhere, the knock, a factory that works only on this machine, and what works without a permission: `cli/src/{agent-service,agent-rules,acting}.ts` (R6, FR-017).
+- [x] T016 [US4] The first net in the commands that show content or list several factories: `cli/src/viewer.ts`, and `hidePages` in `knowledge/src/find.ts`. It stands where pages, factories, spaces and documents are listed, and not in each command (R5, FR-018).
+- [x] T017 [US4] Tests, then the second net in `cli/src/shown.ts`: output held to its end, secrets, lines of restricted texts, the sentence that something is missing, 2 MB.
+- [x] T018 [US4] What Claude Code was given and what it prepared, in the workshop's record and for the page: `cli/src/agent-service.ts` (FR-020).
 
 ## Phase 5: The pages (part D, US2, US3, US5)
 

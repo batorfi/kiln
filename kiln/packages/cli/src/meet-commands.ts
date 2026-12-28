@@ -15,7 +15,7 @@ import { factoriesOf, meetingsOf, type Meetings, type MetSide } from "./factory-
 import { clockOf, nameOf } from "./meet-view.ts";
 import { named, plain } from "./team-words.ts";
 import { recordOf } from "./which-record.ts";
-
+import { mayShow } from "./viewer.ts";
 export const MEET_USAGE = `usage: kiln factories [--meetings] [--json]                              what each factory builds; with --meetings, which files two features change, and who waits for whom
        kiln factories --no-warning <file or folder> [--undo] --in <factory>  it needs no warning in this project any more; --undo takes that back
        kiln gate read [together] --in <factory>                              what other features have to do with the one at this gate
@@ -35,7 +35,7 @@ export function meetingsText(m: Meetings): string {
   const out = m.meetings.flatMap((x) => [`${x.path}   (${x.project}${x.since ? `, since ${clockOf(x.since)}` : ""})`, ...x.sides.map((s) => `  ${side(s)}`), ...(x.waits ? [`  ${x.waits}`] : [])]);
   return [...(out.length > 0 ? out : ["No two features change the same file."]), ...m.waits, "", m.compared.length === 0 ? "No feature is under way." : `${m.compared.map((c) => `${c.features} feature${c.features === 1 ? "" : "s"} of "${c.project}"`).join(", ")} compared at ${clockOf(m.at)}.`].join("\n");
 }
-const boardOf = (hostDir: string): OnBoard[] => { if (!existsSync(resolve(hostDir, "workshop.sqlite"))) return []; const b = new Board(hostDir); try { return b.all(); } finally { b.close(); } };
+const boardOf = (hostDir: string): OnBoard[] => { if (!existsSync(resolve(hostDir, "workshop.sqlite"))) return []; const b = new Board(hostDir); try { return mayShow(b.all(), (o) => o.store); } finally { b.close(); } };
 /** Which other feature a person means: by its name, its title, or both with its factory. */
 export function meantBy(said: string, all: readonly OnBoard[], me: { store: string; feature: string }): OnBoard {
   const mine = all.find((o) => resolve(o.store) === resolve(me.store) && o.feature === me.feature), rest = all.filter((o) => o !== mine && mine !== undefined && o.project === mine.project && !over(o.state)), low = said.trim().toLowerCase(), [factory, name] = low.includes("/") ? [low.slice(0, low.indexOf("/")), low.slice(low.indexOf("/") + 1)] : [null, low];

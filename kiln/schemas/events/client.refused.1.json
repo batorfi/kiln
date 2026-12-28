@@ -6,6 +6,10 @@
    "pattern": "^(factory|space):.+$",
    "type": "string"
   },
+  "command": {
+   "minLength": 1,
+   "type": "string"
+  },
   "more": {
    "type": "integer"
   },
@@ -21,7 +25,8 @@
     "kiln_calls",
     "kiln_territory",
     "kiln_status",
-    "kiln_ask"
+    "kiln_ask",
+    "kiln"
    ],
    "type": "string"
   },
