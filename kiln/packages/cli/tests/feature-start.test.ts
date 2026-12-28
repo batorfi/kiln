@@ -62,3 +62,13 @@ test("documents are read from the copy alone: through no link, from nowhere outs
     assert.deepEqual(got.map((g) => [g.path, g.text.length]), [["specs/spec.md", 4], ["specs/long.md", 2_000_000]]);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
+
+test("r65: another model than the writer's asks, if there is one, and why nobody can is said in words", () => project(async (o) => {
+  const c = (f: (c: ParsedConfig) => void) => ({ config: () => { const s = settings(); s.roles.set("spec-clarifier", { role: "spec-clarifier", kind: "author", version: 3 } as never); s.tiers["spec-clarifier"] = "standard"; f(s); return s; } }), copy = { place: o.repo, branch: "b", base: "c", baseName: "main", documents: "specs/001-retry" };
+  const ask = (wrote: string | null, x: Partial<FeatureStartOptions> = {}) => makeFeatureWork({ ...o, ...c(() => {}), ...x }).clarifier!(copy, wrote);
+  assert.deepEqual(await ask("claude-opus-5.6"), { model: "gemini-4-neon", roleVersion: 3, where: "remote", same: false }); assert.deepEqual(await ask("gemini-4-neon"), { model: "claude-opus-5.6", roleVersion: 3, where: "remote", same: false });
+  const only = c((s) => { for (const [k, m] of s.models) if (m.id !== "gemini-4-neon") s.models.delete(k); }); assert.equal((await ask("gemini-4-neon", only) as { same: boolean }).same, true);
+  assert.deepEqual(await ask(null, { env: {} }), { missing: "the key for openrouter is not set (OPENROUTER_API_KEY)" }); assert.match((await ask(null, c((s) => { s.roles.delete("spec-clarifier"); })) as { missing: string }).missing, /no agent file for the questions/);
+  assert.match((await ask(null, c((s) => { s.factories.set("default", { ...s.factories.get("default")!, profile: "local-only" }); })) as { missing: string }).missing, /^the settings do not let .* go to the model gemini-4-neon$/);
+  rmSync(join(o.repo, ".claude/skills/speckit-clarify"), { recursive: true }); assert.equal((await ask(null) as { missing: string }).missing, "Spec Kit's command clarify is not in this project");
+}));

@@ -9,10 +9,10 @@ import { createHash } from "node:crypto";
 import { lstat, mkdir, open, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, sep } from "node:path";
 import { means, prove, runContained, type Proof } from "#bench/spike/contained.ts";
-import { rolesNeeded, stepsAt } from "#contracts/flow/work.ts";
+import { CLARIFIER, rolesNeeded, stepsAt } from "#contracts/flow/work.ts";
 import { v2 } from "#contracts/flow/v2.ts";
 import type { Factory } from "#durable/factory.ts";
-import type { FeatureBinding, FeatureCopy, FeatureStart, FeatureWorkApi, OldTest } from "#durable/types.ts";
+import type { ClarifierLook, FeatureBinding, FeatureCopy, FeatureStart, FeatureWorkApi, OldTest } from "#durable/types.ts";
 import { isTest } from "./code-view.ts";
 import { modelLocalityOf, type ProviderLocality } from "#record/config/locality.ts";
 import type { ModelEntry, ParsedConfig } from "#record/config/read.ts";
@@ -54,6 +54,15 @@ function shut(c: ParsedConfig, factory: string, role: string, where: "private" |
   const f = c.factories.get(factory); if ((f?.profile ?? "local-only") === "local-only") return Object.keys(KINDS);
   const speaksOf = (r: Record<string, unknown>): boolean => r.roles === undefined || (Array.isArray(r.roles) ? r.roles.includes(role) : r.allow !== true);
   return Object.keys(KINDS).filter((k) => rulesOf(f).find((r) => speaksOf(r) && r.category === k && (r.locality === where || r.locality === "any"))?.allow !== true);
+}
+
+/** Why this role cannot work with this model now, in words. Null: it can. */
+function whyNot(o: FeatureStartOptions, c: ParsedConfig, role: string, m: ModelEntry): string | null {
+  const where = modelLocalityOf(c, m) ?? null, id = String(m.id), env = o.env ?? process.env; if (!where) return `it is not known where the model ${id} runs`;
+  if (where === "local") { const have = (o.installed ?? listInstalledModels)(); return have.includes(id) || have.includes(`${id}:latest`) ? null : `the model ${id} is not installed on this machine`; }
+  const first = Array.isArray(m.providers) ? (m.providers[0] as { name?: unknown } | undefined)?.name : m.provider, p = c.providers.get(String(first)), key = keyOf(p?.credentials, p?.type);
+  if (key && !env[key]) return `the key for ${String(first)} is not set (${key})`; if (where === "remote" && p?.type === "openrouter" && (typeof m.cost !== "object" || m.cost === null)) return `the model ${id} has no price in models.yaml, so its cost cannot be kept under the limit`;
+  const no = shut(c, o.factory, role, where); return no.length > 0 ? `the settings do not let ${list(no.map((x) => KINDS[x]!))} go to the model ${id}` : null;
 }
 
 let shutIn: Promise<Proof> | undefined;
@@ -189,14 +198,15 @@ export function makeFeatureWork(o: FeatureStartOptions): FeatureWorkApi & { look
       // Spec Kit's own note may lie changed in the copy, and main may bring another one
       bring: async (copy, x) => { await copiesPort.putBack(copy.place, [KIT_NOTE]); return copiesPort.bringMain(copy, x); },
     },
-    modelsFor: async (role) => {
-      const c = o.config(), env = o.env ?? process.env; let have: Set<string> | null = null; const now = modelOf(c, o.factory, role)?.id;
-      return [...c.models.values()].flatMap((m) => {
-        const where = modelLocalityOf(c, m) ?? null; if (!where || m.id === now || typeof m.tier !== "string") return [];
-        const first = Array.isArray(m.providers) ? (m.providers[0] as { name?: unknown } | undefined)?.name : m.provider, p = c.providers.get(String(first)), key = keyOf(p?.credentials, p?.type), is = { id: String(m.id), tier: m.tier, where };
-        if (where === "local") { have ??= new Set((o.installed ?? listInstalledModels)()); return have.has(is.id) || have.has(`${is.id}:latest`) ? [is] : []; }
-        return (key && !env[key]) || (where === "remote" && p?.type === "openrouter" && (typeof m.cost !== "object" || m.cost === null)) || shut(c, o.factory, role, where).length > 0 ? [] : [is];
-      });
+    modelsFor: async (role) => { const c = o.config(), now = modelOf(c, o.factory, role)?.id; return [...c.models.values()].flatMap((m) => (m.id === now || typeof m.tier !== "string" || whyNot(o, c, role, m) !== null ? [] : [{ id: String(m.id), tier: m.tier, where: modelLocalityOf(c, m)! }])); },
+    clarifier: async (copy, wrote) => {
+      const c = o.config(), file = c.roles.get(CLARIFIER), mine = file ? modelOf(c, o.factory, CLARIFIER) : null; if (!file || !mine) return { missing: `this project has no agent file for the questions, or no model for it (kiln.config/agents/${CLARIFIER}.md and tiers.yaml)` };
+      if (!(await installedIn(copy.place).catch(() => null))?.commands.clarify) return { missing: "Spec Kit's command clarify is not in this project" };
+      const of = (m: ModelEntry, same: boolean): ClarifierLook => ({ model: String(m.id), ...(typeof file.version === "number" ? { roleVersion: file.version } : {}), where: modelLocalityOf(c, m)!, same });
+      const not = whyNot(o, c, CLARIFIER, mine); if (mine.id !== wrote) return not === null ? of(mine, false) : { missing: not };
+      // whoever wrote it overlooks the same things again: another one asks, if the settings allow one
+      const other = ["strongest", "standard", "cheap"].flatMap((tier) => [...c.models.values()].filter((m) => m.tier === tier)).find((m) => m.id !== wrote && whyNot(o, c, CLARIFIER, m) === null);
+      return other ? of(other, false) : not === null ? of(mine, true) : { missing: not };
     },
     prepare: async (copy, { documents, command, words }) => {
       const made = command ? await prepare(copy.place, command, { documents: copy.documents, branch: copy.branch, words }, { own: copiesPort.ownFolderOf(copy.place) }) : undefined;

@@ -9,6 +9,7 @@ import type { GateDocumentDocData } from "../walk/document-check.ts";
 import { unseenIn } from "../walk/seen.ts";
 import { accepted, notAccepted, type ObjectionsDocData } from "../walk/objections.ts";
 import { send } from "./answers.ts";
+import { decided } from "./clarify.ts";
 import { plain } from "../canonical.ts";
 import { appendEvent } from "../record/append.ts";
 import { pairOf } from "../record/refs.ts";
@@ -51,7 +52,7 @@ export function gateKinds(s: Services): TaskKind<any, any, any>[] {
             if (!request) return; // the factory is closing: nothing is committed
             try {
               let lost = false;
-              const withdrawing = request.kind === "withdraw";
+              const withdrawing = request.kind === "withdraw", clarified = (await s.store.snapshot("kiln.clarify", gateId)) !== undefined; // r65: a gate without a clarification gets no entry about one
               await run.commit(async (tx) => {
                 await s.hooks.at("move.commit-begin");
                 const md = await tx.doc<MoveDocData>("kiln.move", gateId, { record: null });
@@ -74,6 +75,7 @@ export function gateKinds(s: Services): TaskKind<any, any, any>[] {
                   wd.moves = { ...(wd.moves ?? {}), [request.key]: rec };
                   wd.pending = rec;
                   wd.openGateId = null;
+                  if (clarified) await decided(tx, gateId, null, { by: request.move.decidedBy, cause: request.key, at });
                   await appendEvent(tx, { type: "gate.withdrawn", subject: gateId, at, actor: request.move.decidedBy, cause: request.key, data: { target: request.move.target, ...pairOf("note", { kind: "feature-move", feature, key: request.key }, request.move.note) } });
                   await appendEvent(tx, { type: "move.committed", subject: gateId, at, actor: request.move.decidedBy, cause: request.key, data: { kind: "reject", scope: "feature", target: request.move.target, decidedBy: request.move.decidedBy } });
                   await s.hooks.at("walk.withdraw-after-write");
@@ -89,6 +91,7 @@ export function gateKinds(s: Services): TaskKind<any, any, any>[] {
                   await appendEvent(tx, { type: "objection.accepted", subject: gateId, at: decidedAt, actor: request.move.decidedBy, cause: request.key, data: { feature, gate, round: Number(round), objections: request.move.accepts.map((a) => a.n) } });
                 }
                 if (request.kind !== "withdraw" && request.move.looked?.length) { const [, feature, gate, round] = gateId.split(":") as [string, string, string, string], met = request.move.looked.filter((l) => l.met).length; await appendEvent(tx, { type: "criteria.looked", subject: gateId, at: decidedAt, actor: request.move.decidedBy, cause: request.key, data: { feature, gate, round: Number(round), met, notMet: request.move.looked.length - met } }); }
+                if (clarified) await decided(tx, gateId, request.move as Move, { by: request.move.decidedBy, cause: request.key, at: decidedAt });
                 if (request.sent) await send(tx, s, gateId, request.key, request.sent);
                 if (request.kind !== "withdraw" && request.move.kind === "approve" && s.work) {
                   const [, feature, gate, round] = gateId.split(":") as [string, string, string, string], od = await tx.doc<ObjectionsDocData>("kiln.objections", feature, {}), paper = await tx.doc<GateDocumentDocData>("kiln.gate-document", gateId, {}), files = paper.files && [...(request.sent?.answers.files ?? paper.files), ...(paper.drawings ?? [])], unseen = od.seen?.[gate] && files ? unseenIn(plain(od.seen[gate]!), plain(files)) : [];

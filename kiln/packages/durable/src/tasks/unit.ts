@@ -40,7 +40,7 @@ import { readConcepts } from "../concept/documents.ts";
 import { pagesOf, sourceOf } from "../concept/pin.ts";
 import { decisionForCall, waitForDecision } from "./risky-slots.ts";
 import { popSteer } from "./steer.ts";
-import { purseFor, spendOf, untilRaised } from "../spend.ts";
+import { AT_LIMIT, purseFor, spendOf, untilRaised } from "../spend.ts";
 import { WRITING_TOOLS } from "#contracts/tools.ts";
 import { isPathOutsideTerritory } from "./territory.ts";
 import type { Services } from "../services.ts";
@@ -56,7 +56,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
     initial: () => ({ phase: "work", done: 0, results: [] }),
     phases: {
       work: async (task, run) => {
-        const { label, steps, stepMs, needsLane, model, hold, role, workspace, inputs, roleVersion, territory, writesOnly, background, asked, feature, review, told } = task.input;
+        const { label, steps, stepMs, needsLane, model, hold, role, workspace, inputs, roleVersion, territory, writesOnly, background, asked, feature, review, told, atLimit } = task.input;
         const i = task.checkpoint.done;
         if (task.checkpoint.started !== true) {
           // r15: the unit's first step is recorded in its own commit (the event and the flag together), before any work: a kill re-enters here and finds the flag or the event, never one without the other
@@ -96,7 +96,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
             let checkpoint = task.checkpoint;
             let turn: TurnResult;
             // r63 (FR-050): only a feature with a limit of its own has a purse
-            const purse = feature !== undefined && (await spendOf(s, feature)) ? purseFor(s, feature, task.id) : undefined;
+            const purse = feature !== undefined && (await spendOf(s, feature)) ? purseFor(s, feature, task.id, atLimit === "end") : undefined;
             let word: string | undefined; // what a person told the step, kept until a turn has used it
             for (;;) {
               try { turn = await s.workers!.runTurn({
@@ -137,6 +137,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 ...(background && s.concepts ? { background: async (maxChars: number, elsewhere: boolean) => s.concepts!.background({ pages: pagesOf(background.versions, await readConcepts((name, key) => s.store.snapshot(name, key), sourceOf(background))), requirements: background.requirements }, maxChars, elsewhere) } : {}),
               }); word = undefined; } catch (e) {
                 if (!purse?.refusedNow()) throw e;
+                if (atLimit === "end") throw new Error(AT_LIMIT);
                 // the limit: nothing was sent and nothing is lost. The step gives the lane back, waits for a person, and asks again with the same checkpoint
                 if (held) { await s.lane!.release(task.id); held = false; }
                 await untilRaised(s, feature!, run.signal);

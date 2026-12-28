@@ -14,6 +14,7 @@ import { cleanCloneRefusal } from "./clean-clone-guard.ts";
 import { conceptRefusal } from "./concept-guard.ts";
 import { inTime } from "./known.ts";
 import { sentWith } from "./answers.ts";
+import { clarifiedFault, type ClarifyDocData } from "./clarify.ts";
 import { looksAgainst, looksFault } from "../walk/criteria.ts";
 import { acceptsFault, notAccepted, type ObjectionsDocData } from "../walk/objections.ts";
 import { rowStates, whyNotReady } from "../roadmap/ready.ts";
@@ -51,6 +52,7 @@ function judgeExtras(g: GateDocData, move: Move, wrote: boolean, configDir: stri
     if (!allowed.includes(move.target)) return `"${move.target}" is not a place this gate can send work (allowed: ${allowed.join(", ")})`;
   }
   if (move.accepts !== undefined) { if (!["approve", "revise", "reject", "restart"].includes(move.kind)) return "accepts does not belong to this move"; const f = acceptsFault(move.accepts); if (f) return f; }
+  if (move.clarified !== undefined && (!Number.isInteger(move.clarified) || move.clarified < 0)) return "clarified is the number of the last change by a clarification";
   if (move.looked !== undefined) { if (!["approve", "revise", "reject", "restart"].includes(move.kind)) return "looked does not belong to this move"; const f = looksFault(move.looked); if (f) return f; }
   if (move.admit !== undefined) {
     if (g.gateKey !== "gate0" || move.kind !== "approve") return "admit belongs to the Roadmap gate's approve";
@@ -149,7 +151,9 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     const unfit = g.gateKey === MERGE && move.kind === "approve" && !ended?.record ? await mergeFault(s, gateId, move.decidedBy) : null; if (unfit) return refused("invalid-move", { detail: unfit });
 
     // only the fields the record holds: an unknown field is neither stored nor part of a repeat
-    move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, stateVersion: move.stateVersion, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}), ...(move.answers !== undefined ? { answers: move.answers } : {}), ...(move.accepts?.length ? { accepts: plain(move.accepts) } : {}), ...(move.looked?.length ? { looked: plain(move.looked) } : {}) };
+    move = { kind: move.kind, decidedBy: move.decidedBy, briefRef: move.briefRef, stateVersion: move.stateVersion, ...(move.note !== undefined ? { note: move.note } : {}), ...(move.target !== undefined ? { target: move.target } : {}), ...(move.admit !== undefined ? { admit: plain(move.admit) } : {}), ...(move.answers !== undefined ? { answers: move.answers } : {}), ...(move.accepts?.length ? { accepts: plain(move.accepts) } : {}), ...(move.looked?.length ? { looked: plain(move.looked) } : {}), ...(move.clarified ? { clarified: move.clarified } : {}) };
+    // r65 (R6): what is decided is the document that was read, also when a clarification changed it since
+    const clarifying = ended?.record ? null : clarifiedFault(await s.store.snapshot<ClarifyDocData>("kiln.clarify", gateId), move); if (clarifying) return clarifying;
     // r63 (FR-013, FR-016): what the person wrote goes out with their move. Not asked again for a gate that was settled: then the draft is empty
     const with_ = ended?.record ? { sent: null } : await sentWith(s, gateId, move); if ("status" in with_) return with_;
     // r63 (FR-021): a judge does not decide, and nobody approves over what it said without a word

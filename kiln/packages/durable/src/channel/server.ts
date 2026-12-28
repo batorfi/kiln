@@ -5,6 +5,7 @@ import type { StopView, Way } from "../walk/stop.ts";
 import type { MergeAct, MergeView } from "../walk/merge.ts";
 import type { CommandSet, LinkHow } from "../types.ts";
 import type { DraftsApi } from "../gate/answers.ts";
+import type { ClarifyApi } from "../gate/clarify.ts";
 import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import { isModelChecked, type ModelChecked } from "../record/model-check.ts";
@@ -60,6 +61,7 @@ export interface ChannelHandlers {
   /** r21 HITL-1: a short message to a running work step. */
   drafts: DraftsApi;
   lookAgain(gateId: string, key: Key, by: string): Promise<CommandOutcome<{ role: string }>>;
+  clarify: ClarifyApi;
   /** r63 T030: what may be run for this factory, and what came of it at the safe point. */
   commandsOf(feature: string): Promise<CommandsView | null>;
   /** r63 T033: how a feature that stands still goes on, as a person says it. `n` is the number of the stop. */
@@ -165,6 +167,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "commands.of": return send({ id: req.id, ok: true, result: await handlers.commandsOf(req.feature) });
           case "commands.allow": return send({ id: req.id, ok: true, result: await handlers.allowCommands(req.feature, req.key, req.by, req.set) });
           case "gate.look-again": return send({ id: req.id, ok: true, result: await handlers.lookAgain(req.gateId, req.key, req.by) });
+          case "gate.clarify": return send({ id: req.id, ok: true, result: req.act === undefined ? await handlers.clarify.of(req.gateId) : await handlers.clarify.act(req.gateId, req.key!, req.by!, req.act) });
           case "gate.draft": return send({ id: req.id, ok: true, result: req.item === undefined ? await handlers.drafts.read(req.gateId, req.by) : await handlers.drafts.save(req.gateId, req.by, req.item) });
           case "feature.limit": return send({ id: req.id, ok: true, result: await handlers.raiseLimit(req.key, req.feature, req.toUsd, req.by) });
           case "unit.steer": return send({ id: req.id, ok: true, result: await handlers.steer(req.unit, req.text, req.by) });

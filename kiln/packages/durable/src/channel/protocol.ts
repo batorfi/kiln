@@ -4,6 +4,7 @@ import type { Way } from "../walk/stop.ts";
 import type { MergeAct } from "../walk/merge.ts";
 import type { CommandSet, LinkHow } from "../types.ts";
 import type { DraftItem } from "../gate/answers.ts";
+import type { ClarifyDo } from "../gate/clarify.ts";
 import type { FeedCommand } from "../feed.ts";
 import type { ApplyRefusal, ApplyResult } from "../record/config-apply.ts";
 import type { ModelChecked } from "../record/model-check.ts";
@@ -61,6 +62,7 @@ export type ChannelRequest =
   | { id: number; op: "merge.act"; feature: string; key: Key; by: string; act: MergeAct }
   | { id: number; op: "commands.of"; feature: string }
   | { id: number; op: "commands.allow"; feature: string; key: Key; by: string; set: CommandSet }
+  | { id: number; op: "gate.clarify"; gateId: string; key?: Key; by?: string; act?: ClarifyDo } // r65: without an act it only reads
   | { id: number; op: "gate.look-again"; gateId: string; key: Key; by: string }
   | { id: number; op: "gate.draft"; gateId: string; by: string; item?: DraftItem } // r63 (FR-013): without an item it only reads
   | { id: number; op: "feature.limit"; key: string; feature: string; toUsd: number; by: string } // r63 (FR-050)
@@ -122,7 +124,7 @@ export const MAX_LINE = 4 * 1024 * 1024;
 export const encode = (v: unknown): string => `${JSON.stringify(v)}\n`;
 /** r43: everything an explore space answers. The rest needs a factory. */
 export const SPACE_OPS: readonly string[] = ["ping", "ready", "space.run", "bench.about", "bench.start", "bench.cancel", "bench.status"];
-const OPS = ["wiki.link", "roadmap.row-act", "feature.limit", "gate.draft", "gate.look-again", "commands.allow", "commands.of", "feature.go-on", "stop.of", "merge.of", "merge.act", "web.door", "model.checked", "space.run", "bench.compare", "config.apply", "concept.record", "roadmap.row-proposal", "roadmap.candidate", "roadmap.correction", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.file", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.act"];
+const OPS = ["wiki.link", "roadmap.row-act", "feature.limit", "gate.draft", "gate.look-again", "gate.clarify", "commands.allow", "commands.of", "feature.go-on", "stop.of", "merge.of", "merge.act", "web.door", "model.checked", "space.run", "bench.compare", "config.apply", "concept.record", "roadmap.row-proposal", "roadmap.candidate", "roadmap.correction", "bench.about", "bench.start", "bench.cancel", "bench.status", "ping", "ready", "gate.open", "gate.move", "gate.state", "feature.admit", "feature.state", "feature.next", "feature.move", "proposal.decide", "gate.brief", "person.needs", "workshop.status", "evidence.cost", "evidence.request", "gate.opinion", "delegation.arm", "delegation.disarm", "gate.hand-over", "unit.steer", "unit.decide-risky", "notify.set-prefs", "roadmap.row.edit", "roadmap.rows.list", "roadmap.versions.list", "roadmap.versions.diff", "roadmap.version.produce-after-proposal", "roadmap.shape", "roadmap.ask", "roadmap.alternative", "wiki.ingest", "wiki.file", "wiki.lint", "wiki.findings.list", "wiki.finding.resolve", "wiki.revert", "wiki.propose-learning", "wiki.maturity", "feed.act"];
 
 export function parseRequest(line: string): ChannelRequest | { error: string; id: number | null } {
   let v: any;

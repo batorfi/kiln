@@ -27,11 +27,11 @@ description: "Task list for Clarify at the Specification gate (r65)"
 **Goal**: start, answer, take a suggestion, stop. **Independent test**: `durable/tests/gate/clarify.test.ts`.
 
 - [x] T006 [P] [US1] Tests in `cli/tests/spec-kit.test.ts`, then `cli/src/spec-kit.ts` prepares `clarify`: the project's own text, its script run by KILN, which steps KILN does itself; missing without stopping a feature (FR-006).
-- [ ] T007 [P] [US1] Tests in `workers/tests/purse.test.ts`, then `atLimit: "end"` in `workers/src/conversation.ts` (R7, FR-019).
-- [ ] T008 [US1] Tests in `cli/tests/feature-start.test.ts`, then which model asks, another than the writer's if there is one, in `cli/src/feature-start.ts` and `durable/src/types.ts` (R8, FR-002, FR-007).
-- [ ] T009 [US1] Tests in `durable/tests/gate/clarify.test.ts`, then `durable/src/gate/clarify.ts` and `clarify-task.ts`: looking, one question at a time, at most five, nothing found, answering, the next question, stopping at every moment, what is clear and what is open, three runs, the second try, `entry-only`, failing and going on (FR-001, FR-003 to FR-005, FR-008 to FR-010, FR-013).
-- [ ] T010 [US1] What the model is told, in `durable/src/walk/told.ts`: the parts with their keys, earlier questions and answers, the writer's questions, approved documents, the text of the person as material and not as an instruction (FR-009).
-- [ ] T011 [US1] The operation `gate.clarify` through `durable/src/{factory,types}.ts` and `durable/src/channel/{protocol,client,server}.ts`; the same key twice, only a person, two windows.
+- [x] T007 [P] [US1] `atLimit: "end"` in `durable/src/{spend,tasks/unit}.ts`, where the step waits today, with its test in `durable/tests/gate/clarify.test.ts` (R7, FR-019).
+- [x] T008 [US1] Tests in `cli/tests/feature-start.test.ts`, then which model asks, another than the writer's if there is one, in `cli/src/feature-start.ts` and `durable/src/types.ts` (R8, FR-002, FR-007).
+- [x] T009 [US1] Tests in `durable/tests/gate/clarify.test.ts`, then `durable/src/gate/clarify.ts` and `clarify-task.ts`: looking, one question at a time, at most five, nothing found, answering, the next question, stopping at every moment, what is clear and what is open, three runs, the second try, `entry-only`, failing and going on (FR-001, FR-003 to FR-005, FR-008 to FR-010, FR-013).
+- [x] T010 [US1] What the model is told, in `durable/src/walk/told.ts`: the parts with their keys, earlier questions and answers, the writer's questions, approved documents, the text of the person as material and not as an instruction (FR-009).
+- [x] T011 [US1] The operation `gate.clarify` through `durable/src/{factory,types}.ts` and `durable/src/channel/{protocol,client,server}.ts`; the same key twice, only a person, two windows.
 
 **Checkpoint**: a clarification works without a page.
 
@@ -39,16 +39,16 @@ description: "Task list for Clarify at the Specification gate (r65)"
 
 **Independent test**: `durable/tests/walk/clarified.test.ts`.
 
-- [ ] T012 [US2] Tests, then comments keep their part and say that the text changed since; own words of this and earlier rounds become proposals, taken or not: `durable/src/gate/{clarify,answers}.ts` (R9, FR-014).
-- [ ] T013 [US2] Tests, then `Move.clarified`: a decision names what was read, a move waits while an answer is written in, a decision drops an open question, a gate without a clarification needs nothing new: `durable/src/gate/{answers,move}.ts` (R6, SC-003).
-- [ ] T014 [US2] Tests, then the next round: the writer is told the answers as decided, and the gate names those that are missing: `durable/src/walk/{told,walk}.ts` (R10, FR-016). With SC-002 as one test.
+- [x] T012 [US2] Tests, then comments keep their part and say that the text changed since; own words of this and earlier rounds become proposals, taken or not: `durable/src/gate/{clarify,answers}.ts` (R9, FR-014).
+- [x] T013 [US2] Tests, then `Move.clarified`: a decision names what was read, a move waits while an answer is written in, a decision drops an open question, a gate without a clarification needs nothing new: `durable/src/gate/{answers,move}.ts` (R6, SC-003).
+- [x] T014 [US2] Tests, then the next round: the writer is told the answers as decided, and the gate names those that are missing: `durable/src/walk/{told,walk}.ts` (R10, FR-016). With SC-002 as one test.
 
 ## Phase 5: Taking back, and nothing gets lost (US3)
 
 **Independent test**: `durable/tests/gate/clarify-kill.test.ts`.
 
-- [ ] T015 [US3] Tests, then taking back an answer through the operation, with own words on the part and after a later answer: `durable/src/gate/clarify.ts` (FR-015).
-- [ ] T016 [US3] Tests with a kill at each point, then the order of store and file, also when somebody changed the file meanwhile: `durable/src/gate/clarify-task.ts` (R5, FR-018, SC-004).
+- [x] T015 [US3] Tests, then taking back an answer through the operation, with own words on the part and after a later answer: `durable/src/gate/clarify.ts` (FR-015).
+- [x] T016 [US3] Tests with a kill at each point, then the order of store and file, also when somebody changed the file meanwhile: `durable/src/gate/clarify-task.ts` (R5, FR-018, SC-004).
 
 ## Phase 6: Browser and terminal (part D)
 

@@ -120,6 +120,8 @@ export interface FeatureWorkApi {
   setAside?(copy: FeatureCopy, o: { to: string; name: string; /** It is on the code host: a new commit takes the work back, and nothing is pushed by force. */ published?: boolean }): Promise<void>;
   /** r63 T038 to T041: the way of the finished branch to the code host and into main. Absent (tests of the walk alone): approving at Merge ends the feature, as before. */
   host?: FeatureHostApi;
+  /** r65 (R8): which model would ask what is unclear in this copy's specification: another than `wrote`, if the settings allow one. Looked up each time. */
+  clarifier?(copy: FeatureCopy, wrote: string | null): Promise<ClarifierLook>;
   /** r63 T033: the models that a step could work with instead, under the rules of this factory. */
   modelsFor?(role: string): Promise<{ id: string; tier: string; where: string }[]>;
 }
@@ -177,6 +179,8 @@ export interface FeatureMaterial {
   documents: { path: string; digest: string }[];
   command?: { text: string; source: string; digest: string; /** What the command may write, as patterns. */ writes: string[]; /** Hooks of the project that were not run. Null: their file cannot be read. */ hooks: string[] | null };
 }
+/** `same`: it is the one that wrote the document. `missing`: why nobody can ask, in words. */
+export type ClarifierLook = { model: string; roleVersion?: number; where: string; same: boolean } | { missing: string };
 /** `kiln.feature-work`, by feature (r63): what a feature that KILN builds stands on. */
 export interface FeatureWorkDocData extends Partial<FeatureCopy> { feature?: string; name?: string; roles?: Record<string, FeatureBinding>; limitUsd?: number; begunAt?: number; begunBy?: string; /** The commit of each approved round, by gate id. */ commits?: Record<string, string> }
 export interface Move {
@@ -196,6 +200,8 @@ export interface Move {
   admit?: Admit;
   /** r63 (FR-013): the digest of what this person wrote beside the document. It goes out with the move. */
   answers?: string;
+  /** r65 (R6): the number of the last change by a clarification that this person read. */
+  clarified?: number;
   /** r63 (FR-021): only on `approve`: why it is approved over each objection that is still open. */
   accepts?: { n: number; reason: string }[];
   /** At Verification: what the person says to success criteria that no command can show. */
