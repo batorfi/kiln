@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: The same in the terminal</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/browser.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/flow.css"><link rel="stylesheet" href="meet.css"></head>
+<body><div class="app"><main class="content" data-nav="Factories" data-factory="billing" data-state="wait">
+<div class="page-header"><div><p class="breadcrumb">States</p><h1>The same in the terminal</h1><p class="page-header__subtext">For the reader of the drawing.</p></div><div class="row"></div></div>
+<div class="stack"><div><p class="state-name">Who meets</p><pre class="term"><b>$ kiln factories --meetings</b>
+src/checkout/summary.ts
+  Retry a failed card payment   billing    planned as task 7   waits for Vouchers
+  Vouchers                      shop-web   built as task 3
+package.json
+  Vouchers                      shop-web   built as task 1
+  Retry limits as a setting     orders-api not in its plan</pre></div><div><p class="state-name">At the gate</p><pre class="term"><b>$ kiln gate read --in billing</b>
+Work plan: in what pieces and order will it be built?   waits since 14:52
+! src/checkout/summary.ts is changed by "Vouchers" too (shop-web, task 3, built)
+<i>… 11 tasks. kiln gate read tasks shows them.</i>
+<b>$ kiln gate wait --for vouchers --in billing</b>
+Nothing is decided. This gate comes back when "Vouchers" is merged, dropped or stopped.
+To end it before:  kiln gate wait --end --in billing</pre></div><div><p class="state-name">Together, before the merge</p><pre class="term"><b>$ kiln gate read together --in billing</b>
+Vouchers (shop-web, at Verification)             a test fails with both
+  "a voucher is given back when the bank does not answer"   tests/vouchers/give-back.test.ts:41
+  takePayment   changed here: src/payments/bank.ts:58   called there: src/vouchers/redeem.ts:33
+Retry limits as a setting (orders-api)           they fit, 161 tests
+KILN does not say which one goes first.</pre></div><div><p class="state-name">A file that needs no warning</p><pre class="term"><b>$ kiln factories --no-warning package.json --in billing</b>
+package.json needs no warning in this project. To take it back: add --undo</pre></div><div><p class="state-name">A turn</p><pre class="term"><b>$ kiln wiki add card-rules.pdf --vault workshop</b>
+shop-web writes into this base now. Yours follows …
+Added: 2 pages.</pre></div></div>
+</main></div><script src="frame.js"></script></body></html>

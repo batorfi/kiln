@@ -14,7 +14,7 @@
 import { arrayOf, bool, contentPair, entry, int, nonEmpty, obj, oneOfStr, str, strOrNull, type CatalogEntry } from "./builder.ts";
 
 export const knowledgeEntries: CatalogEntry[] = [
-  entry("wiki.ingest-started", obj({ unit: nonEmpty, source: nonEmpty, scope: oneOfStr("factory", "workshop"), model: nonEmpty, where: oneOfStr("local", "private", "remote"), kind: oneOfStr("document") }, ["unit", "source"])), // r56 (FR-065): whose knowledge, by which model and where; `document`: a person gave it
+  entry("wiki.ingest-started", obj({ unit: nonEmpty, source: nonEmpty, scope: oneOfStr("factory", "workshop"), model: nonEmpty, where: oneOfStr("local", "private", "remote"), kind: oneOfStr("document"), commit: strOrNull }, ["unit", "source"])), // r56 (FR-065): whose knowledge, by which model and where; `document`: a person gave it
   entry("wiki.lint-started", obj({ unit: nonEmpty, scope: oneOfStr("factory", "workshop"), model: nonEmpty, where: oneOfStr("local", "private", "remote"), commit: strOrNull }, ["unit", "scope"])), // r56: so that a check that was interrupted is found again, and seen
   entry("wiki.lint-completed", obj({ unit: nonEmpty, findings: int }, ["unit", "findings"])),
   entry("wiki.ingest-completed", obj({ unit: nonEmpty, pagesWritten: arrayOf(str), commit: strOrNull }, ["unit", "pagesWritten"])),
@@ -39,4 +39,6 @@ export const knowledgeEntries: CatalogEntry[] = [
   entry("wiki.related-look-started", obj({ look: nonEmpty, scope: oneOfStr("factory", "workshop"), pages: int, leftOut: int, model: nonEmpty, where: oneOfStr("local", "private", "remote"), mostUsd: { type: "number", minimum: 0 }, by: nonEmpty }, ["look", "scope", "pages", "leftOut", "model", "where", "mostUsd", "by"])),
   entry("wiki.related-look-stopped", obj({ look: nonEmpty, why: oneOfStr("person", "limit", "model", "settings"), read: int, by: strOrNull }, ["look", "why", "read", "by"])),
   entry("wiki.related-look-completed", obj({ look: nonEmpty, read: int, found: int, dropped: int, by: strOrNull }, ["look", "read", "found", "dropped", "by"])),
+  // r66 (KNOW-6): pages that KILN had written and that its list did not name
+  entry("wiki.index-completed", obj({ scope: oneOfStr("factory", "workshop"), added: int, commit: strOrNull }, ["scope", "added", "commit"])),
 ];

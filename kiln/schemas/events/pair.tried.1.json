@@ -1,0 +1,62 @@
+{
+ "$id": "kiln:event:pair.tried/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "heads": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "main": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "ms": {
+   "type": "integer"
+  },
+  "others": {
+   "items": {
+    "minLength": 1,
+    "type": "string"
+   },
+   "type": "array"
+  },
+  "state": {
+   "enum": [
+    "fits",
+    "lines",
+    "fails",
+    "unsteady",
+    "not-tried"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "feature",
+  "others",
+  "heads",
+  "main",
+  "state",
+  "ms",
+  "by"
+ ],
+ "title": "pair.tried (version 1)",
+ "type": "object"
+}

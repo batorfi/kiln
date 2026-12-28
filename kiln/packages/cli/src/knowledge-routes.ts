@@ -138,7 +138,7 @@ export function knowledgeRoutes(d: KnowledgeRoutesDeps): { routes: Route[]; acts
   return { acts, routes: [
     look("/knowledge", async ({ ctx: c, by }) => {
       const [all, found, work] = await Promise.all([overview(c), openFindings(c), acts.work()]), last = work.find((w) => w.what === "lint" && w.state === "done");
-      return { ...all, you: bare(by), factory: about.factoryId, bases: c.bases.map((b) => ({ scope: b.scope, words: SCOPE_WORDS[b.scope], pages: all.kinds.flatMap((k) => k.pages).filter((p) => p.scope === b.scope).length, ...told(mayWrite(c, b.scope, by)) })), keeper: modelNow(() => keeperOf(about)), reader: modelNow(() => modelOf("keeper")), checker: modelNow(() => modelOf("wiki-lint")), findings: found && found.length, busy: work.filter((w) => w.state === "running" || w.state === "waiting").length, ...(last ? { checked: last.at } : {}) };
+      return { ...all, you: bare(by), factory: about.factoryId, bases: c.bases.map((b) => ({ scope: b.scope, words: SCOPE_WORDS[b.scope], pages: all.kinds.flatMap((k) => k.pages).filter((p) => p.scope === b.scope).length, ...told(mayWrite(c, b.scope, by)) })), keeper: modelNow(() => keeperOf(about)), reader: modelNow(() => modelOf("keeper")), checker: modelNow(() => modelOf("wiki-lint")), findings: found && found.length, busy: work.filter((w) => w.state === "running" || w.state === "waiting").length, ...(last ? { checked: last.at } : {}), completed: await acts.completed() };
     }),
     look("/knowledge/page", async ({ ctx: c, by }, q) => {
       const p = await pageView(c, q("in"), q("name")); if (!p) return null;
@@ -160,7 +160,7 @@ export function knowledgeRoutes(d: KnowledgeRoutesDeps): { routes: Route[]; acts
       const r = await acts.relatedNow(q("in") || "factory"), at = (id: string): string => { const provider = readConfig(d.configDir).models.get(id)?.provider; return typeof provider === "string" ? `at ${provider}` : "on another machine"; }, put = <T extends object>(o: T): T => ("where" in o && "model" in o ? { ...o, place: o.where === "local" ? "on this machine" : at(o.model as string) } : o);
       return { ...r, offer: put(r.offer), full: put(r.full), look: r.look && put(r.look), ...told(mayWrite(c, r.in, by)) };
     }),
-    look("/knowledge/work", async () => ({ work: await acts.work() })),
+    look("/knowledge/work", async () => ({ work: await acts.work(), turns: acts.turns() })),
     look("/knowledge/revert", (_x, q) => acts.whatGoes(q("id"))),
     look("/knowledge/learnings", async () => ({ learnings: await acts.learnings() })),
     look("/knowledge/document", ({ by }, q) => acts.original(q("id"), by)),

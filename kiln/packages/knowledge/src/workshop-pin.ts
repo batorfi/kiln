@@ -19,7 +19,7 @@ import { cp, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Event } from "#contracts/events/types.ts";
 import type { Consumer } from "#durable/record/consumer.ts";
-import { commitUnitWork, ensureVault, findCommitForUnit } from "./vault.ts";
+import { commitUnitWork, ensureVault, findCommitForUnit, inTurn, willReplace } from "./vault.ts";
 
 const ADMISSION_GATE_KEY = "gate0";
 /** The gate's OWN key, parsed from `gateId` (`gate:<feature>:<key>:<round>`) — NEVER read from
@@ -42,10 +42,14 @@ export function makeWorkshopPinConsumer(vaultPath: string, workshopVaultPath: st
         if (await findCommitForUnit(vaultPath, unitId)) continue; // already pinned for this admission (effect-mode redelivery)
         await ensureVault(workshopVaultPath); // the workshop wiki may never have been used yet — pin an empty, scaffolded one rather than fail
         const dest = join(vaultPath, "workshop");
-        await rm(dest, { recursive: true, force: true });
-        await mkdir(dest, { recursive: true });
-        await cp(workshopVaultPath, dest, { recursive: true, filter: (src) => !src.split(/[\\/]/).includes(".git") });
-        await commitUnitWork(vaultPath, unitId, ["workshop"], `wiki: pin the workshop wiki at ${gateId}'s admission`);
+        await ensureVault(vaultPath);
+        await inTurn(vaultPath, () => inTurn(workshopVaultPath, async () => { // nobody writes into the one while it is copied, nor into the other
+          willReplace(vaultPath, "workshop");
+          await rm(dest, { recursive: true, force: true });
+          await mkdir(dest, { recursive: true });
+          await cp(workshopVaultPath, dest, { recursive: true, filter: (src) => !src.split(/[\\/]/).includes(".git") });
+          await commitUnitWork(vaultPath, unitId, ["workshop"], `wiki: pin the workshop wiki at ${gateId}'s admission`);
+        }));
       }
     },
   };

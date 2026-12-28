@@ -10,7 +10,7 @@ import { cp, lstat, mkdir, readdir, rm } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import type { Event } from "#contracts/events/types.ts";
 import type { Consumer } from "#durable/record/consumer.ts";
-import { commitUnitWork, findCommitForUnit } from "./vault.ts";
+import { commitUnitWork, findCommitForUnit, inTurn, willReplace, ensureVault } from "./vault.ts";
 
 const ADMISSION_GATE_KEY = "gate0";
 const CONCEPTS = "concepts";
@@ -28,19 +28,23 @@ export function makeTeamPinConsumer(vaultPath: string, teamKnowledgePath: string
         if (gateKeyOf(gateId) !== ADMISSION_GATE_KEY) continue;
         const unitId = `team-pin:${gateId}`;
         if (await findCommitForUnit(vaultPath, unitId)) continue; // already pinned for this admission (effect-mode redelivery)
-        const dest = join(vaultPath, "team");
-        await mkdir(dest, { recursive: true });
-        for (const name of await readdir(dest)) if (name !== CONCEPTS) await rm(join(dest, name), { recursive: true, force: true });
-        const kindOf = (p: string) => lstat(p).catch(() => null);
-        if ((await kindOf(teamKnowledgePath))?.isDirectory()) {
-          await cp(teamKnowledgePath, dest, { recursive: true, filter: async (src) => {
-            const parts = relative(teamKnowledgePath, src).split(sep);
-            const s = await kindOf(src);
-            return !parts.includes(".git") && parts[0] !== "concept" && parts[0].toLowerCase() !== CONCEPTS && (s?.isDirectory() === true || s?.isFile() === true);
-          } });
-        }
-        // also when nothing changed since the last admission, or the team has no page yet: the commit says that this admission has its copy
-        await commitUnitWork(vaultPath, unitId, ["team"], `wiki: pin the team's own knowledge at ${gateId}'s admission`, { evenIfSame: true });
+        await ensureVault(vaultPath);
+        await inTurn(vaultPath, async () => {
+          const dest = join(vaultPath, "team");
+          willReplace(vaultPath, "team", `team/${CONCEPTS}`);
+          await mkdir(dest, { recursive: true });
+          for (const name of await readdir(dest)) if (name !== CONCEPTS) await rm(join(dest, name), { recursive: true, force: true });
+          const kindOf = (p: string) => lstat(p).catch(() => null);
+          if ((await kindOf(teamKnowledgePath))?.isDirectory()) {
+            await cp(teamKnowledgePath, dest, { recursive: true, filter: async (src) => {
+              const parts = relative(teamKnowledgePath, src).split(sep);
+              const s = await kindOf(src);
+              return !parts.includes(".git") && parts[0] !== "concept" && parts[0].toLowerCase() !== CONCEPTS && (s?.isDirectory() === true || s?.isFile() === true);
+            } });
+          }
+          // also when nothing changed since the last admission, or the team has no page yet: the commit says that this admission has its copy
+          await commitUnitWork(vaultPath, unitId, ["team"], `wiki: pin the team's own knowledge at ${gateId}'s admission`, { evenIfSame: true });
+        });
       }
     },
   };

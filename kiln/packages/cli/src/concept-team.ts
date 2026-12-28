@@ -18,7 +18,7 @@ import { bare, contentDigest, originText, parsePage, renderPage, wordingText, ty
 import { compareRequirements, readRequirements } from "#knowledge/concepts/prd.ts";
 import { loadSet, versionText, writeOverview, writePage } from "#knowledge/concepts/set.ts";
 import { pageIsRestricted } from "#knowledge/lint.ts";
-import { commitUnitWork, ensureVault, findCommitForUnit } from "#knowledge/vault.ts";
+import { commitUnitWork, ensureVault, findCommitForUnit, inTurn } from "#knowledge/vault.ts";
 import { linkName, pageOfConcept } from "#record/config/concept-paths.ts";
 import { frontmatterField } from "#record/config/frontmatter.ts";
 import { printable } from "#scan/secrets.ts";
@@ -85,8 +85,7 @@ export async function takeIn(t: Target, repoPath: string, trust: Trust, by: stri
       if (why || text === undefined) { problems.push(`version ${x.version} of "${concept}" was not taken in: ${why}`); break; }
       const page = parsePage(text)!, path = pageOfConcept({ id: concept, part: "doc", source: "team" }), unit = `team-concept-${concept}-v${x.version}-${x.digest.slice(0, 16)}`;
       await ensureVault(t.vault);
-      let commit = await findCommitForUnit(t.vault, unit);
-      if (!commit) { await writePage(t.vault, path, text); commit = await commitUnitWork(t.vault, unit, [path], `${page.title}: version ${x.version}, agreed by the team`, { evenIfSame: true }); }
+      const commit = await inTurn(t.vault, async () => { const there = await findCommitForUnit(t.vault, unit); if (there) return there; await writePage(t.vault, path, text); return commitUnitWork(t.vault, unit, [path], `${page.title}: version ${x.version}, agreed by the team`, { evenIfSame: true }); });
       if (!commit) throw new Error("the knowledge base did not take the team's page");
       if (concept === "prd") { const old = (await readConcept(read, "prd", "team"))?.versions.at(-1); before = old ? (await versionText(t.vault, path, old.commit)) ?? undefined : undefined; }
       const wanted = concept === "prd" ? readRequirements(page.body) : [], holdsBrief = page.interface !== undefined;
@@ -106,8 +105,10 @@ export async function takeIn(t: Target, repoPath: string, trust: Trust, by: stri
 /** The map and the index say which pages are in force: those of the set in use. */
 export async function overviewNow(t: Target): Promise<void> {
   await ensureVault(t.vault);
-  const changed = await writeOverview(t.vault, await loadSet(t.vault, t.writer.snapshot));
-  if (changed.length > 0) await commitUnitWork(t.vault, `concept-overview-${sha256Hex(`${Date.now()}:${changed.join()}`).slice(0, 16)}`, changed, "The concept map: the set in use");
+  await inTurn(t.vault, async () => {
+    const changed = await writeOverview(t.vault, await loadSet(t.vault, t.writer.snapshot));
+    if (changed.length > 0) await commitUnitWork(t.vault, `concept-overview-${sha256Hex(`${Date.now()}:${changed.join()}`).slice(0, 16)}`, changed, "The concept map: the set in use");
+  });
 }
 const said = (r: { taken: Taken[]; problems: string[] }): string[] => [...(r.taken.length > 0 ? [`Taken in from the team: ${r.taken.map((x) => `${x.concept} ${x.version}`).join(", ")}. Features in progress keep the versions they have.`] : []), ...r.problems];
 

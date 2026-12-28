@@ -10,6 +10,7 @@ import { Harness, ROOT_CONVERSATION_ID, createRegistry, createSession, defineExt
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { checkStoreVersion, STORE_CONTRACT, type StoreRecord } from "../store-version.ts";
 import type { DocName, LiveTask, OpenStoreOptions, Reader, Report, Store, TaskLite, Tx } from "../store.ts";
+import { outsideTurns } from "../turns.ts";
 import { DOC_TOKENS } from "./docs.ts";
 import { liteTask, toLibraryTask, wrapTx } from "./tasks.ts";
 import { INSTALLED_LIBRARY_VERSION } from "./version.ts";
@@ -81,7 +82,8 @@ export async function openStore(opts: OpenStoreOptions): Promise<Store> {
   const reader = readersOver(storage, (name, key) => harness.snapshot(DOC_TOKENS[name], ROOT_CONVERSATION_ID, key, ctx));
   return {
     reports,
-    commit: async <T>(change: (tx: Tx) => Promise<T> | T): Promise<T> => {
+    // r66: what a commit starts, a task or a consumer, is no part of a turn that this commit is made in
+    commit: <T>(change: (tx: Tx) => Promise<T> | T): Promise<T> => outsideTurns(async () => {
       let appended = false;
       const out = await root.commit(async (libTx: any) => {
         const tx = wrapTx(libTx, byName, seam);
@@ -91,7 +93,7 @@ export async function openStore(opts: OpenStoreOptions): Promise<Store> {
       }, ctx);
       if (appended) seam.onAppended?.();
       return out;
-    },
+    }),
     snapshot: reader.snapshot,
     docs: reader.docs,
     tasks: reader.tasks,

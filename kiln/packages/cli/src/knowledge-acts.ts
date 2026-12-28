@@ -15,7 +15,8 @@ import type { Decided } from "#knowledge/related/decide.ts";
 import type { LookNow } from "#knowledge/related/look.ts";
 import { linksToTake } from "#knowledge/related/take.ts";
 import { planTakeBack, type TakenBack } from "#knowledge/take-back.ts";
-import { readVaultFile } from "#knowledge/vault.ts";
+import { readVaultFile, waitsToWrite } from "#knowledge/vault.ts";
+import { git } from "#scan/git.ts";
 import { isMarkedRestricted } from "#record/config/restricted.ts";
 import { sayRight } from "#record/config/knowledge-rights.ts";
 import type { ModelChoice } from "#bench/promote.ts";
@@ -104,10 +105,19 @@ export class KnowledgeActs {
     return begun;
   }
 
+  /** r66 T028 (design f7): the bases where this factory waits longer than two seconds for its turn, and who writes there. */
+  turns(): { in: Own; who: string; since: number }[] { return (["factory", "workshop"] as const).flatMap((s) => { const w = waitsToWrite(this.#d.vaults[s]); return w && Date.now() - w.since >= 2000 ? [{ in: s, who: w.who, since: w.since }] : []; }); }
+  readonly #completed: { in: Own; added: number; at: number; commit: string | null }[] = [];
+  /** FR-020: pages that were missing in a list and were added to it, in the last week, with their names. As `work` read it last. */
+  async completed(): Promise<{ in: Own; added: number; at: number; pages: string[] }[]> {
+    return Promise.all(this.#completed.filter((c) => Date.now() - c.at < 7 * 86_400_000).slice(-3).reverse().map(async ({ commit, ...c }) => ({ ...c, pages: commit === null || !/^[0-9a-f]{7,64}$/.test(commit) ? [] : [...(await git(this.#d.vaults[c.in], ["show", "--format=", "--unified=0", "--no-ext-diff", "--no-textconv", commit, "--", "index.md"]).catch(() => "")).matchAll(/^\+(?!\+\+).*?\[\[([^\]|]+)/gm)].map((m) => m[1]!).slice(0, 200) })));
+  }
+
   /** FR-065: ingests and checks that people started, on whichever surface. The newest first. */
   async work(): Promise<Work[]> {
     const [events, tasks] = await Promise.all([withReader(this.#d.store, (r) => collect(readRecord(fromReader(r)))), this.#d.f.tasks.list()]), out = new Map<string, Work>(), status = new Map(tasks.map((t) => [String(t.id), t]));
     const done = new Map(events.filter((e) => e.type === "wiki.ingest-completed").map((e) => [String((e.data as { unit: string }).unit), e.data as { pagesWritten: string[] }])), back = new Set(events.filter((e) => e.type === "wiki.reverted").map((e) => String((e.data as { ingest: string }).ingest)));
+    this.#completed.splice(0, Infinity, ...events.filter((e) => e.type === "wiki.index-completed").map((e) => { const d = e.data as { scope: Own; added: number; commit: string | null }; return { in: d.scope, added: d.added, commit: d.commit, at: typeof e.time === "string" ? Date.parse(e.time) : Number(e.time) }; }));
     for (const e of events) {
       const d = e.data as { unit: string; source: string; scope?: Own; model?: string; where?: string; kind?: string };
       if (e.type !== "wiki.ingest-started" || d.kind !== "document") continue;

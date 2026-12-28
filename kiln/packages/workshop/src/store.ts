@@ -28,15 +28,6 @@ export interface WorktreeRecord {
   removedAt: number | null;
 }
 
-export interface OverlapSignal {
-  id: number;
-  detectedAt: number;
-  featureA: { factoryId: string; feature: string };
-  featureB: { factoryId: string; feature: string };
-  files: string[];
-  acknowledgedBy: string | null;
-}
-
 // ── r27 (data-model.md §1-§3, research.md R2): health signals, baselines, and heartbeats — one `WorkshopStore`
 // per host, so none of these three tables is ever shared across hosts (FR-031) by construction. ─────────────
 export type HealthSeverity = "critical" | "warning" | "info";
@@ -423,27 +414,6 @@ export class WorkshopStore {
   listWorktrees(): WorktreeRecord[] {
     const rows = this.db.prepare("SELECT factory_id, path, created_at, removed_at FROM worktree ORDER BY created_at").all() as Array<{ factory_id: string; path: string; created_at: number; removed_at: number | null }>;
     return rows.map((r) => ({ factoryId: r.factory_id, path: r.path, createdAt: r.created_at, removedAt: r.removed_at }));
-  }
-
-  recordOverlap(featureA: { factoryId: string; feature: string }, featureB: { factoryId: string; feature: string }, files: string[], now: number): OverlapSignal {
-    this.db.prepare(
-      "INSERT INTO overlap_signal (detected_at, feature_a_factory_id, feature_a_feature, feature_b_factory_id, feature_b_feature, files, acknowledged_by) VALUES (?, ?, ?, ?, ?, ?, NULL)",
-    ).run(now, featureA.factoryId, featureA.feature, featureB.factoryId, featureB.feature, JSON.stringify(files));
-    const id = this.db.prepare("SELECT last_insert_rowid() AS id").get() as { id: number };
-    return { id: id.id, detectedAt: now, featureA, featureB, files, acknowledgedBy: null };
-  }
-  listOverlaps(): OverlapSignal[] {
-    const rows = this.db.prepare(
-      "SELECT id, detected_at, feature_a_factory_id, feature_a_feature, feature_b_factory_id, feature_b_feature, files, acknowledged_by FROM overlap_signal ORDER BY detected_at",
-    ).all() as Array<{ id: number; detected_at: number; feature_a_factory_id: string; feature_a_feature: string; feature_b_factory_id: string; feature_b_feature: string; files: string; acknowledged_by: string | null }>;
-    return rows.map((r) => ({
-      id: r.id,
-      detectedAt: r.detected_at,
-      featureA: { factoryId: r.feature_a_factory_id, feature: r.feature_a_feature },
-      featureB: { factoryId: r.feature_b_factory_id, feature: r.feature_b_feature },
-      files: JSON.parse(r.files) as string[],
-      acknowledgedBy: r.acknowledged_by,
-    }));
   }
 
   // ── r27 (data-model.md §1): health signals ──────────────────────────────────────────────────────────────

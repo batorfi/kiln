@@ -1,0 +1,43 @@
+{
+ "$id": "kiln:event:gate.wait-ended/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "oneOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "feature": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "what": {
+   "enum": [
+    "merged",
+    "dropped",
+    "stopped",
+    "sent-back",
+    "decided",
+    "person"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "gate",
+  "feature",
+  "what",
+  "by"
+ ],
+ "title": "gate.wait-ended (version 1)",
+ "type": "object"
+}

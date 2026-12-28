@@ -2,8 +2,8 @@
 // It moves only while a step of KILN runs. It stands still at once when KILN is not heard (frame.js), and always for a person who asked for less motion (screen-kit.css).
 "use strict";
 window.kilnTrack = function (kit) {
-  var h = kit.h, SIGN = { done: "✓", out: "–", back: "↻", next: "" }, HERE = { works: "●", judge: "●", back: "↻", builds: "●", waits: "!", limit: "!", stopped: "!", host: "…", idle: "Ⅱ" };
-  var PILL = { works: ["info", "ⓘ"], judge: ["info", "ⓘ"], back: ["info", "↻"], builds: ["info", "ⓘ"], waits: ["wait", "●"], limit: ["wait", "●"], stopped: ["danger", "!"], host: ["neutral", "–"], idle: ["neutral", "–"] };
+  var h = kit.h, SIGN = { done: "✓", out: "–", back: "↻", next: "" }, HERE = { works: "●", judge: "●", back: "↻", builds: "●", waits: "!", limit: "!", stopped: "!", host: "…", held: "‖", idle: "Ⅱ" };
+  var PILL = { works: ["info", "ⓘ"], judge: ["info", "ⓘ"], back: ["info", "↻"], builds: ["info", "ⓘ"], waits: ["wait", "●"], limit: ["wait", "●"], stopped: ["danger", "!"], host: ["neutral", "–"], held: ["neutral", "‖"], idle: ["neutral", "–"] };
   /** How long, to the second: it is counted while a person looks. */
   function span(ms) { var s = Math.max(0, Math.floor(ms / 1000)), m = Math.floor(s / 60), two = function (n) { return (n < 10 ? "0" : "") + n; }; return m < 60 ? m + ":" + two(s % 60) : m < 1440 ? Math.floor(m / 60) + " h " + two(m % 60) : kit.long(ms); }
   function time(since, alone) { return since ? h("time", { cls: "track-time", "data-since": String(since), "data-word": alone ? "For " : "for " }, (alone ? "For " : "for ") + span(Date.now() - since)) : null; }
@@ -22,7 +22,7 @@ window.kilnTrack = function (kit) {
   return {
     word: word, span: span, time: time,
     /** Only the line, for the page of a gate that waits. */
-    gate: function (gates) { var i = gates.findIndex(function (g) { return g.state === "now"; }), t = { gates: gates, is: "waits", moves: false, word: "Waits for you", at: i < 0 ? null : { name: gates[i].name, n: i + 1, of: gates.length } }; return h("div", {}, line(t), place(t)); },
+    gate: function (gates, held) { var i = gates.findIndex(function (g) { return g.state === "now"; }), t = { gates: gates, is: held ? "held" : "waits", moves: false, word: held ? "Waits for a feature" : "Waits for you", at: i < 0 ? null : { name: gates[i].name, n: i + 1, of: gates.length } }; return h("div", {}, line(t), place(t)); },
     /** All of it, in a card of its own. `listed`: the tasks stand below it one by one. */
     card: function (t, title, listed) { return h("section", { cls: "card track-box", "aria-label": "Where it is" }, h("div", { cls: "row row--between" }, h("p", { cls: "section-label" }, title), word(t)), line(t), place(t), h("p", { cls: "when-heard" }, h("strong", {}, t.line), t.more ? " " + t.more : "", t.since ? [" ", time(t.since, true)] : null), silent(), listed ? null : tasks(t)); },
     /** In the card of a factory. */

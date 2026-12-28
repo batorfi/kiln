@@ -17,7 +17,8 @@ import type { LaneApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.
 import { finalizeKeeperWork } from "#knowledge/keeper.ts";
 import { lookupIngestState, runIngest } from "#knowledge/operations.ts";
 import { commitIngestCompleted, commitIngestStarted } from "#knowledge/store.ts";
-import { addRawSource, ensureVault, findCommitForUnit, readVaultFile } from "#knowledge/vault.ts";
+import { routeLabels } from "#knowledge/labels.ts";
+import { addRawSource, commitUnitWork, ensureVault, findCommitForUnit, inTurn, readVaultFile, writeVaultFile } from "#knowledge/vault.ts";
 
 async function withFactoryAndVault(run: (f: Factory, vaultPath: string) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "k23-ingest-"));
@@ -146,3 +147,25 @@ test("restricted material is not given to a keeper elsewhere: KILN refuses, or w
     assert.equal(asked, 1, "a keeper on this machine gets it");
   });
 });
+
+// r66 T007 (research.md R9): two keepers at one page.
+const bothAt = (kind: "touching" | "apart"): Promise<void> => {
+  let vault = ""; const lines = (...x: string[]): string => `# Limits\n\n${x.join("\n\n")}\n`, was = ["one", "two", "three", "four"];
+  const turn = async (): Promise<TurnResult> => {
+    // meanwhile another factory committed the same page, and this keeper writes it from what it had read before
+    await inTurn(vault, async () => { await writeVaultFile(vault, "pages/limits.md", `---\norigins: [factory]\n---\n${lines(...(kind === "apart" ? ["one, by the other", "two", "three", "four"] : ["one", "two", "three", "four", "five, by the other"]))}`); await commitUnitWork(vault, "other", ["pages/limits.md"], "other"); });
+    await writeVaultFile(vault, "pages/limits.md", lines(...(kind === "apart" ? ["one", "two", "three", "four, by me"] : [...was, "five, by me"])));
+    return { kind: "done", result: { label: "x", results: [JSON.stringify({ operation: "ingest", pagesWritten: ["pages/limits.md"], summary: "s" })] } };
+  };
+  return withLiveFactoryAndVault(fakeWorkers(turn), async (f, vaultPath, store) => {
+    vault = vaultPath;
+    await writeVaultFile(vault, "pages/limits.md", lines(...was)); await commitUnitWork(vault, "first", ["pages/limits.md"], "first");
+    const done = await runIngest(f, vault, store, "fake-model", "s1", "# a source\n", undefined, "human@test", { labels: routeLabels("ingest") });
+    assert.ok(!("refused" in done) && done.commit);
+    const now = (await readVaultFile(vault, "pages/limits.md"))!;
+    for (const w of kind === "apart" ? ["one, by the other", "two", "three", "four, by me"] : ["five, by the other", "five, by me"]) assert.equal(now.split(`${w}\n`).length, 2, `${w}, once in:\n${now}`);
+    assert.equal(now.match(/^---$/gm)?.length, 2, "one front matter"); assert.doesNotMatch(now, /<<<<|>>>>/);
+  });
+};
+test("r66: two keepers changed one page at different places, and both changes are in it", () => bothAt("apart"));
+test("r66: where both wrote at one place, both texts stay", () => bothAt("touching"));

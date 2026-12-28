@@ -2,7 +2,8 @@
 // findings/revert — what `cli/src/wiki-port.ts`'s `realWikiPort` actually calls. Schedules a keeper/wiki-lint
 // unit (research.md R2), waits for its plain-final-message output (research.md R3), and runs the ONE
 // deterministic finalize step (research.md R4) — never a second, independently-tracked copy of any of this.
-import { mkdir } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { isConceptPath } from "#record/config/concept-paths.ts";
 import { restoreConcepts } from "./concepts/set.ts";
@@ -39,11 +40,11 @@ import { runsElsewhere, whereRuns } from "#workers/conversation.ts";
 import { nameInIndex } from "./index-lines.ts";
 import { lookAt, missingLink } from "./link-fix.ts";
 import { follow, type Place } from "./related/decide.ts";
-import { relatedPart, withRelated } from "./related/section.ts";
+import { relatedPart, withoutRelated, withRelated } from "./related/section.ts";
 import { linksToTake } from "./related/take.ts";
 import { takeBack } from "./take-back.ts";
 import { markRestricted, pagePaths, routeLabels, stampPages, type Stamp } from "./labels.ts";
-import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, headCommitAuthor, inTurn, listUncuratedCommits, readVaultFile, removeUncommittedSource, VaultGitError, writeVaultFile } from "./vault.ts";
+import { addRawSource, committedVaultFile, commitUnitWork, ensureVault, filesInCommit, findCommitForUnit, gitWith, headCommitAuthor, inTurn, listUncuratedCommits, readVaultFile, removeUncommittedSource, vaultFileAt, VaultGitError, writeVaultFile } from "./vault.ts";
 
 export interface WikiRefusal {
   refused: "invalid-move";
@@ -149,7 +150,7 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
   if (!model && !stamp?.asWritten) return refuse('no model resolves for the "keeper" role — configure kiln.config/tiers.yaml or its models');
   await ensureVault(vaultPath);
   await detectCuratorEdits(f.commands, vaultPath);
-  const state = await lookupIngestState(f, storeDir, sourceSlug, scope), started = { scope, ...(model && !stamp?.asWritten ? { model, where: whereRuns(model) } : {}), ...(stamp?.document ? { kind: "document" as const } : {}) };
+  const state = await lookupIngestState(f, storeDir, sourceSlug, scope), started = { scope, commit: (await headCommitAuthor(vaultPath))?.commit ?? null, ...(model && !stamp?.asWritten ? { model, where: whereRuns(model) } : {}), ...(stamp?.document ? { kind: "document" as const } : {}) };
   if (state.kind === "done" && stamp?.fallbackPage) return earlierIngest(storeDir, sourceSlug, scope);
   // r56 (R1): material that may not leave this machine is not given to a keeper elsewhere. What a person confirmed is then written as it is.
   const kept = stamp?.asWritten === true || (runsElsewhere(model!) && (stamp?.restricted === true || isMarkedRestricted(sourceContent)));
@@ -184,29 +185,58 @@ export async function runIngest(f: Factory, vaultPath: string, storeDir: string,
     if (stamp?.fallbackPage && recorded.status === "refused") throw new Error(`the ingest could not be recorded: ${recorded.detail ?? recorded.reason}`); // unrecorded, it would be done twice after a kill
   }
   const output: IngestOutput = created ? await awaitKeeperOutput<IngestOutput>(f, created) : { operation: "ingest", pagesWritten: [], summary: `ingest: ${sourceSlug}, written by KILN` };
-  let pagesWritten = arr(output?.pagesWritten).filter((p) => !namesConcept(p));
-  if (stamp && !(await findCommitForUnit(vaultPath, unitId))) {
-    pagesWritten = (await pagePaths(vaultPath, pagesWritten)).filter((p) => !isConceptPath(p));
-    for (const p of pagesWritten.filter((x) => stamp.notHis?.includes(x))) { const was = await committedVaultFile(vaultPath, p); if (was !== null) await writeVaultFile(vaultPath, p, was); }
-    pagesWritten = pagesWritten.filter((p) => !stamp.notHis?.includes(p));
-    if (pagesWritten.length === 0 && stamp.fallbackPage) {
-      if (stamp.asWritten) await mkdir(dirname(join(vaultPath, stamp.fallbackPage)), { recursive: true }); // r67: a research has a folder of its own
-      await writeVaultFile(vaultPath, stamp.fallbackPage, stamp.asWritten && stamp.code?.length ? `---\ncode: [${stamp.code.map((c) => `"${c}"`).join(", ")}]\n---\n${sourceContent}` : sourceContent);
-      pagesWritten = [stamp.fallbackPage];
+  // r66: from here on in one turn: what the keeper wrote, its labels, the list and the commit
+  const { pagesWritten, commit } = await inTurn(vaultPath, async () => {
+    let pagesWritten = arr(output?.pagesWritten).filter((p) => !namesConcept(p));
+    if (created && !(await findCommitForUnit(vaultPath, unitId))) await withTheOthers(vaultPath, await pagePaths(vaultPath, pagesWritten), state.kind === "resume" ? await startedAt(storeDir, unitId) : started.commit);
+    if (stamp && !(await findCommitForUnit(vaultPath, unitId))) {
+      pagesWritten = (await pagePaths(vaultPath, pagesWritten)).filter((p) => !isConceptPath(p));
+      for (const p of pagesWritten.filter((x) => stamp.notHis?.includes(x))) { const was = await committedVaultFile(vaultPath, p); if (was !== null) await writeVaultFile(vaultPath, p, was); }
+      pagesWritten = pagesWritten.filter((p) => !stamp.notHis?.includes(p));
+      if (pagesWritten.length === 0 && stamp.fallbackPage) {
+        if (stamp.asWritten) await mkdir(dirname(join(vaultPath, stamp.fallbackPage)), { recursive: true }); // r67: a research has a folder of its own
+        await writeVaultFile(vaultPath, stamp.fallbackPage, stamp.asWritten && stamp.code?.length ? `---\ncode: [${stamp.code.map((c) => `"${c}"`).join(", ")}]\n---\n${sourceContent}` : sourceContent);
+        pagesWritten = [stamp.fallbackPage];
+      }
+      await stampPages(vaultPath, pagesWritten, stamp);
+    } else if (stamp) {
+      pagesWritten = (await filesInCommit(vaultPath, (await findCommitForUnit(vaultPath, unitId))!)).filter((p) => !p.startsWith("raw/"));
     }
-    await stampPages(vaultPath, pagesWritten, stamp);
-  } else if (stamp) {
-    pagesWritten = (await filesInCommit(vaultPath, (await findCommitForUnit(vaultPath, unitId))!)).filter((p) => !p.startsWith("raw/"));
-  }
-  if (!(await findCommitForUnit(vaultPath, unitId))) for (const p of await pagePaths(vaultPath, pagesWritten)) if (p.startsWith("pages/")) await nameInIndex(vaultPath, p);
-  if (!(await findCommitForUnit(vaultPath, unitId))) await keepRelated(vaultPath, await pagePaths(vaultPath, pagesWritten));
-  const paths = [...new Set([`raw/${sourceSlug}.md`, ...pagesWritten, "index.md"])];
-  const commit = await finalizeKeeperWork(vaultPath, unitId, paths, output?.summary || `ingest: ${sourceSlug}`, restoring(vaultPath, storeDir));
+    if (!(await findCommitForUnit(vaultPath, unitId))) for (const p of await pagePaths(vaultPath, pagesWritten)) if (p.startsWith("pages/")) await nameInIndex(vaultPath, p);
+    if (!(await findCommitForUnit(vaultPath, unitId))) await keepRelated(vaultPath, await pagePaths(vaultPath, pagesWritten));
+    const paths = [...new Set([`raw/${sourceSlug}.md`, ...pagesWritten, "index.md"])];
+    return { pagesWritten, commit: await finalizeKeeperWork(vaultPath, unitId, paths, output?.summary || `ingest: ${sourceSlug}`, restoring(vaultPath, storeDir)) };
+  });
   await commitIngestCompleted(f.commands, unitId, pagesWritten, commit, by);
   for (const contradiction of arr(output?.contradictions)) {
     await commitLintFinding(f.commands, randomUUID(), null, /contradict/i.test(contradiction) ? contradiction : `contradiction: ${contradiction}`, by, { kind: "contradiction", scope }); // r56: the flag is known by this word
   }
   return { ...output, pagesWritten, commit, unit: unitId };
+}
+
+/** Where the history stood when this unit began. Null: from before r66, or not recorded. */
+async function startedAt(storeDir: string, unit: string): Promise<string | null> {
+  const all = await withReader(storeDir, (reader) => collect(readRecord(fromReader(reader))));
+  return (all.find((e) => e.type === "wiki.ingest-started" && String((e.data as { unit?: unknown }).unit) === unit)?.data as { commit?: string | null } | undefined)?.commit ?? null;
+}
+/** r66 (R9): a page that somebody else committed since this keeper began is brought together with what the keeper wrote, line by line. Where both changed one place, both texts stay. */
+async function withTheOthers(vaultPath: string, paths: readonly string[], began: string | null): Promise<void> {
+  for (const p of began ? paths.filter((x) => x.startsWith("pages/") && !isConceptPath(x)) : []) {
+    const before = (await vaultFileAt(vaultPath, began!, p)) ?? "", theirs = await committedVaultFile(vaultPath, p), mine = await readVaultFile(vaultPath, p);
+    if (theirs === null || mine === undefined || theirs === before || theirs === mine) continue;
+    const mineHas = new Set(mine.split("\n")); if (theirs.split("\n").every((l) => mineHas.has(l))) continue; // it had read them
+    const front = (t: string): string => /^---\n[\s\S]*?\n---\n/.exec(t)?.[0] ?? "", body = (t: string): string => withoutRelated(t).slice(front(t).length); // KILN writes the labels and the lines under "Related" itself, right after this
+    await writeVaultFile(vaultPath, p, `${front(theirs) || front(mine)}${await bothTexts(body(mine), body(before), body(theirs))}`);
+  }
+}
+async function bothTexts(mine: string, before: string, theirs: string): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "kiln-both-"));
+  try {
+    const files = await Promise.all([mine, before, theirs].map(async (t, i) => { const p = join(dir, String(i)); await writeFile(p, t, "utf8"); return p; }));
+    const r = await gitWith(dir, ["merge-file", "-p", "--union", ...files]);
+    if (r.code !== 0) throw new VaultGitError(`two texts of one page could not be brought together: ${r.err}`);
+    return r.out;
+  } finally { await rm(dir, { recursive: true, force: true }); }
 }
 
 /** r64 (R7): a keeper that writes a page anew as a whole forgets what belongs with it. The lines under "Related" are not its own to drop. */
@@ -378,16 +408,18 @@ export async function setMaturity(f: Factory, vaultPath: string, name: string, t
   const [page] = (await pagePaths(vaultPath, [name])).filter((p) => p.startsWith("pages/"));
   if (!page) return refuse(`no page "${name}" in this vault`);
   if (isConceptPath(page)) return refuse(`${page} is a concept: it becomes decided when it is approved (kiln concept approve), and changes in no other way`);
-  const text = await committedVaultFile(vaultPath, page);
-  if (text === null || text !== (await readVaultFile(vaultPath, page))) return refuse(`${page} has changes that are not committed — commit or undo them first`);
-  const labels = readPageLabels(text);
-  if (!labels) return refuse(`${page} is not labelled: where it came from is not known. It gets its labels when it is next updated`);
-  if (labels.maturity === to && labels.checkedAgainst === against) return refuse(`${page} is already ${to}`);
-  const { checkedAgainst: _before, ...rest } = labels;
-  await writeVaultFile(vaultPath, page, writePageLabels(text, { ...rest, maturity: to, ...(against ? { checkedAgainst: against } : {}) }));
-  const actor = actorFor(by);
-  const commit = (await commitUnitWork(vaultPath, `maturity-${randomUUID()}`, [page], `${page}: ${labels.maturity} to ${to}, by ${actor}${against ? `, checked against ${against}` : ""}`))!;
-  const recorded = await commitMaturityChanged(f.commands, page, labels.maturity, to, against ?? null, commit, actor);
+  const actor = actorFor(by), done = await inTurn(vaultPath, async () => {
+    const text = await committedVaultFile(vaultPath, page);
+    if (text === null || text !== (await readVaultFile(vaultPath, page))) return refuse(`${page} has changes that are not committed — commit or undo them first`);
+    const labels = readPageLabels(text);
+    if (!labels) return refuse(`${page} is not labelled: where it came from is not known. It gets its labels when it is next updated`);
+    if (labels.maturity === to && labels.checkedAgainst === against) return refuse(`${page} is already ${to}`);
+    const { checkedAgainst: _before, ...rest } = labels;
+    await writeVaultFile(vaultPath, page, writePageLabels(text, { ...rest, maturity: to, ...(against ? { checkedAgainst: against } : {}) }));
+    return { from: labels.maturity, commit: (await commitUnitWork(vaultPath, `maturity-${randomUUID()}`, [page], `${page}: ${labels.maturity} to ${to}, by ${actor}${against ? `, checked against ${against}` : ""}`))! };
+  });
+  if ("refused" in done) return done;
+  const { from, commit } = done, recorded = await commitMaturityChanged(f.commands, page, from, to, against ?? null, commit, actor);
   if (recorded.status === "refused") throw new Error(`${page} was changed (${commit.slice(0, 10)}), but this could not be recorded: ${recorded.detail ?? recorded.reason}`);
-  return { page, from: labels.maturity, to, commit };
+  return { page, from, to, commit };
 }

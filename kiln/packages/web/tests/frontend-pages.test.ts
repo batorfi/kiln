@@ -49,7 +49,7 @@ test("no name and no number of the samples is in anything that KILN serves", () 
   const all = SERVED.map((f) => read(publicDir + f)).join("\n"), names = ["orders-api", "billing", "shop-web", "Zsolt", "Bence", "studio-m5", "annas-mini", "gpu-01", "Invoice payments", "Offline cart", "Docs search", "Export to CSV", "KILN_FIXTURES", "data/shared.js"];
   for (const n of names) { assert.ok([...screenFiles.map((f) => samplesDir + f), ...readdirSync(dataDir).map((f) => dataDir + f)].some((p) => read(p).includes(n)) || n === "shop-web", `${n} is a name of the samples`); assert.ok(!all.includes(n), n); }
   const words = new Set<string>(); for (const f of readdirSync(dataDir)) for (const [, w] of read(dataDir + f).matchAll(/(?:name|title|headline|question|short): "([^"]{12,})"/g)) words.add(w!);
-  assert.ok(words.size > 30); assert.deepEqual([...words].filter((w) => !["Specification", "Architecture"].includes(w) && all.includes(w)), []);
+  assert.ok(words.size > 30); assert.deepEqual([...words].filter((w) => !["Specification", "Architecture", "Implementation"].includes(w) && all.includes(w)), []);
 });
 test("only the frame asks the server, and it sends the secret in a header", () => {
   const code = read(`${publicDir}frame.js`); assert.equal(code.match(/\bfetch\(/g)!.length, 2); assert.equal(code.match(/X-Kiln-Secret/g)!.length, 2); assert.doesNotMatch(code, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|\beval\b|new Function|https?:\/\/|EventSource|sendBeacon|document\.cookie/);

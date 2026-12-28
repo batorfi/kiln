@@ -8,11 +8,10 @@ import { showRecord, withReader } from "#durable/record/tools.ts";
 import type { CommandOutcome, JSON as Json, Key } from "#durable/types.ts";
 import type { Tx } from "#durable/store.ts";
 import { adoptedIn } from "#explore/adopt.ts";
-import { put } from "#explore/keep.ts";
-import { addRawSource, commitUnitWork, readVaultFile } from "#knowledge/vault.ts";
+import { addRawSource, commitUnitWork, readVaultFile, inTurn, writeVaultFile } from "#knowledge/vault.ts";
 import { modelLocalityOf } from "#record/config/locality.ts";
 import { readConfig, type ParsedConfig } from "#record/config/read.ts";
-import { alone, correctionSlug, readCorrections, withCorrections, withoutCorrections, type Correction } from "#scan/corrections.ts";
+import { correctionSlug, readCorrections, withCorrections, withoutCorrections, type Correction } from "#scan/corrections.ts";
 import { currentCommit, git, GitFailure } from "#scan/git.ts";
 import type { InventoryResult } from "#scan/inventory.ts";
 import { checkPageDrift, driftedPages, modulePagePath, readRawScanFact, sameCode, writeScanPage } from "#scan/pages.ts";
@@ -227,10 +226,10 @@ export class ScanService {
     only(a, ["question", "text"]); const id = text(a, "question", 40, true)!, said = withholdSecrets(text(a, "text", 1000, true, "write the answer")!.replace(/\s+/g, " ").trim()).text, vault = this.d.vaultPath, by = this.d.me(), done = await scanReport(this.d.storeDir), q = done ? (await this.found(done.commit)).questions.find((x) => x.id === id) : undefined;
     if (!q) throw new Fault(404, "that question is not asked any more", { stale: true });
     const mark = sha256(JSON.stringify([q.page, q.text, said, by])).slice(0, 12);
-    await alone(vault, async () => {
+    await inTurn(vault, async () => {
       const now = await readVaultFile(vault, q.page); if (now === undefined) throw new Fault(409, "the page of that module is not there any more", { stale: true }); const before = await readCorrections(vault, q.page), plain = withoutCorrections(now, before);
       if (!before.some((c) => c.id === mark)) { const c: Correction = { id: mark, page: q.page, replaces: q.text, text: said, by: actorFor(by), at: new Date().toISOString() }; await addRawSource(vault, correctionSlug(mark), JSON.stringify(c, null, 2)); }
-      await put(vault, q.page, withCorrections(plain, await readCorrections(vault, q.page))); await commitUnitWork(vault, `scan-answer-${mark}`, [q.page, `raw/${correctionSlug(mark)}.md`], "a person answered a question about the code");
+      await writeVaultFile(vault, q.page, withCorrections(plain, await readCorrections(vault, q.page))); await commitUnitWork(vault, `scan-answer-${mark}`, [q.page, `raw/${correctionSlug(mark)}.md`], "a person answered a question about the code");
     });
     this.did(await recordCorrected(this.commit, `codebase-answer:${mark}`, `${q.about}: ${q.text}`.slice(0, 500), said, by)); return { done: "answer" };
   }

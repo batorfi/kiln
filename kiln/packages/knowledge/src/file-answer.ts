@@ -11,7 +11,7 @@ import { lastName, listPages, type Scope } from "./find.ts";
 import { markRestricted, routeLabels } from "./labels.ts";
 import { detectCuratorEdits, type WikiRefusal } from "./operations.ts";
 import { commitAnswerFiled } from "./store.ts";
-import { commitUnitWork, ensureVault, findCommitForUnit, readVaultFile, vaultFileAt, writeVaultFile } from "./vault.ts";
+import { commitUnitWork, ensureVault, findCommitForUnit, readVaultFile, vaultFileAt, writeVaultFile, inTurn } from "./vault.ts";
 
 export interface Drawn { scope: Scope; page: string; title: string; origins: readonly Origin[] }
 export interface AnswerPage { into: Scope; question: string; answer: string; drawn: Drawn[]; by: string; model: string; restricted: boolean }
@@ -49,16 +49,20 @@ export async function fileAnswer(f: Factory, vault: string, scope: "factory" | "
   const unit = `answer-${a.session}`, path = `pages/${a.name}.md`;
   await ensureVault(vault);
   await detectCuratorEdits(f.commands, vault);
-  let commit = await findCommitForUnit(vault, unit);
-  const why = commit ? null : await whyNotNamed(vault, scope, a.name, a.text);
-  if (why) return refuse(why);
-  if (commit && (await vaultFileAt(vault, commit, path)) !== a.text) return refuse("this answer was filed already, under another name or with other words");
-  if (!commit) {
-    await writeVaultFile(vault, path, a.text);
-    const index = (await readVaultFile(vault, "index.md")) ?? "# Index\n";
-    if (!linksIn(pageParts(index)).some((l) => lastName(l) === a.name)) await writeVaultFile(vault, "index.md", `${index.replace(/\n*$/, "\n")}${/\n[-*] [^\n]*\n*$/.test(index) ? "" : "\n"}- [[${a.name}]]: ${/^# (.*)$/m.exec(a.text)?.[1] ?? a.name}\n`);
-    commit = await commitUnitWork(vault, unit, [path, "index.md"], `file answer: ${a.name}`);
-  }
+  const commit = await inTurn(vault, async () => {
+    let commit = await findCommitForUnit(vault, unit);
+    const why = commit ? null : await whyNotNamed(vault, scope, a.name, a.text);
+    if (why) return refuse(why);
+    if (commit && (await vaultFileAt(vault, commit, path)) !== a.text) return refuse("this answer was filed already, under another name or with other words");
+    if (!commit) {
+      await writeVaultFile(vault, path, a.text);
+      const index = (await readVaultFile(vault, "index.md")) ?? "# Index\n";
+      if (!linksIn(pageParts(index)).some((l) => lastName(l) === a.name)) await writeVaultFile(vault, "index.md", `${index.replace(/\n*$/, "\n")}${/\n[-*] [^\n]*\n*$/.test(index) ? "" : "\n"}- [[${a.name}]]: ${/^# (.*)$/m.exec(a.text)?.[1] ?? a.name}\n`);
+      commit = await commitUnitWork(vault, unit, [path, "index.md"], `file answer: ${a.name}`);
+    }
+    return commit;
+  });
+  if (commit !== null && typeof commit !== "string") return commit;
   if (!commit) return refuse("the page was written, and its commit is missing: file it again");
   const done = await commitAnswerFiled(f.commands, { unit, page: a.name, commit, by: actorFor(by), digest: a.digest, scope, ...(a.feature ? { feature: a.feature } : {}) }, actorFor(by));
   return done.status === "refused" ? refuse(done.detail ?? done.reason) : { page: path, commit };

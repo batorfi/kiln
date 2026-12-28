@@ -2,6 +2,7 @@
 // allowed to import node:net, and the network lint holds it to socket PATHS only. The channel carries the port's operations and nothing else; every outcome crosses unchanged.
 import type { CommandsView } from "../walk/commands.ts";
 import type { StopView, Way } from "../walk/stop.ts";
+import type { MeetAct } from "../walk/wait.ts";
 import type { MergeAct, MergeView } from "../walk/merge.ts";
 import type { CommandSet, LinkHow, RelatedCommand } from "../types.ts";
 import type { DraftsApi } from "../gate/answers.ts";
@@ -84,6 +85,7 @@ export interface ChannelHandlers {
   /** r63 T033: how a feature that stands still goes on, as a person says it. `n` is the number of the stop. */
   goOn(feature: string, key: Key, by: string, n: number, way: Way): Promise<CommandOutcome<{ kind: string }>>;
   stopOf(feature: string): Promise<StopView | null>;
+  meetAct(gateId: string | null, key: Key, by: string, act: MeetAct): Promise<CommandOutcome<{ done: string }>>;
   mergeOf(feature: string): Promise<MergeView | null>;
   mergeAct(feature: string, key: Key, by: string, act: MergeAct): Promise<CommandOutcome<{ kind: string }>>;
   allowCommands(feature: string, key: Key, by: string, set: CommandSet): Promise<CommandOutcome<{ digest: string; tried: boolean }>>;
@@ -181,6 +183,7 @@ export async function startChannel(socketPath: string, handlers: ChannelHandlers
           case "feature.go-on": return send({ id: req.id, ok: true, result: await handlers.goOn(req.feature, req.key, req.by, req.n, req.way) });
           case "merge.of": return send({ id: req.id, ok: true, result: await handlers.mergeOf(req.feature) });
           case "merge.act": return send({ id: req.id, ok: true, result: await handlers.mergeAct(req.feature, req.key, req.by, req.act) });
+          case "gate.meet": return send({ id: req.id, ok: true, result: await handlers.meetAct(req.gateId, req.key, req.by, req.act) });
           case "stop.of": return send({ id: req.id, ok: true, result: await handlers.stopOf(req.feature) });
           case "commands.of": return send({ id: req.id, ok: true, result: await handlers.commandsOf(req.feature) });
           case "commands.allow": return send({ id: req.id, ok: true, result: await handlers.allowCommands(req.feature, req.key, req.by, req.set) });

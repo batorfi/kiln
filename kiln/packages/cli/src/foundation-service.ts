@@ -14,7 +14,7 @@ import { showRecord, withReader } from "#durable/record/tools.ts";
 import { commitCleanClone } from "#durable/tasks/clean-clone-task.ts";
 import type { CleanCloneApi, CleanCloneDocData, CommandOutcome, DecisionDocData, DecisionEvidence, OpenChoiceDocData } from "#durable/types.ts";
 import { labelled } from "#knowledge/labels.ts";
-import { commitUnitWork, ensureVault, writeVaultFile } from "#knowledge/vault.ts";
+import { commitUnitWork, ensureVault, writeVaultFile, inTurn } from "#knowledge/vault.ts";
 import { readConfig, readSetupState } from "#record/config/read.ts";
 import { parseSkeleton, SKELETON_FILE } from "#record/config/skeleton-file.ts";
 import { currentCommit, git } from "#scan/git.ts";
@@ -89,7 +89,7 @@ export interface Deciding { choiceId: string; option: string; consequences: stri
 export async function recordDecision(commit: Commit, store: string, vault: string, d: Deciding): Promise<{ outcome: CommandOutcome<{ decisionId: string; supersededId: string | null }>; pagePath: string }> {
   const { choiceId, option, consequences, evidence, binds, by } = d, { decisions } = await readDecisions(store); let n = 1; while (decisions.some((x) => x.decisionId === `${choiceId}-${n}`)) n++; const decisionId = `${choiceId}-${n}`, pagePath = `pages/decision-${decisionId}.md`;
   const page = ["---", "origin: person", "status: decided", `decided-by: ${by}`, `choice: ${choiceId}`, "---", "", `# ${choiceId}: ${option}`, "", "## Decision", option, "", "## Consequences", consequences, "", "## Evidence", ...(evidence.length ? evidence.map((e) => `- ${e.kind}: ${e.text}`) : ["- none recorded"]), ""].join("\n");
-  await ensureVault(vault); await writeVaultFile(vault, pagePath, labelled(page, "person")); await commitUnitWork(vault, `decision-${decisionId}`, [pagePath], `decision ${decisionId} recorded`);
+  await ensureVault(vault); await inTurn(vault, async () => { await writeVaultFile(vault, pagePath, labelled(page, "person")); await commitUnitWork(vault, `decision-${decisionId}`, [pagePath], `decision ${decisionId} recorded`); });
   const outcome = await commit(`decision:${decisionId}`, "decision.record", { choiceId }, async (tx) => {
     const rec = await putDecision(tx, { choiceId, choice: option, evidence, consequences, bindsConstitution: binds, decidedBy: by, decidedAt: Date.now(), pagePath: (id) => `pages/decision-${id}.md` });
     await appendEvent(tx, { type: "decision.recorded", subject: "factory", at: Date.now(), actor: by, data: { decisionId: rec.decisionId, choiceId, by, bindsConstitution: binds } });

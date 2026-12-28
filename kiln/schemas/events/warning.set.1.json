@@ -1,0 +1,24 @@
+{
+ "$id": "kiln:event:warning.set/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "on": {
+   "type": "boolean"
+  },
+  "path": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "path",
+  "on",
+  "by"
+ ],
+ "title": "warning.set (version 1)",
+ "type": "object"
+}

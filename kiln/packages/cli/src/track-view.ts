@@ -4,11 +4,12 @@ import type { FlowDefinition } from "#contracts/flow/types.ts";
 import type { GateLine, StepLine } from "#server/records.ts";
 import type { RailGate } from "./gate-words.ts";
 
-export type TrackState = "works" | "judge" | "back" | "builds" | "waits" | "limit" | "stopped" | "host" | "idle";
+export type TrackState = "works" | "judge" | "back" | "builds" | "waits" | "limit" | "stopped" | "host" | "held" | "idle";
 export interface TrackView { gates: RailGate[]; at: { name: string; n: number; of: number } | null; is: TrackState; moves: boolean; /** Whose turn it is. */ word: string; line: string; more: string | null; since: number | null; /** Of the build. */ tasks: { done: number; all: number; states: string[] } | null }
 export interface TrackOf {
   flow: FlowDefinition; rail: RailGate[]; at: string | null; gates: readonly GateLine[]; now: string;
   gate?: { gateKey: string; opened: number | null } | undefined;
+  /** r66: the gate waits for another feature, in words. */ held?: { for: string; factory: string; since: number } | null;
   step?: { what: string; since: number | null; judge: boolean } | null;
   command?: boolean; limit?: { spentUsd: number; limitUsd: number; stopped?: { needsUsd: number } | null | undefined } | null;
   build?: { done: number; all: number; state: string; tasks: { state: string }[]; now: { n: number; title: string } | null } | null;
@@ -29,6 +30,7 @@ export function trackOf(o: TrackOf): TrackView {
   if (o.stopped) return say("stopped", "Stopped", o.stopped.what ? `This step failed: ${o.stopped.what}` : "It has stopped");
   if (o.limit?.stopped) return say("limit", "Waits for you", `The next request could go over ${usd(o.limit.limitUsd)}`, `${usd(o.limit.spentUsd)} is spent.${kept ? ` ${kept}` : ""}`);
   if (o.command) return say("waits", "Waits for you", "A command waits for your word", null, o.step?.since ?? null);
+  if (o.gate && o.held) return say("held", "Waits for a feature", `${def?.name ?? "This gate"} waits for ${o.held.for} in ${o.held.factory}`, null, o.held.since);
   if (o.gate) return say("waits", "Waits for you", o.flow.gates.find((g) => g.key === o.gate!.gateKey)?.question ?? "A gate waits", null, o.gate.opened);
   if (o.merge) return o.merge.turn === "you" ? say("waits", "Waits for you", o.merge.asks, o.merge.says === o.merge.asks ? null : o.merge.says) : o.merge.turn === "host" ? say("host", "On the code host", o.merge.asks, o.merge.says) : say("works", "KILN works", o.merge.asks, o.merge.says);
   if (b) return say("builds", "KILN builds", b.now ? `Task ${b.now.n} of ${b.all}: ${b.now.title}` : "The code is being built", kept, o.step?.since ?? null);

@@ -9,11 +9,12 @@ window.kiln = (function () {
   var in_ = /^\/f\/([^/]+)\//.exec(location.pathname), factory = in_ ? decodeURIComponent(in_[1]) : null, base = in_ ? "/f/" + in_[1] + "/api" : "/api";
   var UNKNOWN = "KILN does not know this browser. Open the address that `kiln workshop start` or `kiln owner` printed.", GONE = "KILN does not answer. Is it still running?";
   /** `path` as the factory knows it, or with `whole` as the workshop knows it. The answer as it came, for a page that reads it itself. */
-  function raw(path, o) { var p = Object.assign({}, o), at = p.whole ? "/api" : base; delete p.whole; return fetch(at + path, Object.assign({ cache: "no-store" }, p, { headers: Object.assign({}, p.headers, secret ? { "X-Kiln-Secret": secret } : {}) })); }
+  function raw(path, o) { var p = Object.assign({}, o), at = p.whole ? "/api" : p.of ? "/f/" + encodeURIComponent(p.of) + "/api" : base; delete p.whole; delete p.of; return fetch(at + path, Object.assign({ cache: "no-store" }, p, { headers: Object.assign({}, p.headers, secret ? { "X-Kiln-Secret": secret } : {}) })); }
   function told(r) { return r.json().catch(function () { return { error: r.status === 403 ? UNKNOWN : "KILN gave no answer that can be read (" + r.status + ")." }; }).then(function (body) { if (r.ok) return body; var e = new Error(body.error || "it was refused"); e.status = r.status; e.body = body; throw e; }); }
   function away() { var e = new Error(GONE); e.status = 0; throw e; }
   function get(path, q, whole) { var u = new URLSearchParams(q || {}).toString(); return raw(path + (u ? "?" + u : ""), { whole: whole }).then(told, away).catch(function (e) { if (in_ && !whole && e.status === 503) missed(); throw e; }); }
-  function post(path, body) { return raw(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(told, away); }
+  /** `of`: another factory than the one of this page. */
+  function post(path, body, of) { return raw(path, { of: of, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(told, away); }
   /** A stream that goes on after a break. The browser's own kind cannot send the secret in a header. */
   function follow(path, on, whole) {
     var wait = 500, last = 0, still = false, over = function () { if (on.broken) on.broken(); setTimeout(begin, wait); wait = Math.min(wait * 2, 5000); };
@@ -34,7 +35,7 @@ window.kiln = (function () {
   // ── the frame ──
   function h(tag, props) { var e = document.createElement(tag); Object.keys(props || {}).forEach(function (k) { if (props[k] !== null && props[k] !== false) e.setAttribute(k, props[k]); }); Array.prototype.slice.call(arguments, 2).flat().forEach(function (c) { if (c !== null && c !== undefined && c !== false) e.append(c); }); return e; }
   var nav = document.querySelector(".nav-rail"), main = document.querySelector("main"), now = null, watchers = [], again = [], wasAway = false, missing = false;
-  var STATE = { working: ["working", "ok"], waiting: ["a gate waits", "wait"], stopped: ["stopped", "bad"], asks: ["waits for you", "wait"], idle: ["nothing to do", "info"], "not running": ["not running", "off"], "cannot be read": ["cannot be read", "bad"] };
+  var STATE = { working: ["working", "ok"], waiting: ["a gate waits", "wait"], stopped: ["stopped", "bad"], asks: ["waits for you", "wait"], held: ["waits for a feature", "info"], idle: ["nothing to do", "info"], "not running": ["not running", "off"], "cannot be read": ["cannot be read", "bad"] };
   /** The address of a page of a factory: of this one, or of the one that was used last. */
   function to(page, id) { var f = id || factory || (now && now.usual); return f ? "/f/" + encodeURIComponent(f) + "/" + page : "/" + (page || "now"); }
   function rail(f) {

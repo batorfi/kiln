@@ -10,7 +10,7 @@ import { ask, follow, type Behind } from "./pass-on.ts";
 
 export interface Known { id: string; name: string; store: string }
 /** `stopped` and `asks` (r63): no gate waits, and a feature stands still, or something else of it needs a person: a merge, or a higher limit. */
-export type State = "working" | "waiting" | "stopped" | "asks" | "idle" | "not running" | "cannot be read";
+export type State = "working" | "waiting" | "stopped" | "asks" | /** r66: all that stands there waits for another feature. */ "held" | "idle" | "not running" | "cannot be read";
 export interface FactoryNow { id: string; name: string; state: State; /** One line, in words. */ doing: string | null; gates: (OpenGate & { name: string })[]; /** What waits on the person here, gates among it. Null: not known. */ waits: number | null }
 interface Entry extends Known { /** It said so itself. */ sure?: boolean; /** As the factory calls itself. `id` can differ, so that each has an address. */ own: string; behind: Behind | null; model: ReadModel; waits: number | null; stands: "stopped" | "asks" | null; end: (() => void) | null; going: Promise<boolean> | null }
 
@@ -72,7 +72,7 @@ export class Factories {
     return [...this.entries.values()].map((e): FactoryNow => {
       const { openGates, running } = e.model.factory, gates = openGates.map((g) => ({ ...g, name: gateName(g.gateKey) })), step = running.at(-1);
       if (!e.behind) return { id: e.id, name: e.name, state: existsSync(join(e.store, STORE_FILE)) ? "not running" : "cannot be read", doing: null, gates: [], waits: null };
-      return { id: e.id, name: e.name, state: gates.length > 0 || running.some((r) => r.awaitingApproval) ? "waiting" : e.stands === "stopped" ? "stopped" : step ? "working" : e.stands ?? "idle", doing: step ? (step.awaitingApproval ? "waits for your yes to a command" : `${inWords(step.label)}${step.feature ? `, for ${step.feature}` : ""}`) : null, gates, waits: e.waits };
+      return { id: e.id, name: e.name, state: gates.some((g) => !g.held) || running.some((r) => r.awaitingApproval) ? "waiting" : e.stands === "stopped" ? "stopped" : step ? "working" : e.stands ? e.stands : gates.length > 0 ? "held" : "idle", doing: step ? (step.awaitingApproval ? "waits for your yes to a command" : `${inWords(step.label)}${step.feature ? `, for ${step.feature}` : ""}`) : null, gates, waits: e.waits };
     });
   }
   close(): void { this.closed = true; for (const e of this.entries.values()) e.end?.(); }

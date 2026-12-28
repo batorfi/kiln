@@ -12,13 +12,15 @@ import { ABOUT_DOCUMENT, documentOf, type DocumentView, type FileView, type Row 
 import { objectionsOf, type ObjectionView, type ObjectionsView } from "./objections-view.ts";
 import type { GateKey } from "#contracts/moves.ts";
 import { featuresOf } from "#server/records.ts";
-import { gateName } from "#server/in-words.ts";
+import { gateName, whoIs } from "#server/in-words.ts";
 import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
 import { named, plain } from "./team-words.ts";
+import { meetText, meetView, type MeetView } from "./meet-view.ts";
 import { recordOf } from "./which-record.ts";
 import { sendView } from "./merge-view.ts";
 
 export const PAPER_USAGE = `usage: kiln gate read [part] [--all] [--changes] [--file <document>] [--gate <id>] [--in <factory>|--store <dir>]    the document that waits for you, by its parts
+       kiln gate read together                  at Merge: what came of trying this feature together with others
        kiln gate comment <part> "<text>"        kept until you decide. "" takes it back
        kiln gate answer <question> <a|b|"text">
        kiln gate change <part> --with <file>    your own words for a part, from a file. --undo takes them back
@@ -115,9 +117,11 @@ const keptText = (d: Draft): string => { const n = [[d.comments?.length ?? 0, "c
 export async function paper(o: PaperOf, sub: string, args: string[]): Promise<{ code: number; text: string }> {
   try {
     const { words, f, on, accept, looked } = wordsOf(args), v = await gateOf(o, f.gate, ["read", "approve", "revise", "reject"].includes(sub)), brief = await o.client.brief(v.gateId), x = brief ? objectionsOf(brief.evidence, { flow: flowOf(CURRENT_FLOW), gate: v.gateId.split(":")[2] as GateKey, me: o.me }) : null, most = { read: 1, comment: 2, answer: 2, change: 1 }[sub] ?? 0; if (words.length > most) throw new Wrong(`"${named(words[most], 40)}" is one word too many. Put a text in quotation marks`, 2);
+    const meets: MeetView | null = brief ? meetView((brief.evidence as { meets?: never }).meets, v.gateId.split(":")[2]!, (who) => whoIs(who, o.me)) : null, other = (together = false): string[] => meetText(meets, { together, at: `--gate ${v.gateId}${o.store ? ` --store ${o.store}` : ""}` }), below = (s: string): string => { const m = other(); return m.length > 0 ? `${s}\n\n${m.join("\n")}` : s; };
+    if (sub === "read" && words[0] === "together") { if (!brief) throw new Wrong(`the gate ${named(v.gateId, 80)} does not wait for you`); return { code: 0, text: other(true).join("\n") }; }
     if (v.files.length === 0 && !brief) throw new Wrong(`the gate ${named(v.gateId, 80)} does not wait for you`);
-    if (sub === "read" && v.files.length === 0) { if (words[0] !== undefined || f.file) throw new Wrong("this gate has no document, and no parts"); return { code: 0, text: bareText(o.store, v, x, brief && x && !x.looking ? judgedText(brief.evidence, x.judge) : []) }; }
-    if (sub === "read") return { code: 0, text: readText(v, { ...(f.file ? { file: f.file } : {}), ...(words[0] !== undefined ? { part: words[0] } : {}), all: on.has("all"), changes: on.has("changes"), clarify: await o.client.clarify?.of(v.gateId), objections: x, judged: brief && x && !x.looking ? judgedText(brief.evidence, x.judge) : [] }) };
+    if (sub === "read" && v.files.length === 0) { if (words[0] !== undefined || f.file) throw new Wrong("this gate has no document, and no parts"); return { code: 0, text: below(bareText(o.store, v, x, brief && x && !x.looking ? judgedText(brief.evidence, x.judge) : [])) }; }
+    if (sub === "read") return { code: 0, text: (words[0] === undefined ? below : (s: string): string => s)(readText(v, { ...(f.file ? { file: f.file } : {}), ...(words[0] !== undefined ? { part: words[0] } : {}), all: on.has("all"), changes: on.has("changes"), clarify: await o.client.clarify?.of(v.gateId), objections: x, judged: brief && x && !x.looking ? judgedText(brief.evidence, x.judge) : [] })) };
     if (accept.length > 0 && sub !== "approve") throw new Wrong("--accept goes with approve", 2);
     if (looked.length > 0 && !["approve", "revise", "reject"].includes(sub)) throw new Wrong("--looked goes with a decision", 2); const looks = looksOf(looked), missing = sub === "approve" ? [] : looks.filter((l) => !l.met);
     if (sub === "look-again") { const r = await o.client.lookAgain(v.gateId, `cli:${randomUUID()}`, o.me); if (r.status === "refused") throw new Wrong(r.detail ?? r.reason); return { code: 0, text: `The ${roleSaid(r.result.role)} reads it again. kiln gate read shows what comes of it.` }; }

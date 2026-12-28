@@ -1,0 +1,8 @@
+/* r66 design study: at 390 px a table becomes a list of rows, so that no file name is cut into pieces. */
+@media (max-width: 719px) {
+  table.plain thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.plain tr { display: block; padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border-default); }
+  table.plain td { display: block; border: 0; padding: var(--space-1) 0; }
+  table.plain td:empty { display: none; }
+  table.plain td[data-head]::before { content: attr(data-head) ": "; color: var(--color-text-muted); font-size: .84rem; }
+}

@@ -21,7 +21,7 @@ export class Frames {
   /** A sign of life, so that a page notices within ten seconds when nobody is there any more, also when the connection still looks open (R20). */
   private readonly alive = setInterval(() => { for (const r of this.open) r.write(": here\n\n"); }, ALIVE_MS).unref();
   constructor(make: () => Made, memory = memoryNow) { this.make = make; this.memory = memory; }
-  now(): Frame { const { asks, ...f } = this.make(); return { ...f, waits: f.factories.reduce((n, x) => n + (x.waits ?? x.gates.length), asks ?? 0), memory: this.memory(), menu: menu() }; }
+  now(): Frame { const { asks, ...f } = this.make(); return { ...f, waits: f.factories.reduce((n, x) => n + (x.waits ?? x.gates.filter((g) => !g.held).length), asks ?? 0), memory: this.memory(), menu: menu() }; }
   /** Many changes at once are one message, and none that says nothing new. */
   changed(): void { this.waiting ??= setTimeout(() => { this.waiting = null; const text = JSON.stringify(this.now()); if (text === this.last) return; this.last = text; for (const r of this.open) r.write(`data: ${text}\n\n`); }, 50).unref(); }
   follow(req: IncomingMessage, res: ServerResponse): void {

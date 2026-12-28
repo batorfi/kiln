@@ -42,11 +42,6 @@
       "loopbackOnly": true
     },
     {
-      "path": "packages/workshop/src/overlap.ts",
-      "reason": "r25 (WORK-6): the SAME precedent as worktree.ts above — shells to the system's own `git` binary (diff --name-only), read-only, against the local repository checkout only; no npm dependency, no URL or network literal anywhere in the file.",
-      "loopbackOnly": true
-    },
-    {
       "path": "packages/workshop/src/spike-guard.ts",
       "reason": "r35 (FR-020, research.md R6): shells to the system's own `git` binary, read-only (rev-list, log, diff-tree, patch-id, for-each-ref), against the local repository only; no remote is contacted, no npm dependency, no URL or network literal anywhere in the file.",
       "loopbackOnly": true

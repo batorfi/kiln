@@ -1,5 +1,5 @@
 // r25 (research.md R2a/R2c): the supervisor's own composition root — one real `kiln workshop start` process.
-// Owns the registry/worktree/overlap store (`workshop`) and the host scheduler (`host`), binds them to ONE
+// Owns the registry/worktree store (`workshop`) and the host scheduler (`host`), binds them to ONE
 // channel (`channel/server.ts`), and is itself durable the SAME way a factory already is: `durable`'s own
 // `owner-lock.ts`, unmodified, refuses a second supervisor on the SAME `hostDir` rather than two processes
 // racing the same Ollama. Lives in `server` because dispatching needs BOTH `workshop` and `host`, and neither
@@ -9,7 +9,6 @@ import { acquireLock, type OwnerLock } from "#durable/owner-lock.ts";
 import { StoreOwned, type Channel, type NeedsOrder } from "#durable/types.ts";
 import { Scheduler } from "#host/scheduler.ts";
 import { crossFactoryNeeds } from "#workshop/cross-needs.ts";
-import { detectOverlaps } from "#workshop/overlap.ts";
 import { enterFactory, retireFactory } from "#workshop/registry.ts";
 import { WorkshopStore } from "#workshop/store.ts";
 import { startSupervisorChannel } from "./channel/server.ts";
@@ -76,14 +75,12 @@ export async function startSupervisor(opts: SupervisorOptions): Promise<Supervis
     retireFactory: (factoryId) => retireFactory(opts.hostDir, store, factoryId),
     listFactories: () => store.listFactories(),
     crossFactoryNeeds: (order) => crossFactoryNeeds(store, order as NeedsOrder | undefined),
-    listOverlaps: () => store.listOverlaps(),
     ownerUp: async (factory, store_) => (await opts.onOwnerUp?.(factory, store_)) ?? null,
     requestLease: (factoryId, model, pin) => scheduler.requestLease(factoryId, model, pin),
     releaseLease: (factoryId, model) => scheduler.releaseLease(factoryId, model),
     probe: (model) => scheduler.probe(model),
   });
   ready = true;
-  void detectOverlaps(opts.repoRoot, opts.hostDir, store); // a best-effort first pass; never blocks startup
 
   // r27 (FR-022): before the watcher's own fresh heartbeat overwrites it, compare the PRIOR one (left over
   // from before this start, if any) against this owner's own startedAt — a gap longer than one tick means a

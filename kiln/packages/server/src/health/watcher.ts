@@ -1,5 +1,5 @@
 // r27 (research.md R1/R6): the health watcher's own per-tick observation loop — composed from the supervisor
-// exactly the way `detectOverlaps` already is ("a best-effort first pass; never blocks startup"). OBSERVE-
+// and best-effort: it never blocks startup. OBSERVE-
 // NEVER-ACT (H1, FR-008): every tick only reads and raises/updates/resolves signals in the workshop's own
 // store; it never touches a factory, a step, the lane, or a gate.
 import type { HealthSignal, RaiseSignalInput, WorkshopStore } from "#workshop/store.ts";
@@ -46,7 +46,7 @@ export type GuaranteeCheck = (hostDir: string, store: WorkshopStore, now: number
 /** One watcher tick: writes the watcher's own heartbeat, then runs every check and reconciles its domain's
  * open signals against what it reported this time. Never throws for one check's own failure — a check that
  * throws is skipped (reported, never silently swallowed) so one broken domain never stops the others
- * (the SAME "a bad apple does not spoil the tick" discipline `detectOverlaps`'s own best-effort framing sets). */
+ * (a bad apple does not spoil the tick). */
 export async function tick(hostDir: string, store: WorkshopStore, checks: readonly HealthCheck[], now: number, onCheckError: (domain: string, error: unknown) => void = () => {}, guaranteeChecks: readonly GuaranteeCheck[] = []): Promise<void> {
   writeHeartbeat(hostDir, store, "watcher", now);
   for (const check of checks) {
@@ -93,7 +93,7 @@ export interface WatcherHandle {
 export const DEFAULT_TICK_INTERVAL_MS = 30_000;
 
 /** Starts the periodic tick (research.md R6: 30s default) and returns a handle to stop it — the SAME shape
- * `startSupervisor`'s own `close()` already needs for `detectOverlaps`, nothing durable of the watcher's own
+ * `startSupervisor`'s own `close()` already needs, nothing durable of the watcher's own
  * survives between ticks beyond what each tick itself commits to the store. */
 export function startWatcher(hostDir: string, store: WorkshopStore, checks: readonly HealthCheck[], opts: { intervalMs?: number; now?: () => number; onCheckError?: (domain: string, error: unknown) => void; onTickError?: (error: unknown) => void; guaranteeChecks?: readonly GuaranteeCheck[] } = {}): WatcherHandle {
   const intervalMs = opts.intervalMs ?? DEFAULT_TICK_INTERVAL_MS;

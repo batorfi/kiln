@@ -2,7 +2,7 @@
 // changes a concept's page. The record has the ids and the state; here are the words.
 import type { Difference } from "#durable/concept/differences.ts";
 import { DIFFERENCE_FOLDER } from "#record/config/concept-paths.ts";
-import { commitUnitWork, ensureVault, readVaultFile } from "../vault.ts";
+import { commitUnitWork, ensureVault, readVaultFile, inTurn } from "../vault.ts";
 import { VIEW_WORDS } from "./links.ts";
 import { writePage } from "./set.ts";
 
@@ -37,6 +37,8 @@ export const readDifferencePage = (vault: string, id: string): Promise<string | 
 export async function writeDifferences(vault: string, unit: string, pages: { id: string; text: string }[], summary: string): Promise<void> {
   if (pages.length === 0) return;
   await ensureVault(vault);
-  for (const p of pages) await writePage(vault, differencePage(p.id), p.text);
-  await commitUnitWork(vault, unit, pages.map((p) => differencePage(p.id)), summary);
+  await inTurn(vault, async () => {
+    for (const p of pages) await writePage(vault, differencePage(p.id), p.text);
+    await commitUnitWork(vault, unit, pages.map((p) => differencePage(p.id)), summary);
+  });
 }

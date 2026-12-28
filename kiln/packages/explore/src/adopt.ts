@@ -10,13 +10,11 @@ import { acquireLock, type OwnerLock } from "#durable/owner-lock.ts";
 import { appendEvent } from "#durable/record/append.ts";
 import { withReader } from "#durable/record/tools.ts";
 import type { BaselineDocData } from "#durable/types.ts";
-import { commitUnitWork, ensureVault, listVaultFiles, readVaultFile } from "#knowledge/vault.ts";
-import { alone } from "#scan/corrections.ts";
+import { commitUnitWork, ensureVault, listVaultFiles, readVaultFile, inTurn, writeVaultFile } from "#knowledge/vault.ts";
 import { git } from "#scan/git.ts";
 import { driftedPages, withDriftMark } from "#scan/pages.ts";
 import type { ScanResult } from "#scan/task.ts";
 import { ExploreError, lookAt } from "./clone.ts";
-import { put } from "./keep.ts";
 import { baselineOf, lastScan, statusView } from "./look.ts";
 import { assertFree, listSpaces, type Home, type Space } from "./space.ts";
 
@@ -75,7 +73,7 @@ export async function adopt(s: Space, to: Receiver, o: { by: string }): Promise<
   let lock: OwnerLock;
   try { lock = await acquireLock(to.store, ""); } catch (e) { throw new ExploreError(`the factory is at work, and its knowledge cannot be added to meanwhile. Stop it, or wait, and try again. ${(e as Error).message}`); }
   try {
-    const { inUse, drifted } = await alone(to.vault, () => bring(s, to, files, whole));
+    const { inUse, drifted } = await inTurn(to.vault, () => bring(s, to, files, whole));
     const here = [...files.keys()].filter((p) => !inUse.includes(p)), pages = here.filter((p) => p.startsWith("pages/"));
     const w = await openAdminWriter(to.store), cause = `adopt:${s.id}:${whole.slice(0, 16)}`;
     try {
@@ -116,17 +114,17 @@ async function bring(s: Space, to: Receiver, files: Files, whole: string): Promi
     if (now !== undefined ? !same(now, text) : other !== undefined && other !== path) { inUse.push(path); continue; }
     here.push(path);
     if (now !== undefined) continue;
-    await put(vault, path, text);
+    await writeVaultFile(vault, path, text);
     if (digest(await readFile(join(vault, path))) !== digest(data)) throw new ExploreError(`the copy of ${path} is not the same as the original. Nothing was recorded; try again`);
   }
   const index = (await readVaultFile(vault, "index.md")) ?? "# Index\n", came = new Set(here.map((p) => basename(p, ".md")));
   const lines = ((await readVaultFile(s.knowledge, "index.md")) ?? "").split("\n").filter((l) => { const link = /^- \[\[([^\]]+)\]\]/.exec(l)?.[1]; return link !== undefined && came.has(link) && !index.includes(`[[${link}]]`); });
-  if (lines.length > 0) await put(vault, "index.md", `${index.trimEnd()}\n${/^- /m.test(index) ? "" : "\n"}${lines.join("\n")}\n`);
+  if (lines.length > 0) await writeVaultFile(vault, "index.md", `${index.trimEnd()}\n${/^- /m.test(index) ? "" : "\n"}${lines.join("\n")}\n`);
   await commitWhatIsNew(vault, unit, [...here, "index.md"], `what the explore space "${s.name}" has learned`);
   const commit = (await lookAt(to.repository)).commit, mine = new Set(here), drifted = (await driftedPages(vault, commit, to.repository)).filter((d) => mine.has(d.page)), gone = new Set(drifted.map((d) => d.page));
   for (const path of here.filter((p) => p.startsWith("pages/"))) {
     const text = (await readVaultFile(vault, path))!, marked = withDriftMark(text, gone.has(path));
-    if (marked !== text) await put(vault, path, marked);
+    if (marked !== text) await writeVaultFile(vault, path, marked);
   }
   await commitWhatIsNew(vault, `${unit}-drift-${commit.slice(0, 12)}`, here, "pages whose code has changed since are marked");
   return { inUse, drifted };

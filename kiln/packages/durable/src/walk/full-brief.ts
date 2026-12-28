@@ -24,6 +24,7 @@ import { parseCodeowners } from "#contracts/codeowners.ts";
 import { charterVersionOf, designSystemVersionOf } from "./charter-version.ts";
 import { isPathOutsideTerritory } from "../tasks/territory.ts";
 import type { WalkDoc } from "./doc.ts";
+import { meetsOf, underWay } from "./meet.ts";
 import { conceptEvidence } from "../concept/coverage.ts";
 import { conceptContext, gateMarks, markFindings } from "../concept/brief.ts";
 import { latestPassingRoadmapVersion } from "../roadmap/read.ts";
@@ -326,6 +327,9 @@ export async function assembleBrief(s: Services, gateId: GateId): Promise<GateBr
     // carries — never a second, independently-derived copy of them.
     evidence.comparison = { approvedBy: def.judge ?? null, builtCheckedBy: def.check ?? null, verdicts: (facts.fix?.verdicts ?? null) as unknown as JSON } as unknown as JSON;
   }
+  // r66 (FR-003, FR-004): which other features of this project change the same files. Read from the board of this machine, never by Git, and no part of the state version: a decision does not go stale because another factory went on
+  if (s.work && g.gateKey === "gate0") evidence.underWay = await inTime(underWay(s) as unknown as Promise<JSON>);
+  else if (s.work && featureOf(gateId) && g.gateKey !== "1-concept") evidence.meets = await inTime(meetsOf(s, feature) as unknown as Promise<JSON>);
   let roadmapVersionId: string | null = null;
   if (g.gateKey === "gate0") {
     // r22 (US5, FR-040-044, contracts/gate0-binding.md): the latest PASSING version's own content — rows,

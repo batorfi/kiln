@@ -15,14 +15,6 @@ export async function readCorrections(vaultPath: string, page?: string): Promise
 /** In order of time. A correction that a later one replaces no longer counts. */
 const inForce = (all: Correction[]): Correction[] => all.filter((c, i) => !all.slice(i + 1).some((later) => later.page === c.page && c.text.includes(later.replaces)));
 
-const working = new Map<string, Promise<unknown>>();
-/** One change to a knowledge base at a time in this process: a page that a scan writes and a correction a person makes at that moment do not undo each other. */
-export function alone<T>(vaultPath: string, change: () => Promise<T>): Promise<T> {
-  const p = (working.get(vaultPath) ?? Promise.resolve()).then(change, change);
-  working.set(vaultPath, p.catch(() => {}));
-  return p;
-}
-
 const BEGIN = "<!-- corrections -->", END = "<!-- end of corrections -->";
 const oneLine = (s: string): string => s.replace(/\s+/g, " ").trim();
 /** The page as it was written, without any correction. */

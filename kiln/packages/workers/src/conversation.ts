@@ -25,6 +25,7 @@ import type { FactoryFile } from "#record/config/read.ts";
 import { createOllamaProvider, createPrivateProvider, modelFor, openRouterModelFor, privateModelFor, remoteProviderFor, RemoteModelNotCataloguedError } from "./provider.ts";
 import { bindConversationRole, currentConfig, isJudge, TierPolicyError, toolsFor } from "./config-roster.ts";
 import { resolveInWorkspace, TOOLS, WorkspaceEscapeError, type SourceReader, type ToolName } from "./tools.ts";
+import { changedSince, isKnown } from "./read-before.ts";
 
 export type TaskId = number;
 export interface ArtifactRef {
@@ -622,7 +623,7 @@ const onlyThese = (all: readonly string[]): string => { const l = [...new Set(al
 async function executeOrPause(
   decl: { risky: boolean; replaySafe: boolean; run(args: Record<string, unknown>, ctx: { workspace: string; sources?: SourceReader; signal?: AbortSignal }): Promise<{ content: string; isError: boolean }> },
   call: { id: string; name: string; arguments: Record<string, unknown> },
-  input: Pick<TurnInput, "workspace" | "role" | "model" | "judgeContextAllowlist" | "decisionFor" | "isOutsideTerritory" | "writesOnly" | "isBlockedByClaim" | "sources" | "signal">,
+  input: Pick<TurnInput, "unit" | "workspace" | "role" | "model" | "judgeContextAllowlist" | "decisionFor" | "isOutsideTerritory" | "writesOnly" | "isBlockedByClaim" | "sources" | "signal">,
   round: number,
   used: (tool: string, at: number, failed: boolean) => void,
 ): Promise<ToolCallLogEntry | "pause"> {
@@ -644,10 +645,14 @@ async function executeOrPause(
     const began = Date.now(); let failed = true;
     try {
       const kept = call.name === "write-file" && leavesFrom(input) ? await gatekeeper().written(resolveInWorkspace(input.workspace, call.arguments.path as string), String(call.arguments.content ?? "")) : undefined;
+      const page = input.role === "keeper" && (call.name === "write-file" || call.name === "read-file") ? resolveInWorkspace(input.workspace, String(call.arguments.path)) : undefined, step = `${input.workspace}\n${input.unit}`;
+      const why = page && call.name === "write-file" ? await changedSince(step, page, String(call.arguments.path)) : null;
       if (kept === null) res = { content: `write-file refused: ${WITHHELD}`, isError: true };
+      else if (why) res = { content: `write-file refused: ${why}`, isError: true };
       else if (kept !== undefined) res = await decl.run({ ...call.arguments, content: kept }, { workspace: input.workspace, sources: input.sources, signal: input.signal });
       else res = call.name === "read-file" && isRemoteJudge(input) ? await readFileForRemoteJudge(decl, call, input) : await decl.run(call.arguments, { workspace: input.workspace, sources: input.sources, signal: input.signal, ...(COPY_TOOLS.has(call.name) ? showsFor(input) : {}) });
       failed = res.isError;
+      if (page && !failed) await isKnown(step, page);
     } catch (e) {
       if (!(e instanceof WorkspaceEscapeError)) throw e;
       res = { content: `refused: ${e.message}`, isError: true }; // nothing was read or written; the model is told and can go on, instead of losing its whole step to one wrong path (2026-12-24)
