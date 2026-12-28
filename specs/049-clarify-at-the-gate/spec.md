@@ -31,7 +31,7 @@ Anna has read the specification of "Retry a failed card payment". It looks compl
 3. **Given** a question, **When** the person takes the suggestion, **Then** the same happens with the suggested answer.
 4. **Given** a question, **When** the person stops, **Then** the answers so far stay in the document, and nothing is written about the open question.
 5. **Given** nothing important is unclear, **When** the look is over, **Then** KILN says so, names what it looked at, and the document is unchanged.
-6. **Given** the gate, **When** the person approves without ever starting it, **Then** everything is as it is today, and no page or message reminds them of it.
+6. **Given** the gate, **When** the person approves without ever starting it, **Then** everything else is as it is today, and nothing beyond the offer on this page reminds them of it.
 
 ---
 
@@ -124,7 +124,7 @@ Anna notices that her second answer was wrong. She takes it back, and the senten
 
 - **SC-001**: A person answers two questions, takes one suggestion and stops. `spec.md` then holds three entries under Clarifications, every named part says the answer, and all other parts are the same letter for letter.
 - **SC-002**: In a walk with four comments, two changed sentences and one answer to the writer, all seven remarks are the same after five clarified questions.
-- **SC-003**: Another feature goes through the gate without a clarification. Its pages, record and cost are the same as before this feature existed.
+- **SC-003**: Another feature goes through the gate without a clarification. Apart from the offer on the gate's page, its pages, record and cost are the same as before this feature existed.
 - **SC-004**: A kill at each point of a clarification loses no answer and writes none twice.
 - **SC-005**: Of 10 invented specifications with one planted gap each, a real model asks about the gap in at least 8. For two complete specifications it asks at most one question each. *It needs a paid trial, which is asked for first.*
 - **SC-006**: Everything can be done with the keyboard, at a width of 390 pixels, and in the terminal.
