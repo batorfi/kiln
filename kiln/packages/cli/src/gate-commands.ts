@@ -34,6 +34,7 @@ import { makeCleanClonePort } from "./clean-clone-port.ts";
 import { factoryHome, vaultOf } from "./factory-home.ts";
 import { whenFree } from "./when-free.ts";
 import { leftOutIn, reviewPort } from "./review-port.ts";
+import { requestsIn } from "./related-service.ts";
 import { makeWikiPort, reviewAges } from "./wiki-port.ts";
 import { listFindings } from "#knowledge/operations.ts";
 import { makeRealTeamPort } from "./team-port.ts";
@@ -288,7 +289,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     const privateBench = await makeRealBench({ hostDir, configDir: real.configDir, repoPath: repo, factoryId, vaults: { factory: vault, workshop: workshopVault } });
     bench = privateBench;
     const benchAt = { vaults: { factory: vault, workshop: workshopVault }, hostDir, configDir: real.configDir, repoPath: repo }, knowledgeOf = (store: string) => knowledgeAt(benchAt, store); // r35
-    owner = await whenFree(() => startOwner({ ...(real.health ? { health: real.health } : {}), review: reviewPort, bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s), scanKind(s, () => stops.now)], workers: real.workers, needs: { ...makeNeedsApi(model, hostDir, real.pauseRules), waitingOnYou: async () => teamNeeds(hostDir, real.configDir) }, policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }, knowledgeOf), evidence: makeEvidencePort(knowledgeOf, f.store, (feature, gate) => { let desk: Desk; try { desk = openDesk(benchAt); } catch { return []; /* this bench is somebody else's */ } try { return pagesFor(desk, factoryId, feature, gate); } finally { desk.store.close(); } }), wiki: makeWikiPort(repo),  team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, work, labels: makeRealLabelsPort(vault, repo, { findings: () => listFindings(f.store), reviewAfterDays: () => reviewAges(real!.configDir) }), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
+    owner = await whenFree(() => startOwner({ ...(real.health ? { health: real.health } : {}), review: reviewPort, bench: privateBench.port, store: f.store, lane: lane.api, tasks: (s) => [...lane.kinds(s), ...privateBench.kinds(s), scanKind(s, () => stops.now)], workers: real.workers, needs: { ...makeNeedsApi(model, hostDir, real.pauseRules), waitingOnYou: async () => teamNeeds(hostDir, real.configDir) }, policy: real.policy, configDir: real.configDir, factoryId, vaultPath: vault, workshopVaultPath: workshopVault, roadmap: makeRealRoadmapPort(repo, { vault, configDir: real.configDir }, knowledgeOf), evidence: makeEvidencePort(knowledgeOf, f.store, (feature, gate) => { let desk: Desk; try { desk = openDesk(benchAt); } catch { return []; /* this bench is somebody else's */ } try { return pagesFor(desk, factoryId, feature, gate); } finally { desk.store.close(); } }), wiki: makeWikiPort(repo, hostDir),  team, baseline, pullRequest, rebase, codeOwners, charter, cleanClone, work, labels: makeRealLabelsPort(vault, repo, { findings: () => listFindings(f.store), reviewAfterDays: () => reviewAges(real!.configDir) }), concepts: makeConceptsPort(vault, async (page) => describeStanding(await standingOf(page, repo))) }), {
       waitMs: home ? 10 * 60_000 : 0, worthIt: (e) => e.silent, // right after `kiln init` its worker still reads the first sources; an owner that serves is never waited for
       waiting: (e) => console.log(`note: this factory is in use by process ${e.pid}, probably setup reading its first sources; the owner starts when it has ended`),
     });
@@ -313,7 +314,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     owner.factory.backbone.register(makeStoryConsumer(owner.factory, f.store, vault, await nextEvent(f.store)));
     owner.factory.backbone.register(makeDigestConsumer(owner.factory, f.store, vault, resolveKeeperModel, repo, leftOutIn(repo)));
     owner.factory.backbone.register(makeLearningConsumer(owner.factory, f.store, vault, resolveKeeperModel));
-    linking = { f: owner.factory, vaults: { factory: vault, workshop: workshopVault }, storeDir: f.store, model: () => real!.policy.resolveModelFor("page-linker") };
+    linking = { f: owner.factory, vaults: { factory: vault, workshop: workshopVault }, storeDir: f.store, model: () => real!.policy.resolveModelFor("page-linker"), requests: requestsIn(hostDir, owner.factory.factoryId) };
     owner.factory.backbone.register(makeRelatedConsumer(linking, await nextEvent(f.store))); // r64: what belongs with a page that was just added
     // r24 T024 (contracts/workshop-wiki.md): pins `knowledge/workshop/` into the factory vault's own
     // `workshop/` subdirectory at every feature's admission (gate0 settling) — the SAME backbone extension

@@ -12,6 +12,10 @@
    "minLength": 1,
    "type": "string"
   },
+  "model": {
+   "minLength": 1,
+   "type": "string"
+  },
   "scope": {
    "enum": [
     "factory",
@@ -24,6 +28,10 @@
   },
   "suggested": {
    "type": "integer"
+  },
+  "usd": {
+   "minimum": 0,
+   "type": "number"
   }
  },
  "required": [

@@ -1,10 +1,8 @@
 // r64 (FR-012 to FR-018, research R8, R9): a look through a whole knowledge base, started by a person. It asks about one page after the other, changes no page, and leaves suggestions. Each page that was read is kept, so a stop, a limit or a
 // kill loses nothing and nothing is read twice.
-import type { Event } from "#contracts/events/types.ts";
 import type { Factory } from "#durable/factory.ts";
 import { Refuse } from "#durable/commands.ts";
 import { appendEvent } from "#durable/record/append.ts";
-import { collect, fromReader, readRecord } from "#durable/record/read.ts";
 import { withReader } from "#durable/record/tools.ts";
 import { openSpend, type SpendDocData } from "#durable/spend.ts";
 import { refused, type RelatedCommand, type RelatedLookDocData, type RelatedReadDocData } from "#durable/types.ts";
@@ -29,7 +27,6 @@ export interface Offer {
 export type NoOffer = { why: string };
 /** The pages that a look reads: all, or those that are new or changed since they were read. */
 const toRead = (v: View, elsewhere: boolean, all: boolean): string[] => [...v.pages].filter(([n, e]) => e.scope === v.scope && !(elsewhere && v.closed.has(n)) && (all || v.read.get(n)?.digest !== digestNow(e.text))).map(([n]) => n).sort();
-const recordOf = (storeDir: string): Promise<Event[]> => withReader(storeDir, (r) => collect(readRecord(fromReader(r))));
 const middle = (list: number[]): number | null => (list.length === 0 ? null : [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]);
 const up = (usd: number): number => Math.ceil(usd * 100) / 100;
 
@@ -38,8 +35,8 @@ export async function offerFor(d: Linking, scope: Own, all = false): Promise<Off
   const model = d.model(); if (!model) return { why: "no model is set that could look for links: the role “page-linker” needs one" };
   const where = whereRuns(model), elsewhere = where !== "local", price = pricesOf(model); if (!price) return { why: `no price is set for ${model}, so its cost cannot be kept under a limit` };
   await ensureVault(d.vaults[scope]);
-  const v = await viewOf(d.vaults, scope, d.storeDir), pages = toRead(v, elsewhere, all), words = wordsIn([...v.pages.values()]), before = (await recordOf(d.storeDir)).filter((e) => e.type === "model.request-settled" && (e.data as { role?: string }).role === "page-linker" && (e.data as { requestedModel?: string }).requestedModel === model).slice(-LAST_UNITS).map((e) => e.data as { tokens: { output: number }; ms?: number });
-  const out = middle(before.map((b) => b.tokens.output)) ?? ANSWER, ms = middle(before.flatMap((b) => (b.ms === undefined ? [] : [b.ms])));
+  const v = await viewOf(d.vaults, scope, d.storeDir), pages = toRead(v, elsewhere, all), words = wordsIn([...v.pages.values()]), before = (d.requests?.() ?? []).filter((r) => r.role === "page-linker" && r.model === model).slice(-LAST_UNITS);
+  const out = middle(before.map((b) => b.answered)) ?? ANSWER, ms = middle(before.flatMap((b) => (b.ms === null ? [] : [b.ms])));
   let likely = 0, requests = 0;
   for (const me of pages) {
     const c = candidates(v, words, me, elsewhere); if (!c) continue;

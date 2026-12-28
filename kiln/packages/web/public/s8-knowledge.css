@@ -30,3 +30,19 @@
 .link-change { margin: var(--space-3) 0; padding: var(--space-1) var(--space-3); border-left: 3px solid var(--color-border-default); }
 .link-side { display: inline-block; width: 3.2em; color: var(--color-text-muted); font-size: .84rem; }
 .link-change mark { background: none; color: inherit; border-bottom: 2px dotted currentColor; }
+
+/* r64: related pages, suggestions, and a look through a whole base */
+.related { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--color-border-default); }
+.related h2 { font-size: 1.15rem; margin: 0 0 var(--space-3); }
+.related dl { margin: 0; display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: var(--space-3) var(--space-4); }
+.related dt { color: var(--color-text-secondary); font-size: .92rem; }
+.related dd { margin: 0; } .related dd p { margin: 2px 0 0; color: var(--color-text-secondary); font-size: .92rem; } .related dd > div + div { margin-top: var(--space-3); }
+.pair { padding: var(--space-4) 0; border-bottom: 1px solid var(--color-border-default); } .pair:last-child { border-bottom: 0; }
+.pair__how { margin: 0; font-size: 1.05rem; } .pair__how .kind { color: var(--color-text-secondary); padding: 0 var(--space-1); }
+.pair p { margin: var(--space-1) 0 0; }
+.places { margin: var(--space-3) 0; padding: var(--space-1) var(--space-3); border-left: 3px solid var(--color-border-default); }
+.places .from { display: block; color: var(--color-text-muted); font-size: .84rem; }
+@media (max-width: 719px) { .related dl { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); } .related dd { margin-bottom: var(--space-3); } }
+.page-row ins { background: var(--color-status-ok-bg); color: var(--color-text-primary); text-decoration: none; } .page-row p > ins { padding: 1px 0; }
+.pair .row, .related .row { margin-top: var(--space-3); } .pair .meta { color: var(--color-text-muted); font-size: .84rem; } .related dd .standing { margin-top: var(--space-2); }
+.related + .row { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--color-border-default); } .card .standing > .row { margin-top: var(--space-3); } progress + p { margin-top: var(--space-3); }

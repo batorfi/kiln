@@ -4,9 +4,10 @@
 
 | Document | Key | Fields |
 |---|---|---|
-| `kiln.relation` | base and the two pages, in the order of their names | `a`, `b`, `kind` (from a to b), `reason`, `quotes`, `from` (an addition's unit or a look), `state`, `lines` (which of the two pages have the line by KILN), `wants` (which pages it is suggested for), `by`, `at`, `writing` |
-| `kiln.related-look` | base and number | `pages` (path, digest, done), `model`, `where`, `mostUsd`, `by`, `state`, `found`, `dropped` (a number for each fault), `leftOut` |
-| `kiln.related-read` | base and page | `digest` as last read, when; how the file ended before the section |
+| `kiln.relation` | base and the two pages, in the order of their names | `a`, `b`, `kind` (from a to b), `reason`, `quotes`, `from` (an addition's unit or a look), `state`, `lines` (which of the two pages have the line by KILN), `wants` (which pages it is suggested for), `down` (the pages for which a person did not want it), `n` (its number for the terminal), `by`, `at`, `last` (the last decision and how it was before), `writing` (a decision that is being written) |
+| `kiln.related-look` | base and number | `pages` (names, as they were at the start), `all`, `model`, `where`, `mostUsd`, `by`, `at`, `state`, `why`, `found`, `read`, `dropped` (a number for each fault), `leftOut` |
+| `kiln.related-look` | base and `now` | `look` (the last one, so that two people cannot start two), `relations` (how many numbers were given out) |
+| `kiln.related-read` | base and page | `digest` as last read, `at`; `look`, `asked`, `found`, `dropped` of that reading; `ended`: how the file ended before the section |
 | `kiln.spend` (as today) | the look | limit, spent, reserved |
 
 A page of the workshop has `workshop/` before its name.
@@ -36,7 +37,7 @@ running ─▶ done
 
 ## Events
 
-`wiki.related-found` (from, page, set, suggested, dropped) · `wiki.related-decided` (relation, what: accepted, turned-down, brought-back, removed or undone; commit) · `wiki.related-look-started` (look, pages, left out, model, where, most) · `wiki.related-look-stopped` (look, why, read) · `wiki.related-look-completed` (look, read, found, dropped). None holds the text of a page or a reason. The cost is in the events of the units.
+`wiki.related-found` (from, scope, set, suggested, dropped, failed, model, usd) · `wiki.related-decided` (relation, what: accepted, turned-down, brought-back, removed or undone; commit) · `wiki.related-look-started` (look, pages, left out, model, where, most) · `wiki.related-look-stopped` (look, why, read) · `wiki.related-look-completed` (look, read, found, dropped). None holds the text of a page or a reason. The cost is in the events of the units.
 
 ## Rules
 

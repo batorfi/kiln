@@ -55,11 +55,11 @@ description: "Task list for Knowledge that links itself by meaning (r64)"
 
 ## Phase 6: Browser and terminal (part E)
 
-- [ ] T020 [US2] Tests in `cli/tests/knowledge-service.test.ts`, then what the pages are told, and each act: `cli/src/{knowledge-routes,knowledge-acts,knowledge-service}.ts`, `cli/src/places.ts` (FR-005, FR-011).
-- [ ] T021 [US2] The page as design l1, with removing: `web/public/s8-knowledge.js` and its styles; `cli/tests/related-browser.test.ts`, with the keyboard, at 390 pixels and in dark (SC-008).
-- [ ] T022 [US1] Added as design l2, with taking back and "Look again". Same files.
-- [ ] T023 [US3] Upkeep and the suggestions as designs l3 to l5. Same files.
-- [ ] T024 [US3] Tests in `cli/tests/wiki-links.test.ts`, then `kiln wiki links` as design l6, and the section in the terminal's page: `cli/src/{wiki-commands,wiki-usage}.ts`.
+- [x] T020 [US2] Tests in `cli/tests/knowledge-service.test.ts`, then what the pages are told, and each act: `cli/src/{knowledge-routes,knowledge-acts,knowledge-service}.ts`, `cli/src/places.ts` (FR-005, FR-011).
+- [x] T021 [US2] The page as design l1, with removing: `web/public/s8-knowledge.js` and its styles; `cli/tests/related-browser.test.ts`, with the keyboard, at 390 pixels and in dark (SC-008).
+- [x] T022 [US1] Added as design l2, with taking back and "Look again". Same files.
+- [x] T023 [US3] Upkeep and the suggestions as designs l3 to l5. Same files.
+- [x] T024 [US3] Tests in `cli/tests/wiki-links.test.ts`, then `kiln wiki links` as design l6, and the section in the terminal's page: `cli/src/{wiki-commands,wiki-usage}.ts`.
 
 ## Phase 7: The role, and the end (part F)
 

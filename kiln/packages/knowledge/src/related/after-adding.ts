@@ -15,7 +15,8 @@ import { wordsIn } from "./likely.ts";
 import { askUnit } from "./unit.ts";
 import { digestOf, pageKey, takesLines, viewOf, type Own, type Vaults, type View, wordsDigest } from "./view.ts";
 
-export interface Linking { f: Factory; vaults: Vaults; storeDir: string; /** The model of the role `page-linker`, as it is set now. Null: none, and nothing is linked. */ model: () => string | null }
+export interface Linking { f: Factory; vaults: Vaults; storeDir: string; /** The model of the role `page-linker`, as it is set now. Null: none, and nothing is linked. */ model: () => string | null; /** What this factory asked of models so far, from the log of its workshop. Left out: nothing is known of times and costs. */ requests?: () => ModelRequest[] }
+export interface ModelRequest { unit: number | null; role: string; model: string; /** Tokens that it answered with. */ answered: number; ms: number | null; usd: number }
 export interface Added { from: string; scope: Own; pages: string[] }
 const KINDS = new Set(["wiki.ingest-completed", "wiki.answer-filed", "wiki.digest-added", "wiki.page-edited"]), MOST_TRIES = 2;
 type Told = { unit?: string; commit?: string | null };
@@ -35,8 +36,8 @@ const recordOf = (storeDir: string): Promise<Event[]> => withReader(storeDir, (r
 export function triesOf(all: readonly Event[], from: string): { n: number; failed: boolean } { const mine = all.filter((e) => e.type === "wiki.related-found" && (e.data as { from: string }).from === from); return { n: mine.length, failed: (mine.at(-1)?.data as { failed?: boolean } | undefined)?.failed === true }; }
 
 /** Asks about one page, in two short requests. What may be sent is looked at right before each of them. Null: there is nothing to ask. */
-export async function askAbout(d: Linking, scope: Own, me: string, o: { key: string; model: string; look?: string; /** Pages that need no asking. */ not?: (other: string) => boolean }, signal?: AbortSignal): Promise<{ others: string[]; text: string } | null> {
-  const elsewhere = whereRuns(o.model) !== "local", now = async (): Promise<View> => viewOf(d.vaults, scope, d.storeDir), ask = (step: "list" | "judge", told: string): Promise<string> => askUnit(d.f, d.storeDir, { key: `${o.key}:${step}`, step, model: o.model, workspace: d.vaults[scope], told, ...(o.look ? { look: o.look } : {}) }, signal);
+export async function askAbout(d: Linking, scope: Own, me: string, o: { key: string; model: string; look?: string; made?: (id: number) => void; /** Pages that need no asking. */ not?: (other: string) => boolean }, signal?: AbortSignal): Promise<{ others: string[]; text: string } | null> {
+  const elsewhere = whereRuns(o.model) !== "local", now = async (): Promise<View> => viewOf(d.vaults, scope, d.storeDir), ask = (step: "list" | "judge", told: string): Promise<string> => askUnit(d.f, d.storeDir, { key: `${o.key}:${step}`, step, model: o.model, workspace: d.vaults[scope], told, ...(o.look ? { look: o.look } : {}), ...(o.made ? { made: o.made } : {}) }, signal);
   let v = await now(); const c = candidates(v, wordsIn([...v.pages.values()]), me, elsewhere, o.not); if (!c) return null;
   const more = c.list.length === 0 ? [] : (readList(c, await ask("list", tellList(v, me, c))) ?? []);
   v = await now(); const others = [...c.near, ...more].filter((n) => v.pages.has(n) && !(elsewhere && v.closed.has(n)));
@@ -46,19 +47,21 @@ export async function askAbout(d: Linking, scope: Own, me: string, o: { key: str
 
 const atWork = new WeakMap<Factory, Set<string>>();
 const runningIn = (f: Factory): Set<string> => { let s = atWork.get(f); if (!s) atWork.set(f, (s = new Set())); return s; };
+/** Whether KILN looks at this addition now. */
+export const isLooking = (f: Factory, unit: string): boolean => runningIn(f).has(unit);
 /** Looks at one addition. Again after a kill it finds its units and its decisions as they were. */
 export async function linkAdded(d: Linking, a: Added, n: number, signal?: AbortSignal): Promise<void> {
   const model = d.model(), place: Place = { f: d.f, vaults: d.vaults, scope: a.scope, storeDir: d.storeDir }, vault = d.vaults[a.scope], busy = a.from, running = runningIn(d.f);
   if (!model || running.has(busy)) return;
   running.add(busy);
   try {
-    let dropped = 0, failed = false; const done = new Set<string>(), start = await viewOf(d.vaults, a.scope, d.storeDir), mine = a.pages.filter((p) => takesLines(start, p));
+    let dropped = 0, failed = false; const done = new Set<string>(), units = new Set<number>(), start = await viewOf(d.vaults, a.scope, d.storeDir), mine = a.pages.filter((p) => takesLines(start, p));
     if (mine.length === 0) return;
     for (const me of mine) {
       const decision = `added-${digestOf(`${a.scope}\n${a.from}\n${me}`).slice(0, 24)}`, before = await decidedBefore(place, decision);
       if (before) { before.done.forEach((k) => done.add(k)); dropped += sum(before.dropped); continue; }
       let said: Awaited<ReturnType<typeof askAbout>>;
-      try { said = await askAbout(d, a.scope, me, { key: `related:${a.scope}:${a.from}:${n}:${digestOf(me).slice(0, 12)}`, model }, signal); } catch (e) { if (!(e instanceof KeeperFailed)) throw e; failed = true; break; } // the next page would fail as this one did
+      try { said = await askAbout(d, a.scope, me, { key: `related:${a.scope}:${a.from}:${n}:${digestOf(me).slice(0, 12)}`, model, made: (id) => units.add(id) }, signal); } catch (e) { if (!(e instanceof KeeperFailed)) throw e; failed = true; break; } // the next page would fail as this one did
       if (!said) continue;
       const r = await inTurn(vault, async () => {
         const v = await follow(place), kept = await decidedBefore(place, decision); if (kept) { kept.done.forEach((k) => done.add(k)); return { found: [] as Found[], dropped: kept.dropped ?? {} }; } // a kill had left it half done, and it was just brought to its end
@@ -71,7 +74,7 @@ export async function linkAdded(d: Linking, a: Added, n: number, signal?: AbortS
       dropped += sum(r.dropped);
     }
     const docs = (await viewOf(d.vaults, a.scope, d.storeDir)).docs, all = [...docs.values()].filter((x) => x.from === a.from);
-    const data = { from: a.from, scope: a.scope, set: all.filter((x) => (x.lines ?? []).length > 0).length, suggested: all.reduce((k, x) => k + (x.wants ?? []).length, 0), dropped, ...(failed ? { failed } : {}) }, key = `related-found:${a.from}:${n}`;
+    const data = { from: a.from, scope: a.scope, set: all.filter((x) => (x.lines ?? []).length > 0).length, suggested: all.reduce((k, x) => k + (x.wants ?? []).length, 0), dropped, model, usd: (d.requests?.() ?? []).reduce((n, r) => (r.unit !== null && units.has(r.unit) ? n + r.usd : n), 0), ...(failed ? { failed } : {}) }, key = `related-found:${a.from}:${n}`;
     await d.f.commands.run(key, "wiki.related-found", { from: a.from, n }, async (tx) => { await appendEvent(tx, { type: "wiki.related-found", subject: `wiki-addition:${a.from}`, at: Date.now(), actor: "factory", cause: key, data }); return null; });
     // a look need not read what was read now
     if (!failed) await d.f.commands.run(`related-read:${a.from}:${n}`, "wiki.related-read", { from: a.from, n }, async (tx) => { for (const me of mine) { const e = start.pages.get(me); if (e) Object.assign(await tx.doc<RelatedReadDocData>("kiln.related-read", pageKey(a.scope, me), {}), { digest: wordsDigest(e.text), at: Date.now() }); } return null; });

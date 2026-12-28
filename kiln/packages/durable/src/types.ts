@@ -768,6 +768,8 @@ export interface RelationDocData {
   scope?: "factory" | "workshop"; a?: string; b?: string;
   /** Read from a to b. */
   kind?: RelationPhrase; reason?: string; quotes?: { a: string; b: string };
+  /** Its number in its base, for the terminal. It stays the same. */
+  n?: number;
   /** The unit of an addition, or a look. */
   from?: string; state?: RelationState;
   /** The pages that have the line by KILN, and those for which it waits for a person. */
@@ -786,7 +788,9 @@ export interface RelationWriting extends RelationStand { decision: string; what:
 /** What a person does with relations, one or several that they saw together, or with a look through a whole base. `digest`: of the relation as it was shown. */
 export type RelatedCommand =
   | { do: "accept" | "turn-down" | "bring-back" | "remove"; relations: { key: string; digest?: string }[] } | { do: "undo"; decision: string }
-  | { do: "look"; model: string; mostUsd: number; all?: boolean } | { do: "stop" | "leave"; look: string } | { do: "go-on"; look: string; mostUsd?: number; /** As it was shown, when the settings name another one than before. */ model?: string } | { do: "again"; unit: string };
+  | { do: "look"; model: string; mostUsd: number; all?: boolean } | { do: "stop" | "leave"; look: string } | { do: "go-on"; look: string; mostUsd?: number; /** As it was shown, when the settings name another one than before. */ model?: string } | { do: "again"; unit: string }
+  /** Changes nothing: what a look would cost, and how the last one stands. */
+  | { do: "offer"; all?: boolean };
 /** `kiln.related-read`, keyed by base and page. `digest`: of the page without its section, as a look read it last. `ended`: the line ends that the file had before KILN wrote the heading. */
 export interface RelatedReadDocData {
   digest?: string; at?: number; ended?: string;

@@ -9,7 +9,7 @@ import type { TurnInput, TurnResult } from "#durable/types.ts";
 import { ensureVault } from "#knowledge/vault.ts";
 import { KnowledgeActs, type Work } from "../../src/knowledge-acts.ts";
 import { openKnowledge } from "../../src/knowledge-service.ts";
-import { realWikiPort } from "../../src/wiki-port.ts";
+import { makeWikiPort } from "../../src/wiki-port.ts";
 import { kiln, type Ran } from "./kiln.ts";
 import { makeWorld, MODEL, openResearch, type World } from "./research.ts";
 
@@ -30,7 +30,7 @@ export async function withActs(run: (r: ActRig) => Promise<void>, o: { script?: 
   const w = makeWorld(), wiki = join(w.root, "wiki"), shop = join(w.root, "shop"), sent: TurnInput[] = [];
   if (o.remote) writeFileSync(join(w.config, "providers", "local.yaml"), "id: local\nlocality: remote\nkind: openrouter\n");
   writeFileSync(join(w.config, "workshop.yaml"), o.roster ?? ROSTER); await ensureVault(wiki); await ensureVault(shop);
-  const open = () => openResearch(w, async (i) => { sent.push(i); return (o.script ?? keeper)(i, sent.length); }, o.hooks, realWikiPort);
+  const open = () => openResearch(w, async (i) => { sent.push(i); return (o.script ?? keeper)(i, sent.length); }, o.hooks, makeWikiPort(undefined, w.host));
   const acts = (x: Awaited<ReturnType<typeof open>>): KnowledgeActs => new KnowledgeActs({ f: x.f, store: w.storeDir, hostDir: w.host, vaults: { factory: wiki, workshop: shop }, ctx: () => openKnowledge({ store: w.storeDir, configDir: w.config, hostDir: w.host, vaultPath: wiki }), modelOf: () => ({ model: MODEL, locality: o.remote ? "remote" : "local" }) });
   let x = await open();
   const r: ActRig = {

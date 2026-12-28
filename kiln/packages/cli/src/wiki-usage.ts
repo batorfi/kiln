@@ -12,6 +12,12 @@ export const WIKI_USAGE = `usage: kiln wiki search <words> [--vault factory|work
        kiln wiki findings --links --store <dir>    the links to look at, with what would change
        kiln wiki findings --link <id>|all [--to <page>] [--remove] --store <dir> --by <actor>    sets a link right: as shown, to a page you name, or without the link
        kiln wiki findings --unlink <id> --store <dir> --by <actor>    takes that back
+       kiln wiki read <page> [--vault factory|workshop|team] [--store <dir>]    the page, with what it is related to
+       kiln wiki links --store <dir> [--kind <kind>] [--json]    the links by meaning that KILN suggests, one after the other: accept, turn down, later
+       kiln wiki links accept|turn-down|bring-back|remove <number…> --store <dir>
+       kiln wiki links undo <number> --store <dir>    takes the last decision on it back, with all that was decided in the same step
+       kiln wiki links look [--yes] [--most <dollars>] [--all] --store <dir>    reads the knowledge base and looks for new links: says the size, the model and the cost, then asks
+       kiln wiki links stop | go-on [--most <dollars>] | leave --store <dir>    all of these also take --vault factory|workshop and --by <actor>
        kiln wiki revert --ingest <unit-id> --store <dir> --by <actor> [--vault factory|workshop]
        kiln wiki propose --learning <id> --store <dir> --by <actor>
        kiln wiki for-zed [--vault factory|workshop|team] [--store <dir>] [--by <person>] [--yes]    shows the one file that KILN adds so that Zed follows links; adds it with --yes

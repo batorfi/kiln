@@ -73,6 +73,7 @@ export async function change(p: Place, v: View, w: { decision: string; what: Rel
       const d = await docOf(tx, c.key);
       if (d.writing || (d.state !== undefined && digestOfRelation(plain(d)) !== digestOfRelation(c.doc))) throw new Refuse(refused("invalid-move", { detail: "somebody has just decided on one of these: look again" }));
       if (d.state === undefined || d.state === "dropped") { const { a, b, kind, reason, quotes, from, ...stand } = c.doc; Object.assign(d, { scope: p.scope, a, b, kind, reason, quotes: quotes ?? { a: "", b: "" }, ...(from ? { from } : {}), ...standOf(stand) }); }
+      if (d.n === undefined) { const count = await tx.doc<{ relations?: number }>("kiln.related-look", `${p.scope}:now`, {}); d.n = count.relations = (count.relations ?? 0) + 1; }
       d.writing = { ...w, ...plain(c.to), at };
     }
     for (const x of files.values()) if (x.ended !== undefined) (await tx.doc<RelatedReadDocData>("kiln.related-read", pageKey(p.scope, x.name), {})).ended = x.ended;

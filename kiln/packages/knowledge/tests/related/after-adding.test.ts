@@ -38,7 +38,7 @@ const key = relationKey("factory", "payment-retries", "bank-rules"), LINE = "- R
 
 test("a document is added: its page gets the line at once, the older one a suggestion, and no older page changes", () => with_({}, async (r) => {
   const a = await ingest(r); await until(async () => (await found(r)).length === 1);
-  assert.deepEqual((await found(r))[0], { from: a.unit, scope: "factory", set: 1, suggested: 1, dropped: 0 });
+  assert.deepEqual((await found(r))[0], { from: a.unit, scope: "factory", set: 1, suggested: 1, dropped: 0, model: "ollama:played", usd: 0 });
   assert.ok(r.page("payment-retries").endsWith(`\n## Related\n\n${LINE}\n`)); older(r); assert.deepEqual(standOf((await r.view()).docs.get(key)!), { state: "set", lines: ["payment-retries"], wants: ["bank-rules"], down: [] });
 }));
 test("a page that a person writes is an addition too; one they change is not", () => with_({}, async (r) => {

@@ -11,6 +11,7 @@ import { sayFlag } from "#knowledge/flags.ts";
 import { plain, questionCommand } from "./question-commands.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { sayRight } from "#record/config/knowledge-rights.ts";
+import { linksCommand, readCommand } from "./links-command.ts";
 import { addForZed, EXTENSION, forZed } from "./for-zed.ts";
 import { personHere } from "./web-operator.ts";
 import type { WikiFindingDocData } from "#durable/types.ts";
@@ -213,5 +214,7 @@ export async function wikiCommand(sub: string | undefined, args: string[]): Prom
   if (sub === "maturity") return maturity(args);
   if (sub === "propose") return propose(args);
   if (sub === "for-zed") return prepare(args);
+  if (sub === "links") return linksCommand(args);
+  if (sub === "read") return readCommand(args);
   return usage(`unknown wiki command "${String(sub)}"`);
 }

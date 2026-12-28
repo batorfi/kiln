@@ -26,6 +26,10 @@ export interface KnowledgeRoutesDeps { f: Factory; storeDir: string; hostDir: st
 type Own = "factory" | "workshop";
 /** Its one field that is no text. */
 const closed = (a: ActFields): { restricted?: true } => ((a as Record<string, unknown>).restricted === true ? { restricted: true } : {});
+const many = (a: ActFields, name: string): string[] => ((a as Record<string, unknown>)[name] as string[] | undefined) ?? [];
+/** Relations as they were shown: each with its digest, so that one that has changed since is left. */
+const shownOnes = (a: ActFields): { key: string; digest?: string }[] => many(a, "relations").map((x) => { const [key, digest] = x.split(" "); return { key: key ?? "", ...(digest ? { digest } : {}) }; });
+const money = (s: string): number => { const n = Number(s); if (!/^\d{1,4}(\.\d{1,4})?$/.test(s) || !Number.isFinite(n)) throw new ActError(400, "say in dollars what it may cost at most, for example 0.30"); return n; };
 interface Asked { ctx: KnowledgeCtx; desk: Desk; by: string }
 const own = (s: string): Own => { if (s === "factory" || s === "workshop") return s; throw new ActError(s === "team" ? 403 : 400, s === "team" ? changedElsewhere("team", "")! : `there is no knowledge base "${s.slice(0, 40)}"`); };
 const scopeIn = (s: string): Scope => { const found = SCOPES.find((x) => x === s); if (!found) throw new ActError(400, `there is no knowledge base "${s.slice(0, 40)}"`); return found; };
@@ -40,7 +44,7 @@ export function knowledgeRoutes(d: KnowledgeRoutesDeps): { routes: Route[]; acts
     if (!m) throw new Error(c.roles.has(role) ? `no model is configured for the role "${role}"` : `this factory has no role "${role}": add agents/${role}.md to its settings`);
     return { model: id!, locality: modelLocalityOf(c, m) ?? "remote" };
   };
-  const acts = new KnowledgeActs({ f: d.f, store: d.storeDir, hostDir: d.hostDir, vaults: d.vaults, ctx, modelOf });
+  const acts = new KnowledgeActs({ f: d.f, store: d.storeDir, hostDir: d.hostDir, vaults: d.vaults, ctx, modelOf, linker: () => { try { return resolveModelFor(readConfig(d.configDir), "page-linker", about.factoryId); } catch { return null; } } });
   /** Which model it is, and where, in words. Null with the reason when none is set. */
   const modelNow = (of: () => ModelChoice): { model: string; where: string; place: string } | { why: string } => {
     try {
@@ -96,7 +100,14 @@ export function knowledgeRoutes(d: KnowledgeRoutesDeps): { routes: Route[]; acts
       return { in: into, name: a.name, commit: r.commit };
     },
     link: async ({ by }, a: ActFields) => acts.link({ finding: a.finding, digest: a.digest, ...(a.to ? { to: a.to } : {}), ...((a as Record<string, unknown>).remove === true ? { remove: true } : {}) }, by),
-    links: async ({ by }, a: ActFields) => acts.links(((a as Record<string, unknown>).findings as string[] | undefined) ?? [], by),
+    links: async ({ by }, a: ActFields) => acts.links(many(a, "findings"), by),
+    // r64
+    "accept-links": ({ by }, a: ActFields) => acts.related(a.in, { do: "accept", relations: shownOnes(a) }, by), "turn-down-links": ({ by }, a: ActFields) => acts.related(a.in, { do: "turn-down", relations: shownOnes(a) }, by),
+    "bring-back-links": ({ by }, a: ActFields) => acts.related(a.in, { do: "bring-back", relations: shownOnes(a) }, by), "remove-links": ({ by }, a: ActFields) => acts.related(a.in, { do: "remove", relations: shownOnes(a) }, by),
+    "undo-links": ({ by }, a: ActFields) => acts.related(a.in, { do: "undo", decision: a.decision }, by),
+    "look-for-links": ({ by }, a: ActFields) => acts.look(a.in, { do: "look", model: a.model, mostUsd: money(a.most), ...((a as Record<string, unknown>).all === true ? { all: true } : {}) }, by),
+    "stop-look": ({ by }, a: ActFields) => acts.look(a.in, { do: "stop", look: a.look }, by), "leave-look": ({ by }, a: ActFields) => acts.look(a.in, { do: "leave", look: a.look }, by),
+    "go-on-look": ({ by }, a: ActFields) => acts.look(a.in, { do: "go-on", look: a.look, ...(a.model ? { model: a.model } : {}), ...(a.most ? { mostUsd: money(a.most) } : {}) }, by), "look-again": ({ by }, a: ActFields) => acts.lookAgain(a.id, by),
     unlink: async ({ by }, a: ActFields) => acts.unlink(a.finding, by),
     settle: async ({ by }, a: ActFields) => { await acts.settle(a.finding, by); return { finding: a.finding }; },
     ingest: ({ by }, a) => take(document(a), a, by),
@@ -145,6 +156,10 @@ export function knowledgeRoutes(d: KnowledgeRoutesDeps): { routes: Route[]; acts
       const mine = d.places ? (await d.places.origin("own")).own ?? d.repoPath : null, spec = mine === null ? null : newestSpec(mine);
       return { ...z, folder: fromHome(z.folder), extension: EXTENSION, words: SCOPE_WORDS[b.scope], factory: about.factoryId, ...(b.scope === "team" ? { may: false } : told(mayWrite(c, b.scope, by))), place: d.places ? d.places.service.at({ about: "", repo: b.path, own: b.path, copy: "own" }, { file: "", from: 0, to: 0 }) : null, spec: spec === null ? null : { file: spec, place: await opens(mine!, mine, spec) } };
     }),
+    look("/knowledge/related", async ({ ctx: c, by }, q) => {
+      const r = await acts.relatedNow(q("in") || "factory"), at = (id: string): string => { const provider = readConfig(d.configDir).models.get(id)?.provider; return typeof provider === "string" ? `at ${provider}` : "on another machine"; }, put = <T extends object>(o: T): T => ("where" in o && "model" in o ? { ...o, place: o.where === "local" ? "on this machine" : at(o.model as string) } : o);
+      return { ...r, offer: put(r.offer), full: put(r.full), look: r.look && put(r.look), ...told(mayWrite(c, r.in, by)) };
+    }),
     look("/knowledge/work", async () => ({ work: await acts.work() })),
     look("/knowledge/revert", (_x, q) => acts.whatGoes(q("id"))),
     look("/knowledge/learnings", async () => ({ learnings: await acts.learnings() })),
@@ -166,7 +181,7 @@ function faultIn(fields: Record<string, Kind>, a: Record<string, unknown>): stri
   for (const [k, v] of Object.entries(a)) {
     if (!Object.hasOwn(fields, k)) return `does not take "${k.slice(0, 40)}"`;
     const kind = fields[k].replace("?", "");
-    if (kind === "text" ? typeof v !== "string" : kind === "yes" ? typeof v !== "boolean" : !Array.isArray(v) || v.length === 0 || v.length > 3 || !v.every((s) => typeof s === "string")) return `takes "${k}" in another form`;
+    if (kind === "text" ? typeof v !== "string" : kind === "yes" ? typeof v !== "boolean" : !Array.isArray(v) || v.length === 0 || v.length > (kind === "many" ? 200 : 3) || !v.every((s) => typeof s === "string")) return `takes "${k}" in another form`;
   }
   const none = Object.entries(fields).find(([k, kind]) => !kind.endsWith("?") && (a[k] === undefined || (kind === "text" && k !== "text" && a[k] === "")));
   return none ? `needs "${none[0]}"` : null;

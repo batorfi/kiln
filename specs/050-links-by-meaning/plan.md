@@ -27,7 +27,7 @@ Adding, taking back and checking knowledge stay as they are. Linking stands besi
 | IV. Local models | PASS | The role may be local. An answer that cannot be read is counted, not guessed. |
 | V, VI. People decide | PASS, to be read closely | KILN writes by itself only into the page that was just added. The specification says so, and taking back removes it. |
 | VII. Everything is recorded | PASS | Who, how many, when and what it cost. No text of a page or a reason. |
-| VIII. Local by default | PASS | The place of the model is said before a look. Restricted pages are left out before a request is built, and once more when it is sent. |
+| VIII. Local by default | PASS | The place of the model is said before a look. Restricted pages are left out when a look is made, and checked again right before each request is made. |
 | IX. One committed state | PASS, to be read closely | File and store both know of a relation. R4 says which one counts. |
 | X. Knowledge is context | PASS | A relation decides nothing. |
 | XI, XII. Portable, sovereign | PASS | Ordinary links in ordinary Markdown. |

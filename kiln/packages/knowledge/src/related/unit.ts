@@ -6,7 +6,7 @@ import { KeeperFailed } from "../keeper.ts";
 
 export class Closing extends Error { override name = "Closing"; }
 export class AtLimit extends Error { override name = "AtLimit"; }
-export interface Request { key: string; step: "list" | "judge"; model: string; workspace: string; told: string; /** The look that pays. */ look?: string }
+export interface Request { key: string; step: "list" | "judge"; model: string; workspace: string; told: string; /** The look that pays. */ look?: string; /** Is told the number of the unit. */ made?: (id: number) => void }
 /** It waits as long as it takes: a feature may hold the lane before it. */
 export async function askUnit(f: Pick<Factory, "tasks">, storeDir: string, r: Request, signal?: AbortSignal): Promise<string> {
   for (let n = 1; ; n++) {
@@ -19,6 +19,7 @@ async function once(f: Pick<Factory, "tasks">, storeDir: string, r: Request, sig
   let id: number;
   // the pages may have changed since a unit with this key was made. Its answer still counts, because each quote is looked for in the pages as they are when it is checked
   if (made.status === "refused") { const first = made.reason === "key-conflict" ? (await withReader(storeDir, (s) => s.snapshot<{ outcome?: { id?: number } }>("kiln.command", r.key)))?.outcome?.id : undefined; if (first === undefined) throw new KeeperFailed(`the request could not be made: ${made.detail ?? made.reason}`); id = first; } else id = made.id;
+  r.made?.(id);
   const ended = made.status !== "created" && (await f.tasks.list()).find((t) => t.id === id);
   if (ended && ended.status === "terminal" && ended.outcome?.status !== "completed") throw new Before();
   for (let wait = 25; ; wait = Math.min(500, wait * 1.5)) {
