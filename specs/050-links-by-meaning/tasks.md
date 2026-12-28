@@ -64,8 +64,8 @@ description: "Task list for Knowledge that links itself by meaning (r64)"
 ## Phase 7: The role, and the end (part F)
 
 - [ ] T025 The text of `kiln.config/agents/page-linker.md`, read by the person first; `kiln.config/tiers.yaml`; new projects in `server/src/setup/roles.ts` and `delivered-roles.json`; what a project from before is told.
-- [ ] T026 The trial with a real model, after a yes to its cost: the base of T002, three runs, found and wrong ones counted (SC-003). Notes in `specs/050-links-by-meaning/notes.md`.
-- [ ] T027 A security review of the diff: text of the model in a page's file, on the screen and in the terminal; restricted pages; instructions in a page.
+- [x] T026 The trial with a real model, after a yes to its cost: the base of T002, three runs, found and wrong ones counted (SC-003). Notes in `specs/050-links-by-meaning/notes.md`.
+- [x] T027 A security review of the diff: text of the model in a page's file, on the screen and in the terminal; restricted pages; instructions in a page.
 - [ ] T028 The whole suite, the proofs, `npm run check`, pictures of the built pages against the designs, the gate log and `specs/ROADMAP.md`.
 
 ## Order

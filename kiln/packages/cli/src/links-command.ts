@@ -56,7 +56,7 @@ async function undo(at: At, n: number): Promise<number> {
   const d = [...(await at.view()).docs.values()].find((x: RelationDocData) => x.n === n); if (!d) return refuse(`No link has the number ${n}.`); if (!d.last || d.last.what === "found") return refuse(`Nobody has decided on ${n}, so there is nothing to undo.`);
   return sayDone(await at.related({ do: "undo", decision: d.last.decision }), "# taken back: it is as it was before.");
 }
-const costs = (o: Offer): string => (o.where === "local" ? `It costs nothing${o.minutes ? ` and takes about ${count(o.minutes, "minute")}` : ""}.` : `About ${dollars(o.likelyUsd)}, and never more than ${dollars(o.mostUsd)}.`);
+const costs = (o: Offer): string => `${o.where === "local" ? "It costs nothing." : `About ${dollars(o.likelyUsd)}, and never more than ${dollars(o.mostUsd)}.`}${o.minutes ? ` It takes about ${o.minutes < 90 ? count(o.minutes, "minute") : `${Math.round(o.minutes / 60)} hours`}.` : ""}`;
 const money = (s: string): number | null => (/^\d{1,4}(\.\d{1,4})?$/.test(s) && Number(s) > 0 ? Number(s) : null);
 /** Waits until the look has ended, and says now and then how far it is. The factory does the work: ending this command ends nothing. */
 async function follow(at: At): Promise<number> {
