@@ -13,8 +13,8 @@ window.kiln = (function () {
   function told(r) { return r.json().catch(function () { return { error: r.status === 403 ? UNKNOWN : "KILN gave no answer that can be read (" + r.status + ")." }; }).then(function (body) { if (r.ok) return body; var e = new Error(body.error || "it was refused"); e.status = r.status; e.body = body; throw e; }); }
   function away() { var e = new Error(GONE); e.status = 0; throw e; }
   function get(path, q, whole) { var u = new URLSearchParams(q || {}).toString(); return raw(path + (u ? "?" + u : ""), { whole: whole }).then(told, away).catch(function (e) { if (in_ && !whole && e.status === 503) missed(); throw e; }); }
-  /** `of`: another factory than the one of this page. */
-  function post(path, body, of) { return raw(path, { of: of, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(told, away); }
+  /** `of`: another factory than the one of this page. True: the workshop, also on a page of a factory. */
+  function post(path, body, of) { return raw(path, { of: of === true ? null : of, whole: of === true, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(told, away); }
   /** A stream that goes on after a break. The browser's own kind cannot send the secret in a header. */
   function follow(path, on, whole) {
     var wait = 500, last = 0, still = false, over = function () { if (on.broken) on.broken(); setTimeout(begin, wait); wait = Math.min(wait * 2, 5000); };
@@ -43,7 +43,7 @@ window.kiln = (function () {
     var badge = function (n, what) { return n ? h("span", { "class": "nav-rail__badge", "aria-label": n + " " + what }, String(n)) : null; };
     var items = f.menu.filter(function (m) { return !m.ofFactory || factory || f.usual; }).map(function (m) {
       var href = m.ofFactory ? to(m.to) : m.to;
-      return h("li", {}, h("a", { "class": "nav-rail__item", href: href, "aria-current": href === location.pathname ? "page" : href !== "/" && location.pathname.indexOf(href + "/") === 0 ? "true" : null }, m.name, m.to === "/feed" ? badge(f.fed, "waiting for your say") : m.to === "/needs" ? badge(f.waits, "waiting for you") : m.to === "/health" ? badge(f.health, f.health === 1 ? "needs a look" : "need a look") : null));
+      return h("li", {}, h("a", { "class": "nav-rail__item", href: href, "aria-current": href === location.pathname ? "page" : href !== "/" && location.pathname.indexOf(href + "/") === 0 || href === "/needs" && location.pathname === "/prepared" ? "true" : null }, m.name, m.to === "/feed" ? badge(f.fed, "waiting for your say") : m.to === "/needs" ? badge(f.waits, "waiting for you") : m.to === "/health" ? badge(f.health, f.health === 1 ? "needs a look" : "need a look") : null));
     });
     var all = f.factories.map(function (x) {
       var s = STATE[x.state] || [x.state, "off"];

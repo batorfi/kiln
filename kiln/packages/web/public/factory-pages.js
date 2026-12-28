@@ -78,12 +78,15 @@
   function gate() {
     var id = asked(), mine = false, soonAgain = null, paper = null, about = null, lookKey = kit.newKey(), rest = false, begin = null, /* what the move has to say again when another feature is chosen */ chose = null; if (!id) return void failed("Gate brief")(new Error("no gate is named in this address"));
     var others = window.kilnMeet ? window.kilnMeet(kit, { gate: id, merges: /:9-pr:\d+$/.test(id), after: function (what) { return read().then(function (x) { if (what === "wait" || what === "wait-end") draw(x); else met(x); }); } }) : null, meetBox = null, moveBox = null, metNow = null;
+    /** r68: what was prepared for this gate stands above it. To change something is to change it at the gate itself, below. */
+    var prep = window.kilnPrepared ? window.kilnPrepared(kit, { at: id, after: function (how) { return how !== "done" ? null : read().then(function (x) { if (x.state === "decided") { mine = true; decided(x, true); } else draw(x); }); }, change: function () { var on = kit.view.querySelector(".card textarea, .card input[type=radio]"); kit.say("What was written stands at its place in this gate. When you change it there, decide below: the prepared step is then for an older state."); if (on) { on.scrollIntoView({ block: "center" }); on.focus({ preventScroll: true }); } } }) : null;
     var noteKey = "gate:" + id, read = function () { return kiln.get("/gate/read", { id: id }); };
     /** r66: what others have to do with this feature is shown as it is now, and nothing that a person writes is touched. */
     function met(x) { if (!meetBox || JSON.stringify(x.meets) === JSON.stringify(metNow)) return; metNow = x.meets; kit.refresh(meetBox, others.all(x.meets)); if (moveBox) kit.refresh(moveBox, others.moves(x.meets)); }
     function meets(d) { metNow = d.meets; return (meetBox = others && d.meets ? h("div", { cls: "stack" }, others.all(d.meets)) : null); }
     var heading = function (d) { return (others && others.title(d.meets)) || d.question; }, stands = function (d) { return d.meets && d.meets.wait && d.meets.wait.on ? pill("neutral", "‖", "Waits for a feature") : pill("wait", "●", "Waits for you"); };
     function decided(d, fresh) {
+      if (prep) { prep.end(); prep = null; }
       clearTimeout(decided.t); var tasks = d.progress && built ? h("div", { cls: "cb-list" }, built.progress(d.progress)) : null;
       kit.place([header([factory(), a(featureAt(d.feature), d.name)], d.gate + (d.by ? " is decided" : " does not wait any more"), null, [a("/needs", "What waits for you", fresh ? "primary" : "secondary"), feed()]),
         card("The decision", [kit.facts([["Who", d.by], ["What", d.move], ["When", d.at ? kit.clock(d.at) : null], ["Sent to", d.target], ["Round", d.round > 1 ? String(d.round) : null], ["Note", d.note ? h("span", { cls: "as-written" }, d.note) : null]]), h("p", {}, a(to(""), "What this factory does now"), " · ", a(featureAt(d.feature), "The record of " + d.name))]), tasks,
@@ -128,6 +131,7 @@
         begins ? null : h("div", { cls: "session" }, h("div", { cls: "stack" }, [2, 3].map(part), others ? others.under(d.underWay) : null, meets(d), [4, 5].map(part)), h("div", { cls: "stack" }, [6, 7, 8].map(part), whose(d), usual(d))), begins ? null : h("div", { cls: "session" }, d.settings ? h("div", { cls: "stack" }, move(d), other(d)) : move(d), d.settings ? settings(d) : other(d))]);
       follow(d);
       function follow(d) {
+      if (prep) { changed.before(prep.el); prep.read().catch(function () { /* the gate is whole without it */ }); }
       /** r66: another feature moves without a word to this factory, so the page looks by itself: soon while something is tried or waits, and now and then else. */
       function waitedFor(x) {
         var on = function (m) { return JSON.stringify(m && m.wait ? [m.wait.on, m.wait.title] : null); }; if (!others || !x.meets) return;

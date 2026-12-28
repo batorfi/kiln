@@ -78,12 +78,16 @@
   var one = function (n, big) {
     var k = KIND[n.kind] || ["info", "ⓘ", "Notice"], go = h("a", { href: n.to, "data-key": "need:" + n.to, cls: "button button--" + (big ? "secondary" : "quiet"), "aria-label": (OPEN[n.kind] || "Open it") + ": " + n.text }, OPEN[n.kind] || "Open it");
     return h("section", { cls: "card gate-card", "aria-label": n.text }, h("div", { cls: "gate-card__top" }, pill(k[0], k[1], k[2]), h("span", { cls: "gate-card__waited" }, n.since ? "waits " + kit.long(Date.now() - n.since) : "")), h("p", { cls: "gate-card__question as-written" }, n.text), n.about ? h("p", { cls: "gate-card__meta as-written" }, n.about) : null,
-      h("p", { cls: "gate-card__meta" }, [n.from, n.judged ? "a judge has looked at it" : null, n.held ? "its step stands until you say" : null, n.decidedBy ? "decided by " + n.decidedBy : null].filter(Boolean).join(" · ")), n.to ? h("div", { cls: "gate-card__footer" }, go) : null);
+      h("p", { cls: "gate-card__meta" }, [n.from, n.judged ? "a judge has looked at it" : null, n.held ? "its step stands until you say" : null, n.decidedBy ? "decided by " + n.decidedBy : null].filter(Boolean).join(" · ")), last_(n), n.to ? h("div", { cls: "gate-card__footer" }, go) : null);
   };
+  /** r68 (FR-014): what was prepared for this gate stands with it, and counts nowhere. */
+  var steps_ = [], last_ = function (n) { return steps_.filter(function (s) { return s.to && s.to === n.to; }).map(function (s) { return h("p", { cls: "gate-card__meta as-written" }, s.client + " prepared: " + s.says); }); };
+  /** What belongs to no gate that waits here. */
+  var elsewhere_ = function (items) { var rest = steps_.filter(function (s) { return !items.some(function (n) { return n.to && n.to === s.to; }); }); return rest.length ? card("Prepared, and not done", [h("ul", { cls: "plain-list" }, rest.slice(0, 5).map(function (s) { return h("li", {}, h("p", { cls: "as-written" }, s.says), h("p", { cls: "meta" }, [s.about, "with " + s.client, when(s.at)].filter(Boolean).join(" · "))); })), h("p", {}, h("a", { href: "/prepared", "data-key": "prepared" }, rest.length === 1 ? "Look at it and confirm it" : "Look at all " + rest.length + " and confirm each"))]) : null; };
   function needs() {
     var only = "", last = null;
     function draw() {
-      var d = last, fits = function (n) { return !only || (only === "team" ? n.factory === null : n.factory === only); }, of = function (s) { return d.items.filter(function (n) { return n.section === s && fits(n); }); }, all = d.items.filter(function (n) { return n.section === "waiting"; }), waits = of("waiting"), ideas = of("suggestion"), known = of("worth-knowing");
+      steps_ = last.prepared || []; var d = last, fits = function (n) { return !only || (only === "team" ? n.factory === null : n.factory === only); }, of = function (s) { return d.items.filter(function (n) { return n.section === s && fits(n); }); }, all = d.items.filter(function (n) { return n.section === "waiting"; }), waits = of("waiting"), ideas = of("suggestion"), known = of("worth-knowing");
       if (only && !d.items.some(fits)) { only = ""; return draw(); }
       var chip = function (id, text) { var n = d.items.filter(function (x) { return x.section === "waiting" && (id === "" || (id === "team" ? x.factory === null : x.factory === id)); }).length; return h("button", { type: "button", cls: "chip--seg", "aria-pressed": only === id ? "true" : "false", "data-key": "chip:" + id, on: { click: function () { only = id; draw(); } } }, text + " " + n); };
       var from = d.factories.filter(function (f) { return d.items.some(function (n) { return n.factory === f.id; }); }), team = d.items.some(function (n) { return n.factory === null; });
@@ -91,10 +95,10 @@
         from.length + (team ? 1 : 0) > 1 ? h("div", { cls: "filter-row", role: "group", "aria-label": "Show what waits in" }, chip("", "All"), from.map(function (f) { return chip(f.id, f.name); }), team ? chip("team", "Team and workshop") : null, h("span", { cls: "filter-row__order" }, "Order: " + d.order)) : all.length > 1 ? note("Order: " + d.order + ".") : null,
         d.silent.map(function (s) { return h("div", { cls: "standing standing--quiet" }, h("p", {}, h("strong", {}, s.name), " " + s.why + ".")); }),
         h("div", { cls: "session" }, h("div", { cls: "stack" }, waits.length ? waits.map(function (n) { return one(n, true); }) : card("Waiting for you", h("p", {}, "Nothing. The factories go on by themselves."))),
-          h("div", { cls: "stack" }, card("Suggestions", ideas.length ? h("ul", { cls: "plain-list" }, ideas.map(line)) : h("p", {}, "None.")), card("Worth knowing", known.length ? h("ul", { cls: "plain-list" }, known.map(line)) : h("p", {}, "Nothing new."))))]);
+          h("div", { cls: "stack" }, elsewhere_(d.items), card("Suggestions", ideas.length ? h("ul", { cls: "plain-list" }, ideas.map(line)) : h("p", {}, "None.")), card("Worth knowing", known.length ? h("ul", { cls: "plain-list" }, known.map(line)) : h("p", {}, "Nothing new."))))]);
     }
     var line = function (n) { return h("li", {}, h("p", { cls: "as-written" }, n.text), h("p", { cls: "meta" }, [n.from, n.decidedBy ? "decided by " + n.decidedBy : null, n.since ? when(n.since) : null].filter(Boolean).join(" · ")), n.to ? h("p", {}, h("a", { href: n.to, "data-key": "need:" + n.to }, OPEN[n.kind] || "Open it")) : null); };
-    var read = function () { return kiln.get("/needs").then(function (d) { last = d; draw(); }); }, soon = kit.live(read); kiln.again(read); read().then(function () { kiln.watch(soon); }, failed("Needs you"));
+    var read = function () { return Promise.all([kiln.get("/needs"), kiln.get("/prepared").then(function (p) { return p.steps; }, function () { return []; })]).then(function (x) { last = x[0]; last.prepared = x[1]; draw(); }); }, soon = kit.live(read); kiln.again(read); read().then(function () { kiln.watch(soon); }, failed("Needs you"));
   }
 
   // ── Coming back ──

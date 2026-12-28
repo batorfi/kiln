@@ -5,6 +5,7 @@ import { CLIENT_NAME } from "#contracts/events/catalog/client.ts";
 import { appendEvent, readEvents } from "#durable/record/simple-log.ts";
 import { WorkshopStore, type AllowedClient } from "#server/factory-registry.ts";
 import type { Route } from "#server/http.ts";
+import { CLAUDE_CODE } from "./acting.ts";
 import { termsFor, type Where } from "./agent-rules.ts";
 import { thingsOf, thingWords, whereIs, type Thing } from "./agent-things.ts";
 import { COMMANDS, filled } from "./command-list.ts";
@@ -26,6 +27,8 @@ export async function recordClient(hostDir: string, actor: string, e: ClientEven
 const NAME = new RegExp(CLIENT_NAME, "u"), WEEK = 7 * 86_400_000, SHOWN = 200;
 export const goodName = (name: string): boolean => NAME.test(name) && name === name.trim();
 export const atClients = <T>(hostDir: string, use: (s: WorkshopStore) => T): T => { const s = new WorkshopStore(hostDir); try { return use(s); } finally { s.close(); } };
+/** r68: the one agent that runs the commands of KILN itself. */
+export const isClaudeCode = (name: string): boolean => name.toLowerCase() === CLAUDE_CODE.toLowerCase();
 /** What it may ask about now: of what it was allowed, that which is still there. */
 export const stillThere = (c: Pick<AllowedClient, "about">, all: readonly Thing[]): Thing[] => all.filter((t) => c.about.some((a) => a.key === t.key && a.place === t.place));
 
@@ -52,22 +55,22 @@ const notedOf = (hostDir: string): Noted[] => readEvents(join(hostDir, "events.j
 const ofName = (all: Noted[], name: string): Noted[] => all.filter((e) => String(e.data.name).toLowerCase() === name.toLowerCase());
 
 export interface AgentDeps { hostDir: string; configDir: string; me: () => string; changed?: () => void; now?: () => number }
-export interface ClientLine { name: string; where: Where; about: string[]; /** Of what it was allowed, that which is not there any more. */ gone: number; asked: number; held: number; last: number | null; by: string; since: number; ended: number | null }
+export interface ClientLine { name: string; where: Where; about: string[]; /** Of what it was allowed, that which is not there any more. */ gone: number; asked: number; held: number; last: number | null; by: string; since: number; ended: number | null; /** It runs the commands of KILN itself, and prepares what is for the person. */ commands?: true }
 export class AgentService {
   private readonly d: AgentDeps;
   constructor(d: AgentDeps) { this.d = d; }
   private now(): number { return (this.d.now ?? Date.now)(); }
-  private line(c: AllowedClient, all: Thing[], noted: Noted[]): ClientLine { const own = ofName(noted, c.name).filter(isAsking), here = stillThere(c, all); return { name: c.name, where: c.where, about: here.map(thingWords), gone: c.about.length - here.length, asked: own.filter((e) => e.at >= this.now() - WEEK).length, held: own.filter((e) => e.data.held === true).length, last: own.at(-1)?.at ?? null, by: c.allowedBy.replace(/^human@/, ""), since: c.allowedAt, ended: c.endedAt }; }
+  private line(c: AllowedClient, all: Thing[], noted: Noted[]): ClientLine { const own = ofName(noted, c.name).filter(isAsking), here = stillThere(c, all); return { name: c.name, where: c.where, about: here.map(thingWords), gone: c.about.length - here.length, asked: own.filter((e) => e.at >= this.now() - WEEK).length, held: own.filter((e) => e.data.held === true).length, last: own.at(-1)?.at ?? null, by: c.allowedBy.replace(/^human@/, ""), since: c.allowedAt, ended: c.endedAt, ...(isClaudeCode(c.name) ? { commands: true as const } : {}) }; }
 
   async list(): Promise<{ asked: { name: string; times: number; lastAt: number }[]; allowed: ClientLine[]; ended: ClientLine[]; things: { key: string; name: string }[] }> {
     const all = await thingsOf(this.d.hostDir, this.d.configDir), noted = notedOf(this.d.hostDir), { clients, knocks } = atClients(this.d.hostDir, (s) => ({ clients: s.clients(), knocks: s.knocks() })), lines = clients.map((c) => this.line(c, all, noted));
     return { asked: knocks, allowed: lines.filter((c) => c.ended === null), ended: lines.filter((c) => c.ended !== null), things: all.map((t) => ({ key: t.key, name: thingWords(t) })) };
   }
   private known(name: string): AllowedClient { const c = atClients(this.d.hostDir, (s) => s.client(name)); if (!c) throw new Fault(404, "no agent of this name was allowed", { stale: true }); return c; }
-  async one(name: string): Promise<ClientLine & { keys: string[]; given: AnswerLine[]; settings: { zed: string; others: string } }> {
+  async one(name: string): Promise<ClientLine & { keys: string[]; given: AnswerLine[]; settings: { zed: string; others: string } | null }> {
     const c = this.known(name), all = await thingsOf(this.d.hostDir, this.d.configDir), noted = notedOf(this.d.hostDir), nameOf = (key: unknown): string | null => (typeof key === "string" ? (all.find((t) => t.key === key)?.name ?? key.replace(/^\w+:/, "")) : null);
     const own = ofName(noted, c.name), given = own.filter(isAsking).slice(-SHOWN).reverse().map(({ type, at, data }): AnswerLine => ({ at, asked: type === "client.prepared" ? `prepared: ${commandSays(data.command)}` : data.tool === "kiln" ? commandSays(data.command) : ASKED[String(data.tool)] ?? "something", about: nameOf(data.about), model: typeof data.model === "string" ? data.model : null, seconds: typeof data.seconds === "number" ? data.seconds : null, ...(type === "client.prepared" ? { got: becameOf(own, data.number), state: "prepared" as const } : type === "client.refused" ? { got: `nothing, ${WHY[String(data.why)] ?? "KILN refused it"}`, state: "refused" as const } : { got: `${data.tool === "kiln" && !(data.served as Served).pages?.length ? "an answer" : gotOf(String(data.tool), data.served as Served)}${typeof data.left === "number" && data.left > 0 ? `. ${data.left} ${data.left === 1 ? "was" : "were"} left out` : ""}`, state: data.held === true ? "held" as const : "answered" as const }) }));
-    return { ...this.line(c, all, noted), keys: stillThere(c, all).map((t) => t.key), given, settings: this.settings(c.name) };
+    return { ...this.line(c, all, noted), keys: stillThere(c, all).map((t) => t.key), given, settings: isClaudeCode(c.name) ? null : this.settings(c.name) };
   }
   /** For the settings of the agent. The folders are named, because the agent starts KILN from wherever it is. */
   settings(name: string): { zed: string; others: string } {
@@ -84,6 +87,7 @@ export class AgentService {
     only(a, ["name", "where", "about"]); const name = text(a, "name", 60, true, "write the name of the agent")!.trim(), where = a.where, keys = a.about;
     if (!goodName(name)) throw new Fault(400, "a name has at most 40 letters and numbers, with spaces, dots or hyphens between them", { field: "name" });
     if (where !== "here" && where !== "elsewhere") throw new Fault(400, "say where its model runs", { field: "where" });
+    if (isClaudeCode(name) && where === "here") throw new Fault(400, "the model of Claude Code does not run on this machine", { field: "where" });
     if (!Array.isArray(keys) || keys.length === 0 || keys.length > 200) throw new Fault(400, "choose what it may ask about", { field: "about" });
     const all = await thingsOf(this.d.hostDir, this.d.configDir), things = [...new Set(keys)].map((k) => { const t = all.find((x) => x.key === k); if (!t) throw new Fault(409, "one of these is not there any more", { field: "about", stale: true }); return t; });
     const was = atClients(this.d.hostDir, (s) => s.client(name)), live = was !== null && was.endedAt === null;
@@ -93,7 +97,7 @@ export class AgentService {
     return twice(a, seen, [does, name, where, things.map((t) => [t.key, t.place]), held, was], async () => {
       const by = this.d.me(), at = this.now(); atClients(this.d.hostDir, (s) => s.setClient({ name, where, about: things.map((t) => ({ key: t.key, place: t.place })), allowedBy: by, allowedAt: does === "change" ? was!.allowedAt : at }));
       await recordClient(this.d.hostDir, by, { type: does === "allow" ? "client.allowed" : "client.changed", data: { name, where, about: things.map((t) => t.key) } }); this.d.changed?.();
-      return { done: does, name, settings: this.settings(name) };
+      return { done: does, name, ...(isClaudeCode(name) ? {} : { settings: this.settings(name) }) };
     });
   }
   /** Taking a right away needs no second yes: it can be given again, and until then nothing gets out. */

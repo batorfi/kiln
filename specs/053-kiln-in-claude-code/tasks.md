@@ -49,11 +49,11 @@ description: "Task list for KILN in Claude Code (r68)"
 
 ## Phase 5: The pages (part D, US2, US3, US5)
 
-- [ ] T019 [US2] Tests, then `cli/src/prepared-service.ts`: `GET /prepared`, `POST /prepared/act`, which starts the command as a process of its own without the marks (R4). Both in `server/src/door/pass-on.ts` or the front door's own list, and in `cli/src/places.ts`.
-- [ ] T020 [US2] The card at the gate, with an older state: `web/public/{prepared.js,gate.html,screen-kit.css}`, from c4.
-- [ ] T021 [US3] The page of the prepared steps and its line under "Needs you", from c5. They are not counted in the number (FR-014).
-- [ ] T022 [US5] Claude Code on the page Other agents, from c8.
-- [ ] T023 [US2] `cli/tests/prepared-browser.test.ts`: confirming, changing, dropping, two windows, the keyboard, 390 pixels (SC-008). Pictures beside the designs.
+- [x] T019 [US2] Tests, then `cli/src/prepared-service.ts`: `GET /prepared`, `POST /prepared/act`, which starts the command as a process of its own without the marks (R4). Both in `server/src/door/pass-on.ts` or the front door's own list, and in `cli/src/places.ts`.
+- [x] T020 [US2] The card at the gate, with an older state: `web/public/{prepared.js,gate.html,screen-kit.css}`, from c4.
+- [x] T021 [US3] The page of the prepared steps and its line under "Needs you", from c5. They are not counted in the number (FR-014).
+- [x] T022 [US5] Claude Code on the page Other agents, from c8.
+- [x] T023 [US2] `cli/tests/prepared-browser.test.ts`: confirming, changing, dropping, two windows, the keyboard, 390 pixels (SC-008). Pictures in `design/built/`.
 
 ## Phase 6: The plugin (part E, US1, US5)
 

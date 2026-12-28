@@ -19,6 +19,7 @@ import { Machine } from "./machine-look.ts";
 import { Exporter } from "#server/insight/export.ts";
 import type { Runs } from "./setup-owner.ts";
 import { SetupService } from "./setup-service.ts";
+import { PreparedService } from "./prepared-service.ts";
 import { startSupervisor, type SupervisorOptions } from "#server/supervisor/supervisor.ts";
 import { personHere } from "./web-operator.ts";
 
@@ -33,7 +34,7 @@ const ofWorkshop = (hostDir: string, configDir: string, owner?: Runs, ends: (() 
   health: () => needsALook(hostDir),
   workshop: ({ look, factories }) => {
     const me = (): string => personHere(hostDir, configDir), places = () => factories.places(), machine = new Machine(look), setup = new SetupService({ hostDir, configDir, me, machine, changed: look, ...(owner ? { owner } : {}), factories: () => places().map((p) => ({ id: p.id, store: p.store, behind: factories.behind(p.id) })) }), exporter = new Exporter({ hostDir, factories: places, changed: look }).start(); ends.push(() => setup.end(), () => exporter.stop());
-    return [...setup.routes(), ...new HealthService({ hostDir, configDir, me, factories: places, changed: look, machine }).routes(), ...new PolicyService({ hostDir, configDir, me, factories: places, changed: look, exporter }).routes(), ...new AgentService({ hostDir, configDir, me, changed: look }).routes(), ...new EditorService({ hostDir, configDir, me, changed: look }).routes(), ...new FactoryListService({ hostDir, configDir, shown: () => places().map((p) => ({ id: p.id, store: p.store, runs: factories.behind(p.id) !== null })), changed: look }).routes(), ...new TeamService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new RosterService({ hostDir, configDir, me, changed: look }).routes(), ...new ExploreService({ hostDir, configDir, me, changed: look }).routes()];
+    return [...setup.routes(), ...new HealthService({ hostDir, configDir, me, factories: places, changed: look, machine }).routes(), ...new PolicyService({ hostDir, configDir, me, factories: places, changed: look, exporter }).routes(), ...new AgentService({ hostDir, configDir, me, changed: look }).routes(), ...new PreparedService({ hostDir, me, factories: places, changed: look }).routes(), ...new EditorService({ hostDir, configDir, me, changed: look }).routes(), ...new FactoryListService({ hostDir, configDir, shown: () => places().map((p) => ({ id: p.id, store: p.store, runs: factories.behind(p.id) !== null })), changed: look }).routes(), ...new TeamService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new RosterService({ hostDir, configDir, me, changed: look }).routes(), ...new ExploreService({ hostDir, configDir, me, changed: look }).routes()];
   },
 });
 /** `ends`: what is to be ended with it, for whoever ends more than the door. Without it, the door ends it when it closes. */
