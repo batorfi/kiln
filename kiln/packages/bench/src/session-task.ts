@@ -32,6 +32,8 @@ export interface SessionRun {
   waitedFor?: boolean;
   /** A small question with its material in it: a local model answers without thinking first. */
   unthinking?: boolean;
+  /** r67: a small job: a paid model is asked to think little first. */
+  thinksLittle?: boolean;
   /** r56: at most so many tokens in one reply, from a model beyond this machine. `LONGEST_REPLY` when a session names none. */
   longestReply?: number;
   /** r67: what the session pays from. A request that could go over what is left is not sent, and the session stops with `limit`. */
@@ -180,7 +182,7 @@ export function createBench(deps: BenchDeps): BenchModule {
                   let turn = await sv.workers!.runTurn({
                     unit: task.id, role: use.role, model: use.model, brief: use.brief, inputs: [], checkpoint: use.shorten?.(before) ?? before, signal,
                     workspace: join(store.dir, "no-workspace"), // these roles have no file tools; if one ever did, there is nothing here to reach
-                    sources: use.sources ?? NOTHING, noFallback: true, ...(use.unthinking ? { unthinking: true } : {}), ...(use.acts ? { acts: true, mostRounds: use.acts.mostRounds, steerNext: use.acts.steerNext, decisionFor: async () => (before.awaitingDecision ? "allow" as const : undefined) } : {}), longestReply: use.longestReply ?? LONGEST_REPLY, ...(use.purse ? { purse: use.purse } : {}), factoryId: sv.factoryId,
+                    sources: use.sources ?? NOTHING, noFallback: true, ...(use.unthinking ? { unthinking: true } : {}), ...(use.thinksLittle ? { thinksLittle: true } : {}), ...(use.acts ? { acts: true, mostRounds: use.acts.mostRounds, steerNext: use.acts.steerNext, decisionFor: async () => (before.awaitingDecision ? "allow" as const : undefined) } : {}), longestReply: use.longestReply ?? LONGEST_REPLY, ...(use.purse ? { purse: use.purse } : {}), factoryId: sv.factoryId,
                     onUsage: (u) => { usage.push(u); deps.onUsage?.(session!, u); },
                   });
                   if (signal.aborted) throw new Error("aborted");

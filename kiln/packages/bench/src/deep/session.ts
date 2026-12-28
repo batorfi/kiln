@@ -27,7 +27,7 @@ export const planDeps = (d: DeepDeps): PlanDeps => { const research = d.research
 /** The research stops, for this reason, and says so to its author. */
 export class DeepStop extends Error { override name = "DeepStop"; readonly why: WhyStopped; constructor(why: WhyStopped, says: string) { super(says); this.why = why; } }
 export interface Stage {
-  name: string; brief: string; longest?: number;
+  name: string; brief: string; longest?: number; /** A small job: the model thinks little first. */ small?: true;
   /** Keeps what the answer says. Words: what is wrong with it, and it is asked once more. `last`: it was asked twice, so take what can be taken. */
   take(answer: Record<string, unknown>, last: boolean): string | void;
   /** Two answers could not be used. Without this the research stops. */
@@ -106,7 +106,7 @@ export function deepHandler(d: DeepDeps, steps: Record<string, DeepStep>): Sessi
         records.put(c.id, c.step, `asked/${session.id}/${progress.answers}`, stage.name);
         const wrong = records.note<{ session: string; says: string }>(c.id, c.step, wrongAt(stage.name));
         return {
-          role: RESEARCHER, model: session.model!, purse: records.purse(c.id, c.step), longestReply: stage.longest ?? 8_000, ...(c.does.waitedFor ? { waitedFor: true } : {}),
+          role: RESEARCHER, model: session.model!, purse: records.purse(c.id, c.step), longestReply: stage.longest ?? 8_000, ...(stage.small ? { thinksLittle: true } : {}), ...(c.does.waitedFor ? { waitedFor: true } : {}),
           brief: `Step: ${stage.name.split("/")[0]}\n\n${stage.brief}${wrong?.session === session.id ? `\n\nYour last answer could not be used: ${wrong.says}. Answer again, with the one block of JSON and nothing after it.` : ""}`,
         };
       });

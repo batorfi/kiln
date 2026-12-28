@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { briefOf } from "#bench/deep/brief.ts";
+import { goOn } from "#bench/deep/review.ts";
 import type { SourceMeta } from "#bench/deep/sources.ts";
 import { section } from "#bench/deep/steps/section.ts";
 import { withBed } from "../support/factory.ts";
@@ -109,3 +110,17 @@ test("FR-029: words that follow from a restricted note are not searched for, als
   assert.match(r.asked.find((a) => a.step === "enough")!.brief, /No more searches are possible/);
   assert.ok(web.asked.some((a) => a.host === "eu.parallel.ai")); assert.ok(!JSON.stringify(bed.bench.deep.sessions(id).flatMap((s) => bed.bench.searched(s))).includes("RESTRICTED-WORDS"));
 }));
+
+test("the money was used up before anything could be checked: it stops and says so, and with more it goes on; there is no empty page", () => goWith({ usd: 0.05 }, async ({ bed, r, f }) => {
+  const { deep } = bed.bench, id = approved(bed, r, { usd: 0.2 }); await r.run(f, id);
+  assert.deepEqual([r.state(id).state, r.state(id).was, r.state(id).why], ["stopped", "researching", "cap"]); assert.match(r.state(id).says!, /^\$0\.\d\d of \$0\.20 is used, and the rest did not suffice/); assert.equal(deep.version(id), undefined);
+  goOn(deep, id); await r.run(f, id); assert.equal(r.state(id).state, "stopped", "without more money it says the same");
+  goOn(deep, id, 3); await r.run(f, id); assert.equal(r.state(id).state, "review", r.state(id).says ?? ""); assert.ok(deep.findings(id).some((x) => !x.dropped));
+}));
+
+test("the small jobs of a section are asked with little thought; the writing is not", () => {
+  const little = new Map<string, boolean>(), seen = (step: string) => (b: string, n: number, i: Parameters<NonNullable<typeof ANSWERS.source>>[2]) => { little.set(step, i.thinksLittle === true); return ANSWERS[step]!(b, n, i); };
+  return goWith({ answers: Object.fromEntries(["words", "choice", "source", "enough", "write", "around"].map((s) => [s, seen(s)])) }, async ({ bed, r, f }) => {
+    await r.run(f, approved(bed, r)); assert.deepEqual([...little].sort(), [["around", false], ["choice", true], ["enough", true], ["source", true], ["words", true], ["write", false]]);
+  });
+});

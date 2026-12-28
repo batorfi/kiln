@@ -19,6 +19,9 @@ export async function drive(d: DeepDeps, factoryId: string, start: (sessionId: s
     if (!r) return null;
     const next = nextFor(records, r);
     if (!active && "move" in next) {
+      if (next.move === "writing" && records.note(r.id, "limit", "reached") !== undefined && !records.findings(r.id).some((f) => !f.dropped)) { // a page that answers nothing is no result
+        records.move(r.id, "stopped", { why: "cap", says: `$${records.spent(r.id).toFixed(2)} of $${r.limitUsd.toFixed(2)} is used, and the rest did not suffice to read and check anything` }); continue;
+      }
       records.together(() => {
         if (next.move === "review" && r.state === "writing") { took(d, r); keepVersion(records, r.id); }
         records.move(r.id, next.move);

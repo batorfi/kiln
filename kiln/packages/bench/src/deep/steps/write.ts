@@ -75,7 +75,7 @@ export const readAgain: DeepStep = {
         keep(`chapter/${n}`, next.length > 1 ? next : []); // a title alone is no chapter
       };
       return {
-        name: `mend/${n}`, longest: 6_000,
+        name: `mend/${n}`, longest: 6_000, small: true,
         brief: `${material("the findings", findingsText(found))}\n\n${material("sentences that say more than these", odd.map((o, i) => `${i + 1}. ${o.sentence}\n   ${o.why}`).join("\n"))}\n\nWrite each sentence again so that it says only what the findings carry, with the findings it names. An empty text takes it out.\nAnswer: {"sentences": [{"n": 1, "text": "…"}]}`,
         take(a) { mend(new Map(rows(a.sentences).map((x): [number, string] => [Number(x.n) - 1, oneForm(str(x.text, 2_000))]).filter(([, t]) => t !== "" && factFaults(t, grounds).length === 0))); },
         giveUp() { mend(new Map()); },

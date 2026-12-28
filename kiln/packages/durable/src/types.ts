@@ -417,6 +417,8 @@ export interface TurnInput {
   noFallback?: boolean;
   /** r60: a local model answers without thinking first. Other models are asked as always. */
   unthinking?: boolean;
+  /** r67: a small job, such as choosing from a list: a model behind OpenRouter is asked to think little first. Without it one thought 7,000 tokens to name six numbers. Where no host takes the setting, it is asked without. */
+  thinksLittle?: boolean;
   /** r56 T045: tokens, thinking included. A provider that is paid holds back the price of the longest reply allowed until the request is over: without a limit that is about a dollar for an answer of some cents, and a small credit is refused. Only sent to a model beyond this machine. */
   longestReply?: number;
   /** r63 (FR-050): asked before every request that costs money. Absent: no limit of the feature's own. */

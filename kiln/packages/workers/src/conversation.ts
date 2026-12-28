@@ -880,7 +880,10 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         call: () => (generationStarted = Date.now(), // r34: after any wait for the lane, so `ms` is the model's own time
           withTierTimeout(timeoutMs, input.signal, async (signal) => {
             try {
-              const got = await complete(model, context, { signal, metadata: { requestId }, ...(longest && remote ? { maxTokens: longest } : {}), ...(input.unthinking && !remote && !privateBinding ? { onPayload: (p: unknown) => ({ ...(p as object), reasoning_effort: "none" }) } : {}) });
+              const more = input.unthinking && !remote && !privateBinding ? { reasoning_effort: "none" } : input.thinksLittle && remote?.piProviderId === "openrouter" ? { reasoning: { effort: "low" } } : undefined;
+              const ask = (extra: object | undefined): Promise<AssistantMessage> => complete(model, context, { signal, metadata: { requestId }, ...(longest && remote ? { maxTokens: longest } : {}), ...(extra ? { onPayload: (p: unknown) => ({ ...(p as object), ...extra }) } : {}) });
+              let got = await ask(more);
+              if (more && remote && got.stopReason === "error" && /^40[04]\b/.test(got.errorMessage ?? "")) got = await ask(undefined); // no host of this model takes the setting. It was refused by its number, so nothing was charged
               // The library gives a failed request as a reply without text (with `noFallback` it is refused further down, after its cost is counted). From a model beyond this machine it must not pass for an empty answer, a judge's least of all (found 2026-12-24: a review "done" with nothing in it).
               // r63: refused by its number before a model saw it, so it cost nothing. After any other fault the reservation stays: nobody can say what was charged
               if (got.stopReason === "error" && /^4\d\d\b/.test(got.errorMessage ?? "")) await settle(0);

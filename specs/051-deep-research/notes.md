@@ -23,6 +23,27 @@ What the review does not change: search words are chosen by the model from the b
 
 KILN as a person starts it, a played model and played sites, the browser closed in between, and KILN ended by force while it reads. The research came to its page and into the knowledge base. The part about the factory and the link from a concept were not in this walk, because its factory has no approved concept. Other tests cover both.
 
+## A first try with a real model and the real search (T038)
+
+2026-12-28, one short research on an invented topic, `gemini-4-neon` over OpenRouter and Parallel, in a scratch factory. It cost $0.26 of its $0.50 and four searches, and **gave no result**: no source was put to the model, and the page said that nothing was found.
+
+| Step | Requests | Cost |
+|---|---|---|
+| Four questions about the brief | 1 | $0.04 |
+| The plan, three sections | 1 | $0.07 |
+| Search words of the first section | 1 | $0.02 |
+| Choosing among 24 results | 2 | $0.12 |
+
+What worked: the four questions were to the point, the plan divided the subject well, and the results were good (MDN, WebKit, the WHATWG standard). What did not, and is mended:
+
+- **Small jobs were thought over at length.** To name six numbers of a list the model used 7,000 tokens. Its first answer was cut off at the limit and paid for all the same. Small jobs are now asked with little thought.
+- **What is held back for a request did not fit any more.** KILN reserves the price of the longest answer before it asks. With less thought the longest answer to a source can be shorter.
+- **A page that answers nothing passed for a result**, and could have been completed. The research stops now and says that the money did not suffice; with a higher limit it goes on where it was.
+- **A plan would have said that it costs about nothing.** The price in the settings is for one token and was read as one for a million. It also did not name who runs the model. Both were found before anything was sent.
+- **What a plan is reckoned with left out the brief and the plan itself**, about $0.11, which are paid from the same limit.
+
+With these numbers a short research is reckoned at about $0.95 and a standard one at about $1.78, which is more than their limits of $0.50 and $1.50. A deep one is reckoned at about $3.48, within its $4. Tried again after the changes: not yet.
+
 ## Not tried yet
 
-T038, five researches with a real model and the real search. So SC-001, SC-003 and SC-003a are open, and so is whether the reckoned cost of a plan is right.
+The five researches of standard length of T038. So SC-001, SC-003 and SC-003a are open.

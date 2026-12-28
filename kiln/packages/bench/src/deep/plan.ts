@@ -49,12 +49,12 @@ export function webOf(d: PlanDeps, brief: Brief): { web: PlanContent["web"]; wit
     without,
   };
 }
-/** Tokens in and out that one request of each kind is reckoned with, thinking included. */
-const ASKS = { words: [1_500, 900], choice: [2_000, 500], enough: [2_500, 900], source: [5_000, 1_800], chapter: [5_000, 4_000], again: [3_500, 800], around: [8_000, 3_500], meaning: [9_000, 2_500] } as const;
+/** Tokens in and out that one request of each kind is reckoned with, thinking included. The first four are small jobs, for which the model thinks little. The brief and the plan are paid from the same limit. */
+const ASKS = { ask: [1_000, 2_300], plan: [1_500, 4_600], words: [1_500, 500], choice: [2_000, 400], enough: [2_500, 700], source: [5_000, 1_300], chapter: [5_000, 4_000], again: [3_500, 800], around: [8_000, 3_500], meaning: [9_000, 2_500] } as const;
 export function reckoned(price: { input: number; output: number } | null, sections: number, sources: number, meaning: boolean, usdEach = 0): number | undefined {
   if (!price) return undefined;
   const one = (k: keyof typeof ASKS, n: number): number => (n * (ASKS[k][0] * price.input + ASKS[k][1] * price.output)) / 1e6;
-  const usd = (["words", "choice", "enough", "chapter", "again"] as const).reduce((n, k) => n + one(k, sections), 0) + one("source", sources) + one("around", 1) + (meaning ? one("meaning", 1) : 0) + sections * 4 * usdEach;
+  const usd = (["words", "choice", "enough", "chapter", "again"] as const).reduce((n, k) => n + one(k, sections), 0) + one("ask", 1) + one("plan", 1) + one("source", sources) + one("around", 1) + (meaning ? one("meaning", 1) : 0) + sections * 4 * usdEach;
   return Math.round(usd * 100) / 100;
 }
 const median = (xs: number[]): number => xs.toSorted((a, b) => a - b)[Math.floor((xs.length - 1) / 2)]!;
