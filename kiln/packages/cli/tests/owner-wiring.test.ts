@@ -77,3 +77,12 @@ test("kiln owner --config-dir pointed at a directory with no kiln.config/ fails 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a real owner puts back what the list of its knowledge base has lost, and looks into no base that it was not given", async (t) => {
+  const { execFileSync } = await import("node:child_process"), { ensureVault } = await import("#knowledge/vault.ts"), dir = mkdtempSync(join(tmpdir(), "k69-owner-list-")), store = join(dir, "s"), vault = join(dir, "wiki"), git = (...a: string[]): string => execFileSync("git", a, { cwd: vault, encoding: "utf8" });
+  await ensureVault(vault); const list = join(vault, "index.md"), was = readFileSync(list, "utf8"), keep = (): void => { git("add", "-A"); git("commit", "-qm", "x\n\nkiln-unit: 1"); };
+  writeFileSync(join(vault, "pages/lost.md"), "# The lost\n"); writeFileSync(list, `${was}\n- [[lost]]: The lost\n`); keep(); writeFileSync(list, was); keep();
+  const owner = startKilnOwner(store, {}, 20_000, undefined, ["--vault-path", vault]); t.after(async () => { owner.kill(); await owner.exited; rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 25 }); });
+  await owner.ready; for (let i = 0; !/complete again/.test(owner.stdout()) && !/could not be looked through/.test(owner.stderr()) && i < 200; i++) await new Promise((r) => setTimeout(r, 25));
+  assert.match(owner.stdout(), /the list of the factory's knowledge base is complete again: 1 page was missing/, owner.stderr()); assert.match(readFileSync(list, "utf8"), /\[\[lost\]\]/); assert.doesNotMatch(owner.stdout(), /workshop's knowledge base/);
+});

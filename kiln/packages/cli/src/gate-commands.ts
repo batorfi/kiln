@@ -3,7 +3,7 @@
 // The CLI imports three modules of the durable package: the owner runner, the channel client and the pure socket-path arithmetic (a completer uses only the last two).
 import { reasonsOf } from "./gate-paper-commands.ts";
 import { ensureRoadmapGate, makeFeatureWork } from "./feature-start.ts";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { connect } from "#durable/channel/client.ts";
@@ -255,7 +255,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   let web: WebServer | undefined;
   let bench: RealBench | undefined;
   let known: ReturnType<typeof knowledgeRoutes> | undefined, atBench: ReturnType<typeof benchRoutes> | undefined, atFeed: ReturnType<typeof feedRoutes> | undefined;
-  let linking: Linking | undefined;
+  let linking: Linking | undefined, lists: ("factory" | "workshop")[] = [];
   const stops: Stops = { now: false }; // r61 T061
   let secret = "", knowledge = "", front: Awaited<ReturnType<typeof doorForOwner>> | undefined;
   try {
@@ -321,6 +321,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     owner.factory.backbone.register(makeStoryConsumer(owner.factory, f.store, vault, await nextEvent(f.store)));
     owner.factory.backbone.register(makeDigestConsumer(owner.factory, f.store, vault, resolveKeeperModel, repo, leftOutIn(repo)));
     owner.factory.backbone.register(makeLearningConsumer(owner.factory, f.store, vault, resolveKeeperModel));
+    lists = home || !f["vault-path"] ? ["factory", "workshop"] : ["factory"]; // a base that was named by itself says nothing about the workshop's: that would be the one beside KILN
     linking = { f: owner.factory, vaults: { factory: vault, workshop: workshopVault }, storeDir: f.store, model: () => real!.policy.resolveModelFor("page-linker"), requests: requestsIn(hostDir, owner.factory.factoryId) };
     owner.factory.backbone.register(makeRelatedConsumer(linking, await nextEvent(f.store))); // r64: what belongs with a page that was just added
     owner.factory.backbone.register(makeConceptLinkConsumer(linking, await nextEvent(f.store))); // r67: which concepts belong with a research that was completed
@@ -382,7 +383,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   void ensureRoadmapGate(owner.factory, owner.factory.factoryId).then((opened) => { if (opened) console.log("the Roadmap gate waits: choose the next feature"); }).catch((e: Error) => console.error(`note: the Roadmap gate could not be opened: ${e.message}`)); // r63
   void known?.acts.resume().catch((e: Error) => console.error(`note: a document that was being read could not be taken up again: ${e.message}`)); // r56: what a person gave, or a check they started, before this process ended
   // r66 (FR-020): once for each start and each base
-  if (linking) { const { vaults } = linking; void (async () => { for (const scope of ["factory", "workshop"] as const) if (existsSync(join(vaults[scope], ".git"))) { const { added, commit } = await completeIndex(vaults[scope]); if (added.length > 0) { await commitIndexCompleted(owner.factory.commands, scope, added.length, commit); console.log(`the list of the ${scope === "factory" ? "factory's" : "workshop's"} knowledge base is complete again: ${added.length} ${added.length === 1 ? "page was" : "pages were"} missing`); } } })().catch((e: Error) => console.error(`note: the list of a knowledge base could not be looked through: ${e.message}`)); }
+  if (linking) { const { vaults } = linking; void (async () => { for (const scope of lists) if (existsSync(join(vaults[scope], ".git"))) { const { added, commit } = await completeIndex(vaults[scope]); if (added.length > 0) { await commitIndexCompleted(owner.factory.commands, scope, added.length, commit); console.log(`the list of the ${scope === "factory" ? "factory's" : "workshop's"} knowledge base is complete again: ${added.length} ${added.length === 1 ? "page was" : "pages were"} missing`); } } })().catch((e: Error) => console.error(`note: the list of a knowledge base could not be looked through: ${e.message}`)); }
   if (linking) void resumeLooks(linking).catch((e: Error) => console.error(`note: a look for new links could not go on: ${e.message}`)); // r64
   bench?.startTending((name, text, focus, by) => owner.factory.wikiIngest(name, text, focus, by) as never); // r54: a choice that was half done; r34 T052: the keeper's daily look over the notebook, in the background
   console.log("ready");
