@@ -1,4 +1,5 @@
 // `kiln init` (r28, SETUP-1; r61 T056): guided setup, in the browser (`setup-door.ts`) or, with `--no-browser`, in the terminal. Both do the steps of `setup-steps.ts` and write the same `setup.yaml`, so either goes on where the other stopped (FR-001). `--step <name>` does one step again, whatever is noted about it (FR-003). Here is only the walk in the terminal and its flags.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { mkdirSync } from "node:fs";
 import { writeSetupState } from "#record/config/read.ts";
 import type { FirstFactory } from "#server/setup/registry.ts";
@@ -19,11 +20,6 @@ function usage(why: string): number {
   return 2;
 }
 
-/** The repository's own `kiln.config/`, sibling of `kiln/` — identical resolution to every other command's
- * own `DEFAULT_CONFIG_DIR`. `kiln init` itself is the one command that may need this to not exist yet (FR-004:
- * one KILN home shown before creation) — a later task wires that confirmation; for now the directory is
- * created on first write, the same as every other `kiln.config/*.yaml` writer already does. */
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
 export async function initCommand(args: string[]): Promise<number> {
   const noBrowser = args.includes("--no-browser");

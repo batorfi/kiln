@@ -2,6 +2,7 @@
 // supervisor process (the SAME "listen, print, wait for SIGTERM/SIGINT" shape `ownerCommand` already uses);
 // the others are thin channel-client calls against an already-running supervisor — the SAME connect-or-report
 // convention `gateCommand` already uses for a factory's own owner channel.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
 import { ConfigParseError, readConfig } from "#record/config/read.ts";
@@ -16,8 +17,6 @@ const USAGE = `usage: kiln workshop start [--host-dir <path>] [--repo-root <path
        kiln workshop retire --factory-id <id> [--host-dir <path>]
        kiln workshop list [--host-dir <path>]`;
 
-/** The repository's own `kiln.config/`, sibling of `kiln/` — identical resolution to `real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same nesting depth, `packages/cli/src/`). */
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
 function usage(why: string): number {
   console.error(`${why}\n${USAGE}`);

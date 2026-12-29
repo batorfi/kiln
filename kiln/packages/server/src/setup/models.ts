@@ -23,7 +23,8 @@ export class ModelStepError extends Error {
   }
 }
 
-const DEFAULT_OLLAMA_PORT = 11434;
+/** r32: whose Ollama listens at another port of this machine says so with KILN_OLLAMA_PORT. Only the port: KILN asks no other machine. */
+const said = Number(process.env.KILN_OLLAMA_PORT), DEFAULT_OLLAMA_PORT = Number.isInteger(said) && said > 0 && said < 65536 ? said : 11434;
 
 /** FR-020: installed models offered first — shells to `ollama list` (the SAME local-binary precedent
  * `machine.ts` already set; this file needs its own `checks/network-allowlist.json` entry too). */

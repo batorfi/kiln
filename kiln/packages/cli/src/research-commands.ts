@@ -1,5 +1,6 @@
 // `kiln research` (r34 T036, contracts/bench.md): ask, look at the plan, confirm it, and read the draft. Nothing runs and nothing leaves the machine before a person confirms the plan
 // they were shown. The question, plan and draft are in the private store; the factory hears a session's identifier.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { join } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import type { BenchAbout } from "#durable/types.ts";
@@ -15,7 +16,6 @@ import { Usage, withFactory } from "./bench-client.ts";
 import { benchModelFor, benchVaults, excluder } from "./bench-port.ts";
 import { DEEP_USAGE, deepCommand, isDeep } from "./deep-commands.ts";
 
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln research "question" --store <dir> [--note <id>]... [--path <file, folder or pattern>]... [--web <address>]... [--no-web]
        kiln research plan <id> --store <dir> [--note <id>]... [--path <pattern>]... [--web <address>]... [--no-web]    shows it; with options, changes it
        kiln research confirm <id> --store <dir> [--digest <digest>] [--wait]

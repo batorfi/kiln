@@ -8,6 +8,8 @@ import { GATE_USAGE } from "./gate-usage.ts";
 import type { CheckName, CheckResult } from "#checks/index.ts";
 import { PASS } from "#record/report.ts";
 import { isEntryPoint } from "#record/entry.ts";
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
+import { release } from "#record/release.ts";
 
 const USAGE = `usage: kiln check [${CHECK_NAMES.join("|")}]… [--json]\n       kiln check config --dir <path> [--json]  (r17: check a kiln.config/-shaped tree other than the repository root's)\n${GATE_USAGE}\n       kiln confirm [--list] | <number> [--drop]  (what Claude Code prepared, and what waits for your yes)\n       kiln brief draft|approve|show  ·  kiln constitution|charter|design-system draft|approve|amend  ·  kiln decision propose|approve-list|list|decide|show  ·  kiln skeleton init|verify  (r29: a new product — run any with no arguments for its own usage)`;
 
@@ -149,7 +151,11 @@ function run(argv: readonly string[]): number | Promise<number> {
     console.log(json ? JSON.stringify([r]) : render(r));
     return r.ok ? 0 : 1;
   }
-  const names = (words.length ? CHECK_NAMES.filter((n) => words.includes(n)) : CHECK_NAMES) as CheckName[];
+  // r32: the other checks look at the source of KILN itself, and a package has only a part of that. The settings are the person's own
+  const own = release().installed ? CHECK_NAMES.filter((n) => n === "config") : CHECK_NAMES, notHere = words.find((n) => !own.includes(n as CheckName));
+  if (notHere) { console.error(`"${notHere}" checks the source of KILN, and this one is installed. kiln check config looks at your settings`); return 2; }
+  if (release().installed && !existsSync(DEFAULT_CONFIG_DIR)) { console.log("There is no workshop yet. Set yours up with: kiln init"); return 0; }
+  const names = (words.length ? own.filter((n) => words.includes(n)) : own) as CheckName[];
   const results = runChecks(names);
   console.log(json ? JSON.stringify(results) : results.map(render).join("\n"));
   return results.every((r) => r.ok) ? 0 : 1;

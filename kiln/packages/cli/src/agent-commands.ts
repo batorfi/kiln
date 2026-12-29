@@ -1,4 +1,5 @@
 // r44 T023 (contracts/editor.md): `kiln mcp` is what another agent starts, and speaks its protocol. `kiln agent` is for the person: which ones may ask, about what, and what each was given. It does the same as the page Other agents, by the same service.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
@@ -14,7 +15,6 @@ import { keptClosed } from "./shown.ts";
 import { plain } from "./team-words.ts";
 import { personHere } from "./web-operator.ts";
 
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const MCP_USAGE = "usage: kiln mcp --client <name> [--host-dir <dir>] [--config-dir <dir>]    another agent starts this. What it may ask, a person says first: kiln agent allow";
 const USAGE = `usage: kiln agent list
        kiln agent show <name>                                             what it may, what it was given, and the text for its settings

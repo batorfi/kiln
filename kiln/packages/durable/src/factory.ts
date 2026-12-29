@@ -1,5 +1,6 @@
 // The factory: one store, one owner, the gate contract and the task kinds on top of the seam (seam-api.md). `openFactory` takes the ONE owner lock, opens the store through the
 // library façade (which guards the version before anything resumes, FR-047), registers every task kind, resumes, and reports ready.
+import { DEFAULT_CONFIG_DIR, DEFAULT_FACTORY_VAULT_PATH as DEFAULT_VAULT_PATH, DEFAULT_WORKSHOP_VAULT_PATH } from "#record/places.ts";
 import { buildKind } from "./tasks/build-task.ts";
 import { goOn, stopOf, type StopView, type Way } from "./walk/stop.ts";
 import { mergeAct, mergeOf, type MergeAct, type MergeView } from "./walk/merge.ts";
@@ -68,19 +69,10 @@ import type { CandidateCommand } from "#contracts/candidate.ts";
 import type { RowActCommand, RowActResult } from "./types.ts";
 import type { CourseApi, CandidateResult, ReviewApi, SpacePort, BenchPort, BenchRefusal, FiledAnswer, PromotionInfo, BaselineApi, Channel, CharterApi, ConceptsApi, EvidenceApi, FeatureWorkApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, SpendState, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
 
-/** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 /** r33: every caller before this row ran exactly one, unnamed factory — this name is never written anywhere
  * unless a factory-settings write actually happens (gate0 admission or a later recorded command), so an
  * unchanged caller sees no behavior difference at all. */
 const DEFAULT_FACTORY_ID = "default";
-/** r23 (research.md R6): the SAME conventional path `knowledge/src/paths.ts`'s own `DEFAULT_FACTORY_VAULT_PATH`
- * resolves — duplicated here rather than imported, the identical precedent `DEFAULT_CONFIG_DIR` above already
- * sets against `cli/src/real-workers.ts` (`durable` cannot import `knowledge`, checks/boundaries.json). */
-const DEFAULT_VAULT_PATH = new URL("../../../../knowledge/factory/", import.meta.url).pathname;
-/** r24 (research.md R2): the SAME duplication precedent as `DEFAULT_VAULT_PATH` above, for
- * `knowledge/src/paths.ts`'s own `DEFAULT_WORKSHOP_VAULT_PATH`. */
-const DEFAULT_WORKSHOP_VAULT_PATH = new URL("../../../../knowledge/workshop/", import.meta.url).pathname;
 
 /** r22 (US2-US6): the roadmap port's own shape — see `FactoryOptions.roadmap`'s comment for why this is a
  * port at all. `shape`/`ask`/`alternative` take the FULL `Factory` because scheduling and waiting on a real

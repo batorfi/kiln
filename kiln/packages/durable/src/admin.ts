@@ -16,6 +16,7 @@
 // quickstart.md's own US2/US3 steps run `check config --apply`/`check model` against a `--store` that already
 // has a live `kiln owner` running in the background, so the intended mechanism cannot be `openFactory`. This
 // file is that mechanism, shared by both commands rather than duplicated.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { openStore } from "./library/open.ts";
 import { NO_HOOKS } from "./hooks.ts";
 import { Slots } from "./gate/slots.ts";
@@ -26,9 +27,6 @@ import type { Services } from "./services.ts";
 import type { CommandOutcome, JSON, Key } from "./types.ts";
 import type { DocName, Tx } from "./store.ts";
 
-/** Same resolution as `factory.ts`'s own `DEFAULT_CONFIG_DIR` — an admin writer never reads `kiln.config/`
- * itself (only `runCommand`), so this is a placeholder default, never actually read through this path. */
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
 export interface AdminWriter {
   run<T extends JSON>(key: Key, kind: string, request: JSON, effect: (tx: Tx) => Promise<T>, actor?: string): Promise<CommandOutcome<T>>;

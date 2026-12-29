@@ -1,4 +1,5 @@
 // r67 T031 (FR-031, d11, contracts/research.md): a deep research in the terminal: `kiln research new`, and what a person does with an id that begins with `r-`. The single question stays with `research-commands.ts`.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { createInterface } from "node:readline/promises";
 import { join } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
@@ -14,7 +15,6 @@ import { briefText, changesText, dollars, howLong, many, pageText, planEdited, p
 import { editText } from "./editor.ts";
 import { plain } from "./spike-commands.ts";
 
-const DEFAULT_CONFIG_DIR = join(import.meta.dirname, "../../../../kiln.config");
 export const DEEP_USAGE = `usage: kiln research new ["what it is about"] --store <dir> [--question "…"]... [--length short|standard|deep] [--for "who reads it"] [--sources industrial|academic|both] [--web <address>]... [--note <id>]... [--from-concept <name>] [--no-factory] [--without <page>]...    asks for what is missing
        kiln research brief <id> --store <dir>    with the same options, changes it
        kiln research answer <id> ["…"] --store <dir> [--take] [--skip] [--enough]

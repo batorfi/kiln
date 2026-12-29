@@ -1,5 +1,6 @@
 // `kiln explore` (r43 T029, contracts/explore.md): look at a repository before adopting the factory. A space is a private copy, a knowledge base and a record, outside the repository, which is only read.
 // It has no gates and no roadmap. Commands that would need a factory are refused in `main.ts` (`refuseInSpace`).
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { spawn } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
 import { userInfo } from "node:os";
@@ -21,7 +22,6 @@ import { askedAbout, askIt, correctIt, entries, forget, keepIt, questions, trace
 import { budgetOf, choices, choose, ensureSettings, inUse, modelFor, takeModel } from "./explore-model.ts";
 import { mayShow, spaceNamed } from "./viewer.ts";
 const MAIN = fileURLToPath(new URL("./main.ts", import.meta.url));
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln explore open <repository> [--name <name>] [--exclude <folder>]...    makes a private copy and a profile
        kiln explore list
        kiln explore scan [<space>] [--background] [--no-model]    reads the current commit and writes the knowledge base

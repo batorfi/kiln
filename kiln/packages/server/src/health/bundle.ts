@@ -6,11 +6,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { sha256Hex } from "#durable/canonical.ts";
+import { release, releaseInWords } from "#record/release.ts";
 import { readEvents, type SimpleLogEvent } from "#durable/record/simple-log.ts";
 import { EVENTS_LOG_NAME } from "#workshop/registry.ts";
 import type { HealthHeartbeat, HealthSignal, WorkshopStore } from "#workshop/store.ts";
 
-const KILN_PACKAGE_JSON = new URL("../../../../package.json", import.meta.url);
 /** A bounded recent window (data-model.md §5: "a bounded recent window") — never the whole log. */
 const RECENT_SYSTEM_EVENTS_LIMIT = 200;
 
@@ -23,14 +23,6 @@ export interface DiagnosticBundle {
   signals: HealthSignal[];
   heartbeats: HealthHeartbeat[];
   recentSystemEvents: SimpleLogEvent[];
-}
-
-function kilnVersion(): string {
-  try {
-    return (JSON.parse(readFileSync(KILN_PACKAGE_JSON, "utf8")) as { version?: string }).version ?? "unknown";
-  } catch {
-    return "unknown";
-  }
 }
 
 /** Every top-level `*.yaml` file directly in `configDir` (health.yaml, tiers.yaml, models.yaml — never a
@@ -60,7 +52,7 @@ export function buildDiagnosticBundle(hostDir: string, store: WorkshopStore, con
   return {
     formatVersion: 1,
     generatedAt: new Date(now).toISOString(),
-    kilnVersion: kilnVersion(),
+    kilnVersion: releaseInWords(release()),
     host: hostname(),
     configHashes: configHashes(configDir),
     signals: [...store.listSignals(), ...store.listSignals({ state: "resolved" })],

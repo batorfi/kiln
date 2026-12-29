@@ -6,7 +6,7 @@ import { channelSocketPath } from "#durable/channel/path.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { ask } from "#server/door/pass-on.ts";
 import { benchArgs } from "./bench-args.ts";
-import { DEFAULT_CONFIG_DIR } from "./editor-service.ts";
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { factoriesOf } from "./factory-service.ts";
 import { named, plain } from "./team-words.ts";
 import type { TrackState, TrackView } from "./track-view.ts";

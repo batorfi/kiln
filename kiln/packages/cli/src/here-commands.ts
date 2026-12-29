@@ -17,7 +17,7 @@ import { AgentAnswers } from "./agent-answers.ts";
 import { No } from "./agent-rules.ts";
 import { benchArgs } from "./bench-args.ts";
 import { findBrowser, openPage } from "./editor.ts";
-import { DEFAULT_CONFIG_DIR } from "./editor-service.ts";
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { fileIn, folderOf, thingsHere, whichOf, type Found, type Here } from "./here.ts";
 import { withOwnBench } from "./needs-commands.ts";
 import { TeamService } from "./team-service.ts";

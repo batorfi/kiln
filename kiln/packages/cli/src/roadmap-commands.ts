@@ -3,6 +3,7 @@
 // operations (r17 convention, research.md R8) — no owner, no channel, exactly like any other config file.
 // Everything else goes through the owner's live channel (`realRoadmapPort`, injected at `kiln owner`
 // start-up) — the SAME discipline `gate-commands.ts`'s own pattern already follows.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { readRoadmapBrief, writeRoadmapBriefFromYamlText } from "#record/config/roadmap-brief.ts";
 import { connect } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
@@ -14,7 +15,6 @@ import { CandidateError } from "./candidate-service.ts";
 import { openKnowledge, type KnowledgeCtx } from "./knowledge-service.ts";
 import { flagRow, roadmapEvidence, settleCorrection } from "./roadmap-evidence.ts";
 
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
 const usage = (why: string): number => {
   console.error(`${why}\n${ROADMAP_USAGE}`);

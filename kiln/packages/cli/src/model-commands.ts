@@ -6,6 +6,7 @@
 // `residency.probe()` and commits exactly one `model.checked` event through `durable/src/admin.ts`'s
 // ownerless writer (R17) — the same `runCommand` mechanism `gate open`/`feature admit` use, just reached
 // without needing a live `kiln owner` process to broker it. r61: the check itself is `model-check.ts`, which the page Models & policy uses too; while an owner runs, that owner records it.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { checkModel, ModelCheckError } from "./model-check.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need } from "./cli-flags.ts";
@@ -15,8 +16,6 @@ const usage = (why: string): number => {
   return 2;
 };
 
-/** The repository's own `kiln.config/` — identical resolution to `checks/config.ts`'s/`real-workers.ts`'s own `defaultDir`. */
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
 export { ModelCheckError };
 

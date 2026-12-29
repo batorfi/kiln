@@ -1,5 +1,6 @@
 // `kiln concept` (r59 T024, contracts/concept.md): work out what the product should be, in conversation. The talk and the draft are the person's alone; the shared set hears of them only when
 // they share or approve. Whatever a model suggests waits for their accept.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { createInterface } from "node:readline";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { ConceptError } from "#knowledge/concepts/approve.ts";
@@ -17,7 +18,6 @@ import { withPlace } from "./concept-port.ts";
 import { catchUp } from "./concept-team.ts";
 import { aimOf, mine, numbered, show, check, take, numbers, write, spoken, turn, modelLine, reviewOf, chosen, type Ctx, type Say } from "./concept-service.ts";
 
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln concept setup --store <dir> [--model <id> | --local] [--research off|named|search] [--this-factory-only] [--yes]     what may leave this machine
        kiln concept as-is --store <dir> | --from-space <space> [--area <name>] [--measured-only] [--yes]     what the code is today, as a draft (the factory must run, unless --measured-only)
        kiln concept correct <name> <idea> --with <text> --store <dir>     your words in place of one sentence; it is not offered again

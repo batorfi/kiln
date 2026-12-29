@@ -1,4 +1,5 @@
 // `kiln candidate` (r35 T029, contracts/bench.md): possible features of a factory, with what is known about each. Nothing here changes the roadmap. What others will see is shown before it is sent.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { randomBytes } from "node:crypto";
 import { MOST, type Candidate, type CandidateCommand } from "#contracts/candidate.ts";
 import { connect } from "#durable/channel/client.ts";
@@ -15,7 +16,6 @@ import { prepareToTeam, toTeam } from "./bench-team.ts";
 import { knowledgeAt, openKnowledge, type KnowledgeCtx } from "./knowledge-service.ts";
 import { terminal, type Asker } from "./spike-commands.ts";
 
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln candidate list [--all]                                 --all: merged and closed ones too
        kiln candidate show <candidate>
        kiln candidate propose --name "…" --sentence "…" [--assumes "…"]... [--from <note, research or spike>] [--yes]

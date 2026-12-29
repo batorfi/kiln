@@ -1,4 +1,5 @@
 // `kiln spike` (r35 T020, contracts/bench.md): a small experiment in real code, in a folder and on a branch of its own. A person starts it, allows each command an agent asks for, and ends it.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -21,7 +22,6 @@ import { mustCandidate } from "./candidate-service.ts";
 import { measure as takeMeasure } from "#bench/spike/report.ts";
 import { abandon, activeIn, allow, askAgent, behindTheGuard, changedFiles, conclude, draftReport, extend, forget, keepWork, keptBranches, mayBeGiven, NO_SANDBOX, refuse, reportFromRecord, reportOf, runOwn, spikeModel, startSpike, steer, stopWork, tidy, UNGATED, UNGATED_MEANS } from "./bench-service.ts";
 
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln spike start "<question>" --judged-by "<how the answer is recognised>" --store <dir> [--minutes 90] [--name <branch>] [--for <candidate>]
        kiln spike list [--all] | show <spike or command> | commands <spike>
        kiln spike ask <spike> "<task>" --store <dir> [--yes] [--wait]     an agent works on it

@@ -5,6 +5,7 @@
 // never `durable/src/admin.ts`'s per-factory writer. Every act here is a person's own signed one; none of it
 // needs a live `kiln owner` channel (only `kiln team adopt`, a later task, does — it edits ONE factory's own
 // roadmap row).
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { inPlain } from "#bench/spike/command.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,8 +24,6 @@ import { flags, need } from "./cli-flags.ts";
 import { actsOf, answerRequest, changeMember, claimItem, dropClaim, endOldClaims, endOldRequests, fetchTeam, foundTeam, joinTeam, narrowClaim, proposeHead, publishPage, publishTeam, restoreTeam, sendTeamRequest, signProposal, takeBackRequest, teamItem, trustTeam, type Here } from "./team-acts.ts";
 import { conflictText, innerText, mismatchText } from "./team-record.ts";
 
-/** The repository's own `kiln.config/` — identical resolution to every other CLI command's own `DEFAULT_CONFIG_DIR`. */
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
 const USAGE = `usage: kiln team init --member <id> [--path <dir>] --by <actor> [--host-dir <dir>] [--config-dir <dir>]
        kiln team join <remote> --member <id> [--path <dir>] --by <actor> [--host-dir <dir>] [--config-dir <dir>]

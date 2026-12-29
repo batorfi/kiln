@@ -1,13 +1,13 @@
 // `kiln roster show|grant|revoke` (r39, PPL-1, data-model.md §4, contracts/team-space-files.md): a WORKSHOP-
 // level fact (`kiln.config/workshop.yaml`'s own `roster` field) — the SAME host-level `events.jsonl`
 // `team-commands.ts` already commits to, never a factory's own `--store`; no live `kiln owner` channel needed.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { readWorkshopConfig } from "#record/config/read.ts";
 import { rosterEntries, type Role } from "#record/config/roster.ts";
 import { flags, need } from "./cli-flags.ts";
 import { changeRole, ROLES } from "./roster-acts.ts";
 
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
 const USAGE = `usage: kiln roster show [--config-dir <dir>]
        kiln roster grant <person> --role <role> --by <actor> [--config-dir <dir>] [--host-dir <dir>]

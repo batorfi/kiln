@@ -1,4 +1,5 @@
 // r35 T047 (contracts/bench.md): `kiln team research`, `kiln team share` and `kiln team shared`. What leaves is printed exactly as the others will have it, and goes only after a yes.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { openDesk, type Desk } from "#bench/desk.ts";
 import { inPlain } from "#bench/spike/command.ts";
@@ -11,7 +12,6 @@ import { endTold, lookAtTeam, prepareShare, share, sharedNamed, tell, wordsForTe
 import { refOfShared, toldIn } from "./shared-results.ts";
 import { terminal, type Asker } from "./spike-commands.ts";
 
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln team research say "<words>" [--yes]        tells the team what you look into. It keeps nobody from anything
        kiln team research end <id> | list
        kiln team share <note, research or spike> [--yes]    its text goes to the team, signed by you

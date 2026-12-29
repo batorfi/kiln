@@ -1,5 +1,6 @@
 // `kiln feed` (r53, r54; contracts/feed.md): what a person dropped, what KILN drafted for it, and where they sent it. Every act is `feed-service.ts`; here it is only asked for and shown.
 // Text that is fed can come from anywhere, so nothing of it reaches the terminal with a character that a terminal obeys.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { readFileSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { actorFor } from "#contracts/events/grammar.ts";
@@ -23,7 +24,6 @@ import { knowledgeAt } from "./knowledge-service.ts";
 import { FEED_CAP_BYTES, FeedService, FeedUnreachable, isPlace, kindOfFile, PLACES, placesOf, READ_BY_OTHERS, type FeedView, type Place, type Reach, type Standing } from "./feed-service.ts";
 import { terminal, type Asker } from "./spike-commands.ts";
 
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln feed capture --text "…" | --file <path> | < input
        kiln feed capture --code <file>:<first>-<last>          lines of a file, with their commit. From an editor: --code <file>:<line> --selected "…"
        kiln feed list [--waiting | --unsorted | --dealt-with]

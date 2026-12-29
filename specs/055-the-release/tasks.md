@@ -13,17 +13,17 @@ description: "Task list for the release of KILN (r32)"
 
 **Goal**: an installed KILN writes nothing into its program, and KILN from source is as it was. **Independent test**: `record/tests/places.test.ts`, `cli/tests/installed.test.ts`.
 
-- [ ] T001 [US4] Tests in `record/tests/places.test.ts`, then `record/src/places.ts` and `record/src/release.ts`: from source, installed, `KILN_HOME`, the chosen folder (FR-008 to FR-011, R1).
-- [ ] T002 [US4] All 25 files take their folders from there: `cli/src/*`, `durable/src/{paths,factory,admin}.ts`, `knowledge/src/{paths,code}.ts`, `server/src/setup/roles.ts`. A test finds any file that works them out itself.
-- [ ] T003 [US4] `cli/tests/installed.test.ts`: an installed KILN with an empty home and a write-protected program: `doctor`, setup, a factory, a feature to Merge with played models. Not one file of the program changed. What fails is put right (FR-008, FR-009, SC-003).
-- [ ] T004 [US4] The version in Health and in the file for reporting a fault: `server/src/health/bundle.ts` (FR-011).
+- [x] T001 [US4] Tests in `record/tests/places.test.ts`, then `record/src/places.ts` and `record/src/release.ts`: from source, installed, `KILN_HOME`, the chosen folder (FR-008 to FR-011, R1).
+- [x] T002 [US4] All 25 files take their folders from there: `cli/src/*`, `durable/src/{paths,factory,admin}.ts`, `knowledge/src/{paths,code}.ts`, `server/src/setup/roles.ts`. A test finds any file that works them out itself.
+- [x] T003 [US4] `cli/tests/installed.test.ts`: an installed KILN with an empty home and a write-protected program: `doctor`, setup, a factory, a feature to Merge with played models. Not one file of the program changed. What fails is put right (FR-008, FR-009, SC-003).
+- [x] T004 [US4] The version in Health and in the file for reporting a fault: `server/src/health/bundle.ts` (FR-011).
 
 ## Phase 2: The package (part B, US5)
 
 **Goal**: the same file twice, with nothing in it that does not belong. **Independent test**: `kiln/release/tests/make.test.ts`.
 
-- [ ] T005 [US5] Tests, then `kiln/release/look.ts`: allowed places, keys, addresses, paths of a machine, unknown files (FR-027, FR-028).
-- [ ] T006 [US5] Tests, then `kiln/release/make.ts`: from one commit, the parts of others, order and time, the list with licences, twice the same (FR-026, FR-029).
+- [x] T005 [US5] Tests, then `kiln/release/look.ts`: allowed places, keys, addresses, paths of a machine, unknown files (FR-027, FR-028).
+- [x] T006 [US5] Tests, then `kiln/release/make.ts`: from one commit, the parts of others, order and time, the list with licences, twice the same (FR-026, FR-029).
 
 ## Phase 3: Getting it (part C, US1)
 

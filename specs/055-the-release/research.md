@@ -12,7 +12,7 @@ What is said here about KILN was read in its code or tried on 2026-12-29.
 |---|---|---|
 | settings | `kiln.config/` | `~/kiln/` |
 | host | `kiln.host/` | `~/kiln/host/` |
-| pages | `knowledge/…` | `~/kiln/knowledge/…` |
+| pages of the workshop | `knowledge/…` | `~/kiln/workshop/wiki/`, where setup puts them |
 | delivered | `kiln.config/` | `<program>/kiln.config/` |
 
 Another folder than `~/kiln`: the variable `KILN_HOME`, or the one that was chosen in setup, which stands in one line beside the versions.
@@ -23,7 +23,7 @@ Another folder than `~/kiln`: the variable `KILN_HOME`, or the one that was chos
 
 Tried: 1,168 files of KILN and `node_modules`, 124 MB, 19 MB packed. It runs write-protected and from any place. Two of the parts of others would run a script when they are installed. They work without it.
 
-**Decision**: the source of the packages, the pages, the schemas, the plugin, `kiln.config` as delivered, licences, and the parts of others as the lock file names them. Left out: tests, fixtures, specifications, and 15 MB of maps and type descriptions. A list of allowed places decides, so a new folder is not in it until somebody puts it there.
+**Decision**: the source of the packages, the pages, the schemas, of `kiln.config` what is delivered (the texts of the roles, the levels, the rules), licences, and the parts of others as the lock file names them. Left out: the plugin, which Claude Code fetches from GitHub, and the settings of this repository itself (`models.yaml`, `providers`, `factories`); tests, fixtures, specifications, and 15 MB of maps and type descriptions. A list of allowed places decides, so a new folder is not in it until somebody puts it there.
 
 Node does not run TypeScript files below a folder named `node_modules`. KILN's own files are not below one, because the package is not installed with npm. This is why it needs no translation.
 

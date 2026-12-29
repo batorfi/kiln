@@ -4,6 +4,7 @@
 // research.md R2's "one seam, not two"). Re-exported here unchanged so every existing caller of
 // `#cli/config-commands.ts`'s `applyConfigChange`/`ApplyResult`/`ApplyRefusal` keeps working.
 export { applyConfigChange, type ApplyResult, type ApplyRefusal } from "#durable/record/config-apply.ts";
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { prepareFactorySettings, type FactorySettingsPatch } from "#record/config/factory-settings.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need } from "./cli-flags.ts";
@@ -14,8 +15,6 @@ const usage = (why: string): number => {
   return 2;
 };
 
-/** The repository's own `kiln.config/` — identical resolution to `checks/config.ts`'s/`real-workers.ts`'s own `defaultDir`. */
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
 export async function configCommand(args: string[]): Promise<number> {
   const f = flags(args);

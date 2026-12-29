@@ -5,12 +5,13 @@
 // `cli`-level construct `server` cannot reach, checks/boundaries.json).
 import { copyFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { PROGRAM } from "#record/release.ts";
 
 /** FR-074: a committed, scripted walk (`tests/tools/make-demo-factory.ts`'s own output — a real, checked walk
  * through all 12 gates to Merge, decided by the clearly demo-labeled `"human@demo"`, never a real person's
  * own identity) copied as a single, one-off, recorded download — read-only, since nothing here ever opens
  * this store for a live owner to write into (`kiln gate brief`/`kiln record show` both read it directly). */
-const DEMO_FACTORY_FIXTURE = new URL("../../../../fixtures/stores/demo-factory/factory.sqlite", import.meta.url).pathname;
+const DEMO_FACTORY_FIXTURE = join(PROGRAM, "kiln/fixtures/stores/demo-factory/factory.sqlite");
 
 export interface DemoFactoryDownload {
   storePath: string;

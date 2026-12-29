@@ -14,6 +14,13 @@ function look(text: string, file: string): { kind: Found["kind"]; line: number }
   const keys = withholdSecrets(text, file).lines, out: { kind: Found["kind"]; line: number }[] = keys.map((line) => ({ kind: "key", line })), have = new Set(keys); text.split("\n").forEach((l, i) => { if (!have.has(i + 1) && pathIn(l)) out.push({ kind: "path", line: i + 1 }); }); return out.sort((a, b) => a.line - b.line);
 }
 const MOST = 200, idOf = (...x: (string | number)[]): string => createHash("sha256").update(x.join("\0")).digest("hex").slice(0, 16);
+const SUM = /\b[0-9a-f]{64}\b/g;
+/** r32: Spec Kit keeps the checksum of each file that it brings, and such a line looks like a key. It is none when it is, letter by letter, the checksum of a file that goes out in the same commit. Every other one is still named. */
+async function sumsOf(place: string, commit: string, files: { file: string; added: { text: string }[] }[]): Promise<(line: string) => string> {
+  if (!files.some((f) => f.added.some((a) => a.text.search(SUM) >= 0))) return (l) => l;
+  const sums = new Set<string>(); for (const { file } of files) { const text = await gitIn(place, ["show", `${commit}:${file}`]).catch(() => null); if (text !== null) sums.add(createHash("sha256").update(text).digest("hex")); }
+  return (l) => l.replace(SUM, (x) => (sums.has(x) ? "" : x));
+}
 /** Everything that `git push` would send now, and the text of the pull request. `more`: there are more places than are named. */
 export async function privateIn(place: string, o: { title: string; text: string }): Promise<{ found: Found[]; more: boolean; commits: number }> {
   const found: Found[] = [], lines = `${o.title}\n${o.text}`.split("\n"); for (const f of look(lines.join("\n"), "pr.md")) found.push({ id: idOf("text", f.kind, lines[f.line - 1]!), kind: f.kind, where: "text", line: f.line });
@@ -23,9 +30,10 @@ export async function privateIn(place: string, o: { title: string; text: string 
     for (const f of look(message, "")) found.push({ id: idOf(commit, "message", f.kind, f.line), kind: f.kind, where: "message", commit, subject, line: f.line });
     // against the first parent: a commit that brings in main shows what it changed, and main's own commits are read by themselves
     const root = !(await gitIn(place, ["rev-parse", "--verify", "--quiet", `${commit}^1`]).catch(() => "")).trim(), args = ["--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--unified=0", "--src-prefix=a/", "--dst-prefix=b/", "--ignore-submodules=all"], diff = root ? await gitIn(place, ["show", "--format=", ...args, commit]) : await gitIn(place, ["diff", ...args, `${commit}^1`, commit]);
-    for (const { file, added } of addedIn(diff)) {
+    const files = addedIn(diff), plain = await sumsOf(place, commit, files);
+    for (const { file, added } of files) {
       if (pathIn(file) || withholdSecrets(file).lines.length > 0) found.push({ id: idOf(commit, "name", file), kind: "path", where: "file", commit, subject, file, line: 0 });
-      const text = added.map((a) => a.text).join("\n"); for (const f of look(text, file)) found.push({ id: idOf(commit, file, f.kind, added[f.line - 1]!.line), kind: f.kind, where: "file", commit, subject, file, line: added[f.line - 1]!.line });
+      const text = added.map((a) => plain(a.text)).join("\n"); for (const f of look(text, file)) found.push({ id: idOf(commit, file, f.kind, added[f.line - 1]!.line), kind: f.kind, where: "file", commit, subject, file, line: added[f.line - 1]!.line });
     }
   }
   return { found: found.slice(0, MOST), more: found.length > MOST, commits: commits.length };
