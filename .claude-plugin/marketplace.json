@@ -1,0 +1,12 @@
+{
+  "name": "kiln",
+  "owner": { "name": "KILN" },
+  "description": "KILN, a software factory you own, for Claude Code.",
+  "plugins": [
+    {
+      "name": "kiln",
+      "source": "./kiln/plugin",
+      "description": "Ask KILN in your own words. Claude reads, explains and prepares, and you confirm every decision in KILN."
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+/* r68: what is new. A conversation in Claude Code is drawn plainly: its real look is Claude Code's own. */
+.talk { border: 1px solid var(--color-border-strong, currentColor); border-radius: var(--radius-lg); padding: var(--space-5) var(--space-6); font: 13px/1.6 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; background: var(--color-surface-rail); color: var(--color-text-on-rail); }
+.talk b { color: #fff; font-weight: 600; } .talk i { color: var(--color-text-muted-on-rail); font-style: normal; } .talk u { color: var(--color-action-on-rail); text-decoration: none; }
+.with { border-left: 3px solid var(--color-border-strong, currentColor); padding-left: var(--space-4); margin: var(--space-3) 0; }

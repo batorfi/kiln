@@ -93,6 +93,8 @@ function proofFileCount(): number {
 function cleanEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   const env = { ...process.env, ...extra };
   delete env.NODE_TEST_CONTEXT;
+  // r68: a test that starts `kiln` is the person who runs it, also when Claude Code started the tests
+  for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_\w+|KILN_ASKED_BY|AI_AGENT)$/.test(k)) delete env[k];
   return env;
 }
 

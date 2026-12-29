@@ -28,6 +28,10 @@
   "move": {
    "minLength": 1,
    "type": "string"
+  },
+  "preparedWith": {
+   "minLength": 1,
+   "type": "string"
   }
  },
  "required": [

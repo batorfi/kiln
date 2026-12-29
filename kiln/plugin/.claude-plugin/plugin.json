@@ -1,0 +1,9 @@
+{
+  "name": "kiln",
+  "version": "0.1.0",
+  "description": "Ask KILN in your own words. Claude reads, explains and prepares, and you confirm every decision in KILN.",
+  "author": { "name": "KILN" },
+  "homepage": "https://github.com/batorfi/kiln",
+  "license": "Apache-2.0",
+  "keywords": ["kiln", "software-factory", "gates", "specifications"]
+}

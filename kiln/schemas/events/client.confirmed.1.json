@@ -1,0 +1,37 @@
+{
+ "$id": "kiln:event:client.confirmed/1",
+ "additionalProperties": false,
+ "properties": {
+  "about": {
+   "pattern": "^(factory|space):.+$",
+   "type": "string"
+  },
+  "command": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "name": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "number": {
+   "type": "integer"
+  },
+  "outcome": {
+   "enum": [
+    "done",
+    "refused",
+    "not-known"
+   ],
+   "type": "string"
+  }
+ },
+ "required": [
+  "name",
+  "command",
+  "number",
+  "outcome"
+ ],
+ "title": "client.confirmed (version 1)",
+ "type": "object"
+}

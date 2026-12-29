@@ -243,3 +243,6 @@ body[data-away] .track li::before, body[data-away] .track b::after { animation: 
   .mt-rows tr { display: block; padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border-default); } .mt-rows tbody tr td, .mt-rows tbody tr:last-child td { display: block; border: 0; padding: var(--space-1) 0; } .mt-rows td:empty { display: none; }
   .mt-rows td[data-head]::before { content: attr(data-head) ": "; color: var(--color-text-muted); }
 }
+/* r68: what an agent wrote for a step that the person confirms */
+.prep-with { border-left: 3px solid var(--color-border-strong); padding-left: var(--space-4); margin: var(--space-3) 0; } .prep-with p { margin: 0; } .prep-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.prep:not(:empty) + .card, .prep:not(:empty) + .gd-brief { margin-top: var(--space-5); }

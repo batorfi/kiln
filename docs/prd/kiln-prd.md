@@ -478,6 +478,7 @@ there is no sandbox. The clipper in the browser (BENCH-1) is not built.*
 | EDIT-6 | **Watch and steer**: follow a worker in the factory's worktree read-only; steer a worker step (never a judge) from the KILN thread. | Should |
 | EDIT-7 | **KILN language server**: territory and claims, knowledge on hover, drift, preserved behaviour, judges' findings, code actions. | Could |
 | EDIT-8 | **Team review in Zed**: a teammate's required review given from a shared Zed workspace and mirrored into the owner's record. | Could |
+| EDIT-9 | **KILN in Claude Code** (approved 2026-12-28, r68): a plugin with a few skills reaches every command. Claude reads, explains and prepares. What decides, costs, sends, deletes or gives a right waits in KILN for the person, whoever asked for it. | Must |
 
 *EDIT-1 and EDIT-3 are built in r44. Of EDIT-2, a knowledge base and the newest specification open in Zed, and KILN adds the settings for links after a
 yes; that links lead somewhere in Zed is not tried yet, and tours come with r46.*

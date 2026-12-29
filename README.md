@@ -51,6 +51,17 @@ other's work, share what they learn and review each other's changes.
 7. **Your workshop is yours; the team works in the open.** Teams coordinate by making work visible — never by deciding for
    each other.
 
+## KILN in Claude Code
+
+A plugin lets you ask KILN in your own words. Claude reads, explains and prepares, and you confirm every decision in KILN. In Claude Code:
+
+```text
+/plugin marketplace add batorfi/kiln
+/plugin install kiln@kiln
+```
+
+What Claude may read, and what it can never do by itself: [`kiln/plugin/README.md`](./kiln/plugin/README.md).
+
 ## How it works
 
 ### The flow: twelve gates, one feature at a time

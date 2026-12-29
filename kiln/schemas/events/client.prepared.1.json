@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:client.prepared/1",
+ "additionalProperties": false,
+ "properties": {
+  "about": {
+   "pattern": "^(factory|space):.+$",
+   "type": "string"
+  },
+  "command": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "name": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "number": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "name",
+  "command",
+  "number"
+ ],
+ "title": "client.prepared (version 1)",
+ "type": "object"
+}

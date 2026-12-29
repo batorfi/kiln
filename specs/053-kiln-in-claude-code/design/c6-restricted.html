@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: What Claude does not see</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/browser.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/flow.css"><link rel="stylesheet" href="claude.css"></head>
+<body><div class="app"><main class="content" data-nav="" data-factory="billing" data-state="wait">
+<div class="page-header"><div><p class="breadcrumb">Claude Code</p><h1>What Claude does not see</h1><p class="page-header__subtext">KILN leaves it out, whichever command is run.</p></div><div class="row"></div></div>
+<div class="stack"><div><p class="state-name">A question that a restricted page would answer too</p><pre class="talk"><b>&gt; What do we know about chargebacks?</b>
+
+<u>⏺ Skill</u>(kiln:knowledge)
+<u>⏺ Bash</u>(kiln wiki search chargeback --in billing)
+<i>  ⎿ Chargeback deadlines        3 places
+     Who pays for a chargeback    1 place
+     1 more page is not shown to Claude Code</i>
+
+⏺ Two pages say something: the bank has 120 days, and the shop pays unless the
+  buyer signed. A third page exists that I may not read, so this can be incomplete.
+  You find it in KILN under Knowledge, with the same search.</pre></div><div><p class="state-name">The file itself</p><pre class="talk"><u>⏺ Read</u>(…/knowledge/chargeback-cases.md)
+<i>  ⎿ KILN refused this: the page is restricted, and what Claude reads leaves this machine</i></pre></div><div><p class="state-name">A factory that was not allowed</p><pre class="talk"><b>&gt; And in inspections?</b>
+
+<u>⏺ Bash</u>(kiln wiki search chargeback --in inspections)
+<i>  ⎿ Claude Code may not ask about inspections. Allow it under Models &amp; policy › Other agents</i>
+
+⏺ You have not allowed me to ask about the factory inspections. If you want that,
+  you can allow it in KILN under Models &amp; policy › Other agents.</pre></div></div>
+</main></div><script src="frame.js"></script></body></html>

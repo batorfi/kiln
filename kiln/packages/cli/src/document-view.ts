@@ -21,7 +21,8 @@ import { pageParts, type PagePart } from "#knowledge/page-parts.ts";
 import { askedAs } from "#contracts/documents/clarify.ts";
 import type { ClarifiedDocData, ClarifyDocData } from "#durable/gate/clarify.ts";
 import { whoIs } from "#server/in-words.ts";
-
+import { isMarkedRestricted } from "#record/config/restricted.ts";
+import { NotShown, shownTo } from "./viewer.ts";
 /** A comment of the last round, and what came of it. `reply` null: the writer did not answer. */
 export interface Said { round: number; who: string; title: string; text: string; reply: { state: "changed" | "kept"; says: string } | null }
 export interface Row {
@@ -76,7 +77,7 @@ async function besidesOf(copy: FeatureWorkDocData | undefined, shown: string[], 
 export async function documentOf(o: { f: Pick<Factory, "drafts">; storeDir: string; me: string }, gateId: string): Promise<DocumentView | null> {
   const got = await withReader(o.storeDir, async (r) => {
     const read = <T>(name: DocName, key: string): Promise<T | undefined> => r.snapshot(name as never, key) as Promise<T | undefined>;
-    const d = await read<GateDocumentDocData>("kiln.gate-document", gateId); if (!d?.files?.length || !d.feature || !d.gate) return null;
+    const d = await read<GateDocumentDocData>("kiln.gate-document", gateId); if (!d?.files?.length || !d.feature || !d.gate) return null; if (shownTo() && d.files.some((f) => isMarkedRestricted(f.text))) throw new NotShown("this feature is restricted, so the person reads it in KILN");
     const rounds: { round: number; gateId: string; d?: GateDocumentDocData; a?: GateAnswersDocData }[] = [];
     for (let n = 1; n < (d.round ?? 1); n++) { const id = gateDocumentKey(d.feature, d.gate, n); rounds.push({ round: n, gateId: id, d: await read("kiln.gate-document", id), a: await read("kiln.gate-answers", id) }); }
     return { d, rounds, after: d.after ? await read<GateAnswersDocData>("kiln.gate-answers", d.after) : undefined, judge: await read<ObjectionsDocData>("kiln.objections", d.feature), own: await read<OwnWordsDocData>("kiln.own-words", ownWordsKey(d.feature, d.gate)), copy: await read<FeatureWorkDocData>("kiln.feature-work", d.feature), clarify: await read<ClarifyDocData>("kiln.clarify", gateId), clarified: await read<ClarifiedDocData>("kiln.clarified", ownWordsKey(d.feature, d.gate)) };

@@ -6,8 +6,15 @@
    "pattern": "^(factory|space):.+$",
    "type": "string"
   },
+  "command": {
+   "minLength": 1,
+   "type": "string"
+  },
   "held": {
    "type": "boolean"
+  },
+  "left": {
+   "type": "integer"
   },
   "model": {
    "minLength": 1,
@@ -84,7 +91,8 @@
     "kiln_calls",
     "kiln_territory",
     "kiln_status",
-    "kiln_ask"
+    "kiln_ask",
+    "kiln"
    ],
    "type": "string"
   }
@@ -92,7 +100,6 @@
  "required": [
   "name",
   "tool",
-  "about",
   "held",
   "served"
  ],

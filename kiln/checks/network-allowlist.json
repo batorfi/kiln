@@ -12,6 +12,11 @@
       "loopbackOnly": true
     },
     {
+      "path": "packages/cli/src/prepared.ts",
+      "reason": "r68 (FR-012, research R3, R4): starts KILN's own command line, and no other program: to hear what a command says it would do, always without its yes and only for commands that then do nothing, and to carry out a step that a person confirmed. No shell; the words are those of the kept step.",
+      "loopbackOnly": true
+    },
+    {
       "path": "packages/server/src/door/pass-on.ts",
       "reason": "r61 (FR-005, research.md R3): how the front door of the workshop reaches the factories behind it. Calls LOOPBACK_HOST (127.0.0.1) only, at the port that a factory's owner names over its own private socket; a fixed list of paths; headers of its own. No URL of elsewhere in the file.",
       "loopbackOnly": true

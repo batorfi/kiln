@@ -11,7 +11,7 @@ import type { SetDeps, Person } from "#knowledge/concepts/approve.ts";
 import { namesInVault, openSet } from "#knowledge/concepts/set.ts";
 import { partOf } from "#durable/concept/documents.ts";
 import { factoryIdOf } from "#explore/serve.ts";
-import { findSpace, homeOf, type Space } from "#explore/space.ts";
+import { homeOf, type Space } from "#explore/space.ts";
 import { readConfig, readWorkshopConfig } from "#record/config/read.ts";
 import { rosterEntries } from "#record/config/roster.ts";
 import type { OpinionPage } from "#bench/concept/opinion.ts";
@@ -21,7 +21,7 @@ import type { BenchArgs } from "./bench-args.ts";
 import { Usage, type Client } from "./bench-client.ts";
 import { benchVaults } from "./bench-port.ts";
 import { factoryHome } from "./factory-home.ts";
-
+import { spaceNamed } from "./viewer.ts";
 /** r60 (R22): the approved pages, with their ids, for a second opinion. */
 export const approvedPages = async (vault: string, read: Snapshot, conceptId: string): Promise<OpinionPage[]> => (await openSet(vault, read)).filter((p) => p.conceptId !== conceptId && p.status === "approved").map((p) => ({ name: nameOf(p), title: p.title, body: p.body }));
 /** What a concept-maker is told of the rest: each page of the set in one sentence, and which names a link may use. */
@@ -62,7 +62,7 @@ export async function withPlace<T>(a: BenchArgs, desk: Desk, configDir: string, 
 async function inSpace<T>(a: BenchArgs, desk: Desk, configDir: string, run: (p: Place) => Promise<T>, needsModel: boolean): Promise<T> {
   if (a.has("store")) throw new Usage("name a factory with --store, or an explore space with --from-space");
   if (needsModel) throw new Error("a conversation needs a factory. Make one from this space first; your drafts go with it: kiln init --from-space " + a.one("from-space"));
-  const space = await findSpace(homeOf(desk.hostDir, a.one("home")), a.one("from-space")), nothing: Snapshot = async () => undefined;
+  const space = await spaceNamed(homeOf(desk.hostDir, a.one("home")), a.one("from-space")), nothing: Snapshot = async () => undefined;
   const writer = { snapshot: nothing, record: async () => ({ status: "refused" as const, reason: "invalid-move", detail: `"${space.name}" is an explore space: a page is shared and approved in a factory. Make one from it, and your drafts go with it: kiln init --from-space ${space.name}` }) } as unknown as ConceptWriter;
   return run({ space, store: space.store, factoryId: factoryIdOf(space), configDir, vault: space.knowledge, writer, set: { vault: space.knowledge, writer } });
 }

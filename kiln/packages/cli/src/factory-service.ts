@@ -15,7 +15,7 @@ import { nameOf, refId, sideOf, type SideView } from "./meet-view.ts";
 import type { Route } from "#server/http.ts";
 import { Fault, twice } from "./confirm.ts";
 import { act, look, only, text, type Fields } from "./web-acts.ts";
-
+import { mayShow } from "./viewer.ts";
 const at = (dir: string): string => { try { return realpathSync(dir); } catch { return resolve(dir); } };
 /** Those of `kiln init` are registered beside the settings, the others with the workshop itself. */
 export const registries = (hostDir: string, configDir: string): string[] => [hostDir, join(configDir, "workshop")].filter((d) => existsSync(join(d, "workshop.sqlite")));
@@ -26,7 +26,7 @@ export function factoriesOf(hostDir: string, configDir: string): Known[] {
     const store = new WorkshopStore(dir);
     try { for (const f of store.listFactories()) if (f.status === "active" && !out.some((k) => resolve(k.store) === resolve(f.store))) out.push({ id: f.factoryId, name: f.name, store: f.store }); } finally { store.close(); }
   }
-  return out;
+  return mayShow(out, (k) => k.store);
 }
 const inside = <T>(dir: string, use: (s: WorkshopStore) => T): T => { const s = new WorkshopStore(dir); try { return use(s); } finally { s.close(); } };
 
@@ -36,7 +36,7 @@ export interface Meetings { at: number; compared: { project: string; features: n
 /** From the board alone, so also of factories that do not run. Only since when they meet stands in their records. */
 export async function meetingsOf(hostDir: string, shown: { id: string; store: string; runs: boolean }[], now = Date.now()): Promise<Meetings> {
   if (!existsSync(join(hostDir, "workshop.sqlite"))) return { at: now, compared: [], meetings: [], waits: [] };
-  const board = new Board(hostDir); let all: OnBoard[], met: ReturnType<typeof meetingsOnce>; try { all = board.all(undefined, now); met = meetingsOnce(all, (p) => board.quiet(p).map((q) => q.path)); } finally { board.close(); }
+  const board = new Board(hostDir); let all: OnBoard[], met: ReturnType<typeof meetingsOnce>; try { all = mayShow(board.all(undefined, now), (o) => o.store); met = meetingsOnce(all, (p) => board.quiet(p).map((q) => q.path)); } finally { board.close(); }
   const going = all.filter((o) => !["merged", "dropped", "failed"].includes(o.state)), waitsFor = (a: OnBoard, b: OnBoard): boolean => a.waitsFor?.store === b.store && a.waitsFor.feature === b.feature, says = (a: OnBoard, b: OnBoard): string => (a.factory === b.factory ? `${nameOf(a.title)} waits for ${nameOf(b.title)}` : `${a.factory} waits for ${b.factory}`);
   const since = async (a: OnBoard, b: OnBoard): Promise<number | null> => (hasRecord(a.store) ? await withReader(a.store, (r) => r.snapshot<MeetsDocData>("kiln.meets", a.feature)).then((d) => d?.met?.[meetKey(b)]?.at ?? null, () => null) : null);
   const side = (o: OnBoard, does: SideView): MetSide => { const f = shown.find((x) => at(x.store) === at(o.store)); return { id: refId(o), name: o.title, feature: o.title === null ? null : o.feature, factory: o.factory, at: f?.id ?? null, runs: f?.runs ?? false, does }; };

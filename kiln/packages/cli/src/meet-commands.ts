@@ -15,7 +15,7 @@ import { factoriesOf, meetingsOf, type Meetings, type MetSide } from "./factory-
 import { clockOf, nameOf } from "./meet-view.ts";
 import { named, plain } from "./team-words.ts";
 import { recordOf } from "./which-record.ts";
-
+import { mayShow } from "./viewer.ts";
 export const MEET_USAGE = `usage: kiln factories [--meetings] [--json]                              what each factory builds; with --meetings, which files two features change, and who waits for whom
        kiln factories --no-warning <file or folder> [--undo] --in <factory>  it needs no warning in this project any more; --undo takes that back
        kiln gate read [together] --in <factory>                              what other features have to do with the one at this gate
@@ -35,7 +35,7 @@ export function meetingsText(m: Meetings): string {
   const out = m.meetings.flatMap((x) => [`${x.path}   (${x.project}${x.since ? `, since ${clockOf(x.since)}` : ""})`, ...x.sides.map((s) => `  ${side(s)}`), ...(x.waits ? [`  ${x.waits}`] : [])]);
   return [...(out.length > 0 ? out : ["No two features change the same file."]), ...m.waits, "", m.compared.length === 0 ? "No feature is under way." : `${m.compared.map((c) => `${c.features} feature${c.features === 1 ? "" : "s"} of "${c.project}"`).join(", ")} compared at ${clockOf(m.at)}.`].join("\n");
 }
-const boardOf = (hostDir: string): OnBoard[] => { if (!existsSync(resolve(hostDir, "workshop.sqlite"))) return []; const b = new Board(hostDir); try { return b.all(); } finally { b.close(); } };
+const boardOf = (hostDir: string): OnBoard[] => { if (!existsSync(resolve(hostDir, "workshop.sqlite"))) return []; const b = new Board(hostDir); try { return mayShow(b.all(), (o) => o.store); } finally { b.close(); } };
 /** Which other feature a person means: by its name, its title, or both with its factory. */
 export function meantBy(said: string, all: readonly OnBoard[], me: { store: string; feature: string }): OnBoard {
   const mine = all.find((o) => resolve(o.store) === resolve(me.store) && o.feature === me.feature), rest = all.filter((o) => o !== mine && mine !== undefined && o.project === mine.project && !over(o.state)), low = said.trim().toLowerCase(), [factory, name] = low.includes("/") ? [low.slice(0, low.indexOf("/")), low.slice(low.indexOf("/") + 1)] : [null, low];
@@ -74,7 +74,7 @@ export async function meetCommand(sub: "wait" | "try-together", args: string[]):
 
 export async function factoriesText(hostDir: string, configDir: string, meetings: boolean, json: boolean): Promise<string> {
   const all = existsSync(hostDir) ? factoriesOf(hostDir, configDir) : [], m = await meetingsOf(hostDir, all.map((f) => ({ id: f.id, store: f.store, runs: false }))); if (meetings) return json ? JSON.stringify({ ...m, meetings: m.meetings.map((x) => ({ ...x, sides: x.sides.map(({ runs: _, ...s }) => s) })) }, null, 2) : meetingsText(m); // whether one runs is not asked here
-  const board = boardOf(hostDir).filter((o) => !over(o.state)), rows = all.map((f) => ({ factory: f.name, id: f.id, features: board.filter((o) => resolve(o.store) === resolve(f.store)).map((o) => ({ name: o.title, project: o.projectName, gate: o.gateName, state: o.state, waitsFor: o.waitsFor && { name: o.waitsFor.title, factory: o.waitsFor.factory } })) }));
+  const board = boardOf(hostDir).filter((o) => !over(o.state)), rows = all.map((f) => ({ factory: f.name, id: f.id, store: f.store, features: board.filter((o) => resolve(o.store) === resolve(f.store)).map((o) => ({ name: o.title, project: o.projectName, gate: o.gateName, state: o.state, waitsFor: o.waitsFor && { name: o.waitsFor.title, factory: o.waitsFor.factory } })) }));
   if (json) return JSON.stringify(rows, null, 2); if (rows.length === 0) return "This workshop has no factory.";
   return [...rows.flatMap((r) => [r.factory, ...(r.features.length === 0 ? ["  nothing is under way"] : r.features.map((x) => `  ${x.name ?? "a restricted feature"}   ${x.project}   ${x.gate}${x.waitsFor ? `, waits for ${nameOf(x.waitsFor.name)} in ${x.waitsFor.factory}` : x.state === "stands-still" ? ", stands still" : ""}`))]), ...(m.meetings.length > 0 ? ["", `${m.meetings.length} file${m.meetings.length === 1 ? " is" : "s are"} changed by two features. kiln factories --meetings shows which.`] : [])].join("\n");
 }

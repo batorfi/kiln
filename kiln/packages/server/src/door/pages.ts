@@ -3,6 +3,7 @@ export interface PageAt { name: string; /** The file of `packages/web/public`. *
 export const WORKSHOP_PAGES: Record<string, PageAt> = {
   "/": { name: "Factories", file: "factories.html", menu: true },
   "/needs": { name: "Needs you", file: "needs.html", menu: true },
+  "/prepared": { name: "Prepared steps", file: "prepared.html" },
   "/coming-back": { name: "Coming back", file: "coming-back.html" },
   "/records": { name: "Records", file: "records.html", menu: true },
   "/insights": { name: "Insights", file: "insights.html", menu: true },

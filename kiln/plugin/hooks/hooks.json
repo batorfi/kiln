@@ -1,0 +1,11 @@
+{
+  "description": "Keeps Claude away from restricted pages, from KILN's own store, and from ways around the person's yes. It has no model and sends nothing.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Edit|MultiEdit|Write|NotebookEdit|Grep",
+        "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs\"", "timeout": 10 }]
+      }
+    ]
+  }
+}

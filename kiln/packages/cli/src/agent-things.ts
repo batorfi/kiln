@@ -8,12 +8,12 @@ import { homeOf, listSpaces, type Space } from "#explore/space.ts";
 import type { Base } from "#knowledge/find.ts";
 import { basesAt, factoryHome } from "./factory-home.ts";
 import { factoriesOf } from "./factory-service.ts";
-
+import { mayShow } from "./viewer.ts";
 export interface Thing { /** `factory:billing` or `space:legacy-shop`. */ key: string; kind: "factory" | "space"; name: string; /** What it is and no other can be. */ place: string; store: string; space?: Space }
 export async function thingsOf(hostDir: string, configDir: string): Promise<Thing[]> {
   const out: Thing[] = [];
   for (const f of factoriesOf(hostDir, configDir)) { let key = `factory:${f.id}`; for (let n = 2; out.some((t) => t.key === key); n++) key = `factory:${f.id}-${n}`; out.push({ key, kind: "factory", name: f.name, place: resolve(f.store), store: resolve(f.store) }); }
-  for (const s of await listSpaces(homeOf(hostDir)).catch(() => [])) if (s.state === "ready") out.push({ key: `space:${s.name}`, kind: "space", name: s.name, place: s.id, store: s.store, space: s });
+  for (const s of mayShow(await listSpaces(homeOf(hostDir)).catch(() => []), (x) => x.store)) if (s.state === "ready") out.push({ key: `space:${s.name}`, kind: "space", name: s.name, place: s.id, store: s.store, space: s });
   return out;
 }
 /** By its name, or by its key where a factory and a space have the same name. Undefined: none, or more than one. */

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: Claude prepares, and KILN keeps it</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/browser.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/flow.css"><link rel="stylesheet" href="claude.css"></head>
+<body><div class="app"><main class="content" data-nav="" data-factory="billing" data-state="wait">
+<div class="page-header"><div><p class="breadcrumb">Claude Code</p><h1>Claude prepares, and KILN keeps it</h1><p class="page-header__subtext">No option of the command changes this.</p></div><div class="row"></div></div>
+<div class="stack"><div><p class="state-name">Asked to approve</p><pre class="talk"><b>&gt; Approve it, the writer can do O1 while building</b>
+
+<u>⏺ Bash</u>(kiln gate approve --in billing --accept "O1: try again for one day" --yes)
+<i>  ⎿ Nothing is decided. You are the one who decides, so this waits for you:
+     Approve Specification, round 1, of Refund in parts, with 2 answers and 1 comment
+     Confirm it at  Needs you › Refund in parts   or in your own terminal: kiln confirm 7</i>
+
+⏺ The approval is ready, and it waits for you in KILN: Needs you › Refund in parts.
+  You will see there your two answers, the comment and your reason for O1.
+  I cannot confirm it for you.</pre></div><div><p class="state-name">Later</p><pre class="talk"><b>&gt; Is it through?</b>
+
+<u>⏺ Bash</u>(kiln confirm --list)
+
+⏺ Yes. You approved it at 15:12, and billing works on the experience gate now.</pre></div><div><p class="state-name">In a terminal outside Claude Code</p><pre class="talk"><b>$ kiln confirm 7</b>
+Approve Specification, round 1, of Refund in parts (billing)
+Prepared with Claude Code at 15:09
+  Q1  no                                     your answer
+  Q2  "Only the buyer"                       your answer
+  FR-006  "When the bank is not reached, try again for one day."
+  O1  accepted: "try again for one day"
+Approve it? [y/N] y
+Specification is approved, with 1 comment, 2 answers.</pre></div></div>
+</main></div><script src="frame.js"></script></body></html>
