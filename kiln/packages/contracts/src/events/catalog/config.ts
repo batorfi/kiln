@@ -47,6 +47,7 @@ export const configEntries: CatalogEntry[] = [
   // `reportModelFallback`, the same port-and-commit pattern as `model.request-settled` above.
   entry("model.fallback", obj({ role: nonEmpty, fromTier: nonEmpty, toTier: nonEmpty, fromModel: nonEmpty, toModel: nonEmpty, reason: nonEmpty })),
   // r36 (data-model): what is kept of traces, and whether they go to a program beside KILN. Who did it is the actor.
+  entry("course.kept-changed", obj({ factory: nonEmpty, from: int, to: int })), // r69: for how many days the words of a step are kept on this machine
   entry("trace.settings-changed", obj({ factory: nonEmpty, export: oneOfStr("on", "off"), port: int, keepDays: int })),
   // T039: `before*` optional (a brand-new file has no "before"); `file` is the kiln.config/-relative path (e.g. "tiers.yaml", "agents/worker.md").
   entry(

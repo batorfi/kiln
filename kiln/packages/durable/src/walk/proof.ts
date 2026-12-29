@@ -6,6 +6,7 @@ import { appendEvent } from "../record/append.ts";
 import type { Services } from "../services.ts";
 import { defineKilnTask, type TaskKind } from "../store.ts";
 import type { CommandRun, FeatureCopy } from "../types.ts";
+import { courseFor, KILN_ITSELF, runTold } from "../tasks/course.ts";
 import { ranEvent } from "./commands.ts";
 import type { WalkState } from "./state.ts";
 import type { FeatureWorkDocData } from "./walk.ts";
@@ -58,7 +59,7 @@ export function proofKind(s: Services): TaskKind<ProofInput, ProofCheckpoint, { 
           const allowed = (await work.commands(copy)).allowed, digest = allowed?.digest ?? null, texts = allowed?.commands ?? [], had = await s.store.snapshot<ProofDocData>("kiln.proof", key);
           // the list was changed while they ran: begin again with the new one
           if (n > 0 && had?.digest !== digest) { await run.commit(() => ({ status: "running", checkpoint: { phase: "run", n: 0 } })); return; }
-          const before = (await work.loose?.(copy)) ?? [], r = n < texts.length ? await work.run(copy, { kind: "check", text: texts[n]!, signal: run.signal }) : null; if (run.signal.aborted) return;
+          const note = texts.length > 0 ? courseFor(s, { feature, unit: task.id, label: "kiln:proof", role: KILN_ITSELF }) : undefined, before = (await work.loose?.(copy)) ?? [], r = n < texts.length ? await runTold(s, note, copy, { kind: "check", text: texts[n]!, signal: run.signal }) : null; if (run.signal.aborted) return;
           if (r) await s.hooks.at("feature.command-ran"); if (r && r.commit !== commit) throw new Error("the copy was moved to another commit while KILN ran the commands");
           const left = ((await work.loose?.(copy)) ?? []).filter((f) => !before.includes(f)); if (left.length > 0) await work.putBack?.(copy, left); if (run.signal.aborted) return;
           const last = n + 1 >= texts.length;
@@ -66,7 +67,7 @@ export function proofKind(s: Services): TaskKind<ProofInput, ProofCheckpoint, { 
             const d = await tx.doc<ProofDocData>("kiln.proof", key, {}); Object.assign(d, { feature, commit, digest, red, state: last ? "done" : "running", runs: [...(n === 0 ? [] : plain(d.runs ?? [])), ...(r ? [r] : [])], at: s.now() }); if (n === 0) { if (before.length > 0) d.loose = before.slice(0, 100); else delete d.loose; }
             if (r) await appendEvent(tx, ranEvent(feature, r, `task:${task.id}`, s.now()));
             return last ? { status: "terminal", outcome: { status: "completed", result: { state: "proven" } } } : { status: "running", checkpoint: { phase: "run", n: n + 1 } };
-          }); s.watch.notify(feature);
+          }); if (last) note?.({ k: "end", how: "done" }); s.watch.notify(feature);
         } catch (e) { if (run.signal.aborted) return; await run.commit(() => ({ status: "terminal", outcome: { status: "failed", message: `the commands could not be run at the commit ${commit.slice(0, 12)}: ${(e as Error).message}`.slice(0, 500) } })); }
       },
     },

@@ -1,0 +1,23 @@
+{
+ "$id": "kiln:event:course.kept-changed/1",
+ "additionalProperties": false,
+ "properties": {
+  "factory": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "from": {
+   "type": "integer"
+  },
+  "to": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "factory",
+  "from",
+  "to"
+ ],
+ "title": "course.kept-changed (version 1)",
+ "type": "object"
+}

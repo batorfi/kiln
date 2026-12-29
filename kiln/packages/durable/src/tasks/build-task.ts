@@ -21,6 +21,8 @@ import { proofKey, type ProofDocData } from "../walk/proof.ts";
 import { answersIn, type ObjectionsDocData } from "../walk/objections.ts";
 import { stopEnded, stopHere, wayOn, type StopDocData, type StopKind } from "../walk/stop.ts";
 import { materialOf, ownStepFor, type FeatureWorkDocData } from "../walk/walk.ts";
+import { courseFor, KILN_ITSELF, runTold } from "./course.ts";
+import { stoppable, stoppedBy } from "./stop-unit.ts";
 import { decisionForCall } from "./risky-slots.ts";
 import { awaitHold } from "./row.ts";
 
@@ -139,7 +141,10 @@ export function buildKind(s: Services): TaskKind<BuildInput, BuildCheckpoint, Bu
             const back = await s.work!.keepOnly(copy, mayHold([...it.files, ...d.items.filter((x) => x.state === "held").flatMap((h) => h.files), ...(it.more ?? [])])); if (run.signal.aborted) return;
             if (back.length > 0) { await run.commit(async (tx) => { await change(tx, t, (all) => { const x = all[i]!; x.putBack = [...new Set([...(x.putBack ?? []), ...back])].slice(0, 100); }); return { status: "running", checkpoint: { phase: "check", i, c: 0, clean: true } }; }); return; }
           }
-          r = await s.work!.run!(copy, { kind: fetching ? "packages" : "check", text: fetching ? now.allowed.packages! : commands[c]!, signal: run.signal });
+          // r69: it stands in the course of the step that made what is tried here. What a person wrote by hand has none: then it is the build's own
+          const made = it.byHand ? undefined : it.went?.at(-1)?.unit, note = courseFor(s, { feature: t.feature, unit: made ?? task.id, label: made ? `workers:${t.w.cursor}:${it.id}` : `kiln:build:${it.id}`, role: made ? BUILDER : KILN_ITSELF });
+          const end = stoppable(s, made ?? task.id, run.signal, true); try { r = await runTold(s, note, copy, { kind: fetching ? "packages" : "check", text: fetching ? now.allowed.packages! : commands[c]!, signal: end.signal }); } finally { end.done(); }
+          const by = end.by(); if (by && r.ended === "stopped") return stop(task, run, i, "step", stoppedBy(by), { run: r, also: async (tx) => { await appendEvent(tx, ranEvent(t.feature, r, `task:${task.id}`, s.now())); } });
         } catch (e) { if (run.signal.aborted) return; return stop(task, run, i, "step", `the commands could not be run: ${(e as Error).message}`); }
         if (run.signal.aborted) return; await s.hooks.at("feature.command-ran");
         const ran = (tx: Tx): Promise<unknown> => appendEvent(tx, ranEvent(t.feature, r, `task:${task.id}`, s.now()));

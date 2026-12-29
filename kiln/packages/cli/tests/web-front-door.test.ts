@@ -380,7 +380,7 @@ test("r21 T041 (a dedicated security pass): every act at a gate or a step refuse
   // from the HTTP method alone, never a per-route list) — proven directly for each of this row's own routes,
   // not just assumed from the general mechanism.
   const routes: Array<{ path: string; body: Record<string, unknown> }> = [
-    ...["hand-over", "end-hand-over", "steer", "opinion", "more-evidence"].map((act) => ({ path: "/gate/act", body: { act, feature: "nope", by: "human@attacker" } })),
+    ...["hand-over", "end-hand-over", "steer", "stop-step", "opinion", "more-evidence"].map((act) => ({ path: "/gate/act", body: { act, feature: "nope", by: "human@attacker" } })),
     ...["move", "command", "send-back"].map((act) => ({ path: "/gate/decide", body: { act, by: "human@attacker" } })),
     { path: "/notify/set-prefs", body: { notifyOn: ["6-review"], by: "human@attacker" } },
   ];

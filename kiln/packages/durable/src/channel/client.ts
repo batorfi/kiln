@@ -27,6 +27,7 @@ import type { ArmOutcome, DisarmOutcome } from "../gate/delegation.ts";
 import type { HandOverOutcome } from "../gate/hand-over.ts";
 import type { DecideRiskyOutcome } from "../tasks/risky-slots.ts";
 import type { SteerOutcome } from "../tasks/steer.ts";
+import type { StopUnitOutcome } from "../tasks/stop-unit.ts";
 import { encode, type ChannelReply, type ChannelRequest, type WebDoor } from "./protocol.ts";
 
 export const CONNECTION_LOST = "connection-lost";
@@ -81,6 +82,7 @@ export interface ChannelClient {
   allowCommands(feature: string, key: Key, by: string, set: CommandSet): Promise<CommandOutcome<{ digest: string; tried: boolean }>>;
   raiseLimit(key: string, feature: string, toUsd: number, by: string): Promise<CommandOutcome<SpendState>>;
   steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
+  stopUnit(unit: number, by: string): Promise<StopUnitOutcome>;
   /** r21 HITL-2: a person's allow/refuse of one waiting risky call. */
   decideRisky(unit: number, callId: string, tool: string, decision: "allow" | "refuse", decidedBy: string): Promise<DecideRiskyOutcome>;
   /** r21 WEB-5: a person's own per-gate-kind notification preference. A read-shaped write: throws `ChannelError` when the owner cannot be heard. */
@@ -279,6 +281,7 @@ export async function connect(socketPath: string, opts: { timeoutMs?: number } =
     allowCommands: async (feature, key, by, set) => answered(await request({ op: "commands.allow", feature, key, by, set }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ digest: string; tried: boolean }>,
     lookAgain: async (gateId, key, by) => answered(await request({ op: "gate.look-again", gateId, key, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<{ role: string }>,
     raiseLimit: async (key, feature, toUsd, by) => answered(await request({ op: "feature.limit", key, feature, toUsd, by }), (why) => refused("store-error", { detail: why })) as CommandOutcome<SpendState>,
+    stopUnit: async (unit, by) => answered(await request({ op: "unit.stop", unit, by }), (why) => refused("store-error", { detail: why })) as StopUnitOutcome,
     steer: async (unit, text, by) => answered(await request({ op: "unit.steer", unit, text, by }), (why) => refused("store-error", { detail: why })) as SteerOutcome,
     decideRisky: async (unit, callId, tool, decision, decidedBy) => answered(await request({ op: "unit.decide-risky", unit, callId, tool, decision, decidedBy }), (why) => refused("store-error", { detail: why })) as DecideRiskyOutcome,
     setNotifyPrefs: async (person, notifyOn) => {

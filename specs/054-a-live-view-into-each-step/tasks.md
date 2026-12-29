@@ -11,32 +11,32 @@ description: "Task list for a live view into each step (r69)"
 
 ## Phase 1: Setup
 
-- [ ] T001 The lines of a course in `contracts/src/course.ts`. The events `unit.word-read`, `unit.stop-asked` and `course.kept-changed` in `contracts/src/events/catalog/`, with examples in `record/tests/support/examples.ts`, schemas, and their lines in the log of the first program.
-- [ ] T002 A played model in `workers/tests/support/` that gives text, thinking and calls of tools piece by piece.
+- [x] T001 The lines of a course in `contracts/src/course.ts`. The events `unit.word-read`, `unit.stop-asked` and `course.kept-changed` in `contracts/src/events/catalog/`, with examples in `record/tests/support/examples.ts`, schemas, and their lines in the log of the first program.
+- [x] T002 A played model in `workers/tests/support/` that gives text, thinking and calls of tools piece by piece.
 
 ## Phase 2: The course (part A, US1, US4, US6)
 
-**Goal**: every step writes down what it does, without what must not be seen. **Independent test**: `workers/tests/listening.test.ts`, `server/tests/insight/course.test.ts`.
+**Goal**: every step writes down what it does, without what must not be seen. **Independent test**: `workers/tests/listening.test.ts`, `server/tests/course.test.ts`.
 
-- [ ] T003 [US6] Tests in `workers/tests/listening.test.ts`, then the sieve in `workers/src/listening.ts`: the last word is held back, a key in two halves, a line with a key, a long line, the whole reply again at its end (FR-019, R4).
-- [ ] T004 [US1] In the same files: pieces of text, thinking and files, at most twice a second; a reply that comes as a whole; a model without thinking (FR-004, FR-005, R1).
-- [ ] T005 [US1] Tests in `workers/tests/course.test.ts`, then `workers/src/conversation.ts`: `stream()` in place of `complete()`, and lines for given, read, search, change, tool and reply. The requests are byte for byte the same as before (FR-003, FR-007, SC-003, R9).
-- [ ] T006 [US6] A restricted page, a restricted background, a restart after it: no words, no search, no lines from then on (FR-019).
-- [ ] T007 [US1] Tests in `server/tests/insight/course.test.ts`, then `server/src/insight/course.ts`: the file and its rights, reading from a line on, half a line, 8 MB, a full disk, names that a disk could confuse (R2).
-- [ ] T008 [US4] A judge's words are held until it has decided, for each of the judges; after a stop or a failure never (FR-015, SC-006, R5).
-- [ ] T009 [US1] The port in `durable/src/types.ts` and `durable/src/tasks/unit.ts`, bound in `cli/src/real-workers.ts` and the owner: begin, end with the reason, tries (FR-001).
-- [ ] T010 [US1] The commands of KILN: `bench/src/spike/command.ts` gives what is said while it runs; `durable/src/tasks/build-task.ts` and the run before a judge write it into the course of the step it belongs to (FR-001, FR-003).
+- [x] T003 [US6] Tests in `workers/tests/listening.test.ts`, then the sieve in `workers/src/listening.ts`: the last word is held back, a key in two halves, a line with a key, a long line, the whole reply again at its end (FR-019, R4).
+- [x] T004 [US1] In the same files: pieces of text, thinking and files, at most twice a second; a reply that comes as a whole; a model without thinking (FR-004, FR-005, R1).
+- [x] T005 [US1] Tests in `workers/tests/course.test.ts`, then `workers/src/conversation.ts`: `stream()` in place of `complete()`, and lines for given, read, search, change, tool and reply. The requests are byte for byte the same as before (FR-003, FR-007, SC-003, R9).
+- [x] T006 [US6] A restricted page, a restricted background, a restart after it: no words, no search, no lines from then on (FR-019).
+- [x] T007 [US1] Tests in `server/tests/course.test.ts`, then `server/src/insight/course.ts`: the file and its rights, reading from a line on, half a line, 8 MB, a full disk, names that a disk could confuse (R2).
+- [x] T008 [US4] A judge's words are held until it has decided, for each of the judges; after a stop or a failure never (FR-015, SC-006, R5).
+- [x] T009 [US1] The port in `durable/src/types.ts` and `durable/src/tasks/unit.ts`, bound in `cli/src/real-workers.ts` and the owner: begin, end with the reason, tries (FR-001).
+- [x] T010 [US1] The commands of KILN: `bench/src/spike/command.ts` gives what is said while it runs; `durable/src/tasks/build-task.ts` and the run before a judge write it into the course of the step it belongs to (FR-001, FR-003).
 
 ## Phase 3: Limits, words and stopping (part B, US2, US3)
 
-**Goal**: a person sees a limit coming and can do something. **Independent test**: `durable/tests/unit-stop.test.ts`, `cli/tests/watch-limits.test.ts`.
+**Goal**: a person sees a limit coming and can do something. **Independent test**: `durable/tests/tasks/unit-stop.test.ts`, `server/tests/step-view.test.ts`.
 
-- [ ] T011 [US2] Tests, then `server/src/insight/course.ts`: what is used of each limit, and the warning at four fifths (FR-008, FR-009, R7).
-- [ ] T012 [US2] A writer or worker is told how many replies are left, a judge and the bench are not (FR-010).
-- [ ] T013 [US3] Tests in `durable/tests/steer.test.ts`, then `durable/src/tasks/steer.ts`: when a word was read, and before which reply (FR-012, R8).
-- [ ] T014 [US3] Tests in `durable/tests/unit-stop.test.ts`, then `durable/src/tasks/stop-unit.ts`: before a reply, in the middle of one, while it waits for the lane, for a person's yes, for money, in a tool; a step that is over; twice; the lane is free; the reservation stays (FR-013, FR-014, R6).
-- [ ] T015 [US3] Stopping a task of the build and the command that KILN runs for it, a writer, and a judge, in a walk: the ways on, and the judge begins from nothing (US4).
-- [ ] T016 [US3] The command over the owner's channel, `durable/src/channel/*`, and `act: "stop-step"` in `cli/src/gate-service.ts`, asked once more with what is kept and what it may cost.
+- [x] T011 [US2] Tests, then `server/src/insight/step-view.ts`: what is used of each limit, and the warning at four fifths (FR-008, FR-009, R7).
+- [x] T012 [US2] A writer or worker is told how many replies are left, a judge and the bench are not (FR-010).
+- [x] T013 [US3] Tests in `durable/tests/tasks/unit-stop.test.ts`, then `durable/src/tasks/steer.ts`: when a word was read, and before which reply (FR-012, R8).
+- [x] T014 [US3] Tests in `durable/tests/tasks/unit-stop.test.ts`, then `durable/src/tasks/stop-unit.ts`: before a reply, in the middle of one, while it waits for the lane, for a person's yes, for money, in a tool; a step that is over; twice; the lane is free; the reservation stays (FR-013, FR-014, R6).
+- [x] T015 [US3] Stopping a task of the build and the command that KILN runs for it, a writer, and a judge, in a walk: the ways on, and the judge begins from nothing (US4).
+- [x] T016 [US3] The command over the owner's channel, `durable/src/channel/*`, and `act: "stop-step"` in `cli/src/gate-service.ts`, asked once more with what is kept and what it may cost.
 
 ## Phase 4: The terminal (part C, US1 to US5)
 
@@ -68,7 +68,7 @@ description: "Task list for a live view into each step (r69)"
 - [ ] T033 Measured with `cli/tests/tools/watch-times.ts` (SC-002, SC-004).
 - [ ] T034 A review for security: marked sentences and a made-up key in every place (SC-005), text that looks like a page, paths in names.
 - [ ] T035 The whole suite and the crash tests against `main`.
-- [ ] T036 `docs/architecture/overview.md`, the README, and `notes.md` with what was found.
+- [ ] T036 The README and `notes.md` with what was found.
 - [ ] T037 After a yes: one small feature with real models.
 - [ ] T038 With people: SC-008.
 

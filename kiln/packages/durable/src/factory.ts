@@ -60,12 +60,13 @@ import { handOver, type HandOverOutcome } from "./gate/hand-over.ts";
 import { decideRisky, type DecideRiskyOutcome } from "./tasks/risky-slots.ts";
 import { raiseLimit, spendOf } from "./spend.ts";
 import { steer, type SteerOutcome } from "./tasks/steer.ts";
+import { stopUnit, type StopUnitOutcome } from "./tasks/stop-unit.ts";
 import { setNotifyPrefs } from "./notify.ts";
 import { currentRoadmapBrief } from "./roadmap/brief.ts";
 import { mayWriteKnowledge, sayRight } from "#record/config/knowledge-rights.ts";
 import type { CandidateCommand } from "#contracts/candidate.ts";
 import type { RowActCommand, RowActResult } from "./types.ts";
-import type { CandidateResult, ReviewApi, SpacePort, BenchPort, BenchRefusal, FiledAnswer, PromotionInfo, BaselineApi, Channel, CharterApi, ConceptsApi, EvidenceApi, FeatureWorkApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, SpendState, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
+import type { CourseApi, CandidateResult, ReviewApi, SpacePort, BenchPort, BenchRefusal, FiledAnswer, PromotionInfo, BaselineApi, Channel, CharterApi, ConceptsApi, EvidenceApi, FeatureWorkApi, LabelsApi, CleanCloneApi, CodeOwnersApi, CommandApi, CommandOutcome, SpendState, GateApi, HealthApi, Inspection, JSON, Key, LaneApi, NeedsApi, NeedsOrder, NeedsYouItem, PolicyApi, PullRequestApi, RebaseApi, Refusal, RoadmapRowDocData, RoadmapVersionDocData, TaskApi, TeamApi, WorkersApi } from "./types.ts";
 
 /** The repository's own `kiln.config/` — identical resolution to `cli/src/real-workers.ts`'s own `DEFAULT_CONFIG_DIR` (same `packages/<x>/src/` depth). */
 const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
@@ -154,6 +155,8 @@ export interface FactoryOptions {
   needs?: NeedsApi;
   /** r27 (research.md R4): the health port, implemented in packages/server, injected here (durable cannot import server) — absent means a broken-guarantee report from inside `lane`/`workers` is simply never recorded. */
   health?: HealthApi;
+  /** r69: where the course of each step is written. */
+  courses?: CourseApi;
   /** r45 (FR-010): the review port, implemented in packages/cli. */
   review?: ReviewApi;
   /** r20 US6: the policy port (BRIEF-6), implemented in packages/cli from the SAME kiln.config/ `createRealWorkers` already validated, injected here (durable cannot import workers/config-roster.ts). */
@@ -268,6 +271,8 @@ export interface Factory {
   handOver(gateId: string, key: Key, from: string, to: string): Promise<HandOverOutcome>;
   /** r21 HITL-1 (contracts/steering.md): a short message to a running work step. */
   steer(unit: number, text: string, by: string): Promise<SteerOutcome>;
+  /** r69 (FR-013): a person stops a step, or the command that KILN runs for it. */
+  stopUnit(unit: number, by: string): Promise<StopUnitOutcome>;
   /** r63 (FR-050): what a feature has cost, and a person's higher limit for it. */
   spend(feature: string): Promise<SpendState | null>;
   raiseLimit(key: string, feature: string, toUsd: number, by: string): Promise<CommandOutcome<SpendState>>;
@@ -351,7 +356,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
   await hooks.at("recover.start"); // the first step of every start: a kill HERE is a kill during recovery
   const socketPath = channelSocketPath(opts.store);
   const lock = await acquireLock(opts.store, socketPath, { probe: (info) => answers(info.socket) });
-  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, needs: opts.needs, policy: opts.policy, health: opts.health, review: opts.review, team: opts.team, baseline: opts.baseline, pullRequest: opts.pullRequest, rebase: opts.rebase, codeOwners: opts.codeOwners, charter: opts.charter, labels: opts.labels, concepts: opts.concepts, evidence: opts.evidence, work: opts.work, cleanClone: opts.cleanClone, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR, factoryId: opts.factoryId ?? DEFAULT_FACTORY_ID, storeDir: opts.store };
+  const services: Services = { store: undefined as unknown as Store, hooks, now: opts.now ?? Date.now, slots: new Slots(), riskySlots: new RiskySlots(), ready: false, lane: opts.lane, workers: opts.workers, ...(opts.courses ? { courses: opts.courses } : {}), needs: opts.needs, policy: opts.policy, health: opts.health, review: opts.review, team: opts.team, baseline: opts.baseline, pullRequest: opts.pullRequest, rebase: opts.rebase, codeOwners: opts.codeOwners, charter: opts.charter, labels: opts.labels, concepts: opts.concepts, evidence: opts.evidence, work: opts.work, cleanClone: opts.cleanClone, watch: new Watch(), configDir: opts.configDir ?? DEFAULT_CONFIG_DIR, factoryId: opts.factoryId ?? DEFAULT_FACTORY_ID, storeDir: opts.store };
   const backbone = new Backbone(services);
   services.backbone = backbone;
   let store: Store;
@@ -445,6 +450,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
     goOn: (feature, key, by, n, way) => goOn(services, feature, key, by, n, way),
     allowCommands: (feature, key, by, set) => allowCommands(services, feature, key, by, set),
     steer: (unit, text, by) => steer(services, unit, text, by),
+    stopUnit: (unit, by) => stopUnit(services, unit as never, by),
     decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
     setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
     decideProposal: (key, draftId, proposalId, decision, decidedBy) => decideProposal(services, key, draftId, proposalId, decision, decidedBy),
@@ -547,6 +553,7 @@ export async function openFactory(opts: FactoryOptions): Promise<Factory> {
         meetAct: (gateId, key, by, act) => meetAct(services, gateId, key, by, act), stopOf: (feature) => stopOf(services, feature), mergeOf: (feature) => mergeOf(services, feature), mergeAct: (feature, key, by, act) => mergeAct(services, feature, key, by, act),
         allowCommands: (feature, key, by, set) => allowCommands(services, feature, key, by, set),
         steer: (unit, text, by) => steer(services, unit, text, by),
+        stopUnit: (unit, by) => stopUnit(services, unit as never, by),
         decideRisky: (unit, callId, tool, decision, decidedBy) => decideRisky(services, unit, callId, tool, decision, decidedBy),
         setNotifyPrefs: (person, notifyOn) => setNotifyPrefs(services, person, notifyOn),
         rowAct: factory.rowAct, editRoadmapRow: factory.editRoadmapRow,

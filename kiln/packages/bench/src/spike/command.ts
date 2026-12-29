@@ -6,6 +6,7 @@ import { execFile, spawn } from "node:child_process";
 import { mkdtemp, readdir, readlink, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import type { LeftProcess, MovedBranch } from "./records.ts";
 
 /** What a command needs to find its tools. Everything else has to be named. */
@@ -18,7 +19,7 @@ export function environmentFor(names: string[], from: NodeJS.ProcessEnv, tempora
 
 export const MOST_OUTPUT = 1024 * 1024;
 export const DEFAULT_MINUTES = 10;
-export interface RunOptions { cwd: string; env: Record<string, string>; ms?: number; most?: number; signal?: AbortSignal; /** Told the process group as soon as there is one. */ onStart?(pid: number): void }
+export interface RunOptions { cwd: string; env: Record<string, string>; ms?: number; most?: number; signal?: AbortSignal; /** Told the process group as soon as there is one. */ onStart?(pid: number): void; /** r69: what it says, as it says it. */ onSaid?(piece: string): void }
 export interface RunResult { /** Null: it was ended, or never started. */ exit: number | null; ms: number; output: string; cut: boolean; /** What ended it, when it did not end by itself. */ ended: "time" | "stopped" | "not-started" | null; why?: string }
 
 /** The first three quarters and the last one of a long output: how it began, and how it ended. */
@@ -54,8 +55,7 @@ export function runShell(command: string, o: RunOptions): Promise<RunResult> {
       p.stdout.destroy(); p.stderr.destroy();
       resolve({ exit: ended === null ? exit : null, ms: took || performance.now() - at, output: kept.text(), cut: kept.cut, ended, ...(why ? { why } : {}) });
     };
-    p.stdout.on("data", (d: Buffer) => kept.add(d));
-    p.stderr.on("data", (d: Buffer) => kept.add(d));
+    for (const from of [p.stdout, p.stderr]) { const words = new StringDecoder("utf8"); from.on("data", (d: Buffer) => { kept.add(d); if (o.onSaid) try { o.onSaid(words.write(d)); } catch { /* who listens cannot stop it */ } }); }
     o.signal?.addEventListener("abort", stop, { once: true });
     p.once("spawn", () => o.onStart?.(p.pid!));
     p.once("error", (e) => { ended ??= "not-started"; settle(e.message); });

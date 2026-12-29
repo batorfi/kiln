@@ -1,0 +1,22 @@
+{
+ "$id": "kiln:event:unit.word-read/1",
+ "additionalProperties": false,
+ "properties": {
+  "reply": {
+   "type": "integer"
+  },
+  "unit": {
+   "type": "integer"
+  },
+  "word": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "unit",
+  "word",
+  "reply"
+ ],
+ "title": "unit.word-read (version 1)",
+ "type": "object"
+}

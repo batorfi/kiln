@@ -22,7 +22,7 @@ export interface Within {
   /** Names of variables that the person allowed. Never a key of KILN's. */
   variables?: string[];
   ms?: number;
-  signal?: AbortSignal;
+  /** r69: what it says, as it says it. */ onSaid?(piece: string): void; signal?: AbortSignal;
   /** r66: it runs only when nothing else wants the processor. */
   low?: boolean;
 }
@@ -87,7 +87,7 @@ export async function runContained(command: string, w: Within): Promise<Containe
   const mark = `${w.own}.pid`, left = Number(await readFile(mark, "utf8").catch(() => "")); if (Number.isSafeInteger(left) && left > 1) await endGroup(real(w.copy), left); // KILN was ended while a command ran: two must not work in the same copy
   await mkdir(home, { recursive: true, mode: 0o700 }); await mkdir(temporary, { recursive: true, mode: 0o700 });
   const env = { ...environmentFor(w.variables ?? [], process.env, real(temporary)), HOME: real(home) };
-  const r = await runShell(`${w.low ? "/usr/bin/nice -n 15 " : ""}${wrapped(command, w)}`, { cwd: real(w.copy), env, ...(w.ms === undefined ? {} : { ms: w.ms }), ...(w.signal ? { signal: w.signal } : {}), onStart: (pid) => { try { writeFileSync(mark, String(pid), { mode: 0o600 }); } catch { /* it runs all the same */ } } }); await rm(mark, { force: true });
+  const r = await runShell(`${w.low ? "/usr/bin/nice -n 15 " : ""}${wrapped(command, w)}`, { cwd: real(w.copy), env, ...(w.ms === undefined ? {} : { ms: w.ms }), ...(w.signal ? { signal: w.signal } : {}), ...(w.onSaid ? { onSaid: w.onSaid } : {}), onStart: (pid) => { try { writeFileSync(mark, String(pid), { mode: 0o600 }); } catch { /* it runs all the same */ } } }); await rm(mark, { force: true });
   const refused = r.exit !== 0 && REFUSAL.test(r.output);
   return { ...r, refused, output: refused ? `${r.output.trimEnd()}\n\n${DID_NOT_ALLOW}\n` : r.output };
 }

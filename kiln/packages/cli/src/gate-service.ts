@@ -35,7 +35,8 @@ import { roleFor, rosterEntries } from "#record/config/roster.ts";
 import { gateName, inWords, whoIs } from "#server/in-words.ts";
 import { CopyError } from "#server/copies-port.ts";
 import { listOf, notOnMain, putOnMain } from "./to-main.ts";
-import { featureRecord, featuresOf, type FeatureRecord } from "#server/records.ts";
+import { featureOfStep, featureRecord, featuresOf, type FeatureRecord } from "#server/records.ts";
+import { atWork, stepView, type StepView } from "#server/insight/step-view.ts";
 import type { Route } from "#server/http.ts";
 import { inPlain } from "#bench/spike/command.ts";
 import type { DraftKind } from "#durable/gate/answers.ts";
@@ -228,8 +229,10 @@ export class GateService {
     const features = await Promise.all(open.map(async (l) => {
       const k = await this.known(l.feature), rec = k.record!, running = rec.steps.filter((s) => s.state === "runs" && units.steps.some((t) => t.id === s.unit)).at(-1), task = running && units.steps.find((t) => t.id === running.unit), input = task?.input as { role?: string; model?: string } | undefined, waiting = running && (await this.waitingCall(running.unit));
       const waits = l.gateId ? await this.read<WaitDocData>("kiln.wait", l.gateId) : undefined, held = standsWaiting(waits) ? { for: nameOf(waits!.title), factory: waits!.for!.factory, since: waits!.at! } : null, gate = l.gateId ? rec.gates.findLast((g) => g.gateId === l.gateId) : undefined, w = (units.rows.find((t) => (t.input as { feature?: string } | null)?.feature === l.feature)?.checkpoint as { w?: WalkState } | null)?.w, stop = l.gateId === null ? await this.d.f.stopOf(l.feature) : null, way = l.gateId === null && w?.cursor === "9-pr" && !running ? await this.d.f.mergeOf(l.feature) : null, merge = way ? standView(way) : null, build = await buildView(this.reads, l.feature, w, running !== undefined), at = gate?.gateKey ?? w?.cursor ?? rec.gates.at(-1)?.gateKey ?? null, rail = railOf(k.flow, rec.gates, at), judge = input?.role !== undefined && isJudge(input.role, k.flow.roster), limit = await this.d.f.spend(l.feature), failed = l.outcome === "stopped" && !stop ? rec.steps.findLast((s) => s.state === "failed") : undefined, spans = rec.gates.filter((g) => g.opened !== null && !g.delegated).map((g) => (g.ended ?? Date.now()) - g.opened!);
+      // r69: what works for it, also a command that KILN runs, with its last words and how near it is to a limit
+      const watched = (await atWork({ store: this.d.storeDir, hostDir: this.d.hostDir, factory: this.d.f.factoryId, record: rec })).at(-1), view = watched === undefined ? null : await stepView({ store: this.d.storeDir, hostDir: this.d.hostDir, factory: this.d.f.factoryId, feature: l.feature, unit: watched, me: this.d.me(), record: rec, brief: true });
       return {
-        track: trackOf({ flow: k.flow, rail, at, gates: rec.gates, now: l.now, gate, held, step: running ? { what: running.what, since: running.began, judge } : null, command: Boolean(waiting && running), limit, build, stop: stop ? { kind: stop.kind, what: stop.what, at: stop.at ?? null } : null, stopped: l.outcome === "stopped" && !stop ? { what: failed?.what ?? null } : null, merge }), beat: build?.state === "building" ? [] : beatOf(k.flow, at, rec.gates, rec.steps),
+        view: view ? { unit: view.unit, role: view.role, judge: view.judge, now: view.now, limits: view.limits, canStop: view.canStop } : null, track: trackOf({ flow: k.flow, rail, at, gates: rec.gates, now: l.now, gate, held, step: running ? { what: running.what, since: running.began, judge } : null, command: Boolean(waiting && running), limit, build, stop: stop ? { kind: stop.kind, what: stop.what, at: stop.at ?? null } : null, stopped: l.outcome === "stopped" && !stop ? { what: failed?.what ?? null } : null, merge }), beat: build?.state === "building" ? [] : beatOf(k.flow, at, rec.gates, rec.steps),
         times: { worked: rec.steps.reduce((n, s) => n + (s.began === null ? 0 : (s.ended ?? (s.state === "runs" ? Date.now() : s.began)) - s.began), 0), waited: spans.reduce((n, x) => n + x, 0) }, decided: rec.gates.filter((g) => g.state === "decided" && g.move === "approved" && g.by).map((g) => ({ name: g.name, by: g.by! })),
         feature: l.feature, name: k.name, state: l.outcome, now: l.now, rail, gate: gate ? { gateId: gate.gateId, name: gate.name, since: gate.opened, round: gate.round } : null, next: rail.slice(rail.findIndex((x) => x.state === "now") + 1).filter((x) => x.state !== "out").slice(0, 3).map((x) => x.name),
         step: running ? { unit: running.unit, what: running.what, role: input?.role ? roleSaid(input.role) : null, model: input?.model ?? null, place: c && input?.model ? modelSaid(c, input.model).place : null, since: running.began, judge, again: running.again } : null,
@@ -356,8 +359,22 @@ export class GateService {
       }
       case "end-hand-over": { only(a, ["feature", "key"]); did(await this.d.f.disarmDelegation(this.text(a, "feature", 200, true)!, keyOf(a), this.d.me())); return { done: "end-hand-over" }; }
       case "steer": { only(a, ["unit", "text"]); const text = this.text(a, "text", 10_000, true)!; if (!Number.isSafeInteger(a.unit)) throw new Fault(400, "say which step"); did(await this.d.f.steer(a.unit as number, text, this.d.me())); return { done: "steer" }; }
+      case "stop-step": { only(a, ["unit", "feature"]); if (!Number.isSafeInteger(a.unit)) throw new Fault(400, "say which step"); return this.stopStep(a, a.unit as number, this.text(a, "feature", 200, false)); }
       default: throw new Fault(400, "KILN does not know this act");
     }
+  }
+  /** r69 (FR-013): asked once, with what is kept and what may still be paid at most. A judge can be stopped too: it decides nothing by that. */
+  private async stopStep(a: Fields, unit: number, named?: string): Promise<object> {
+    const v = await this.stepOf(unit, named); if (!v.canStop) throw new Fault(409, v.kiln ? "KILN runs this by itself, and it ends by itself" : "this step does not work now, so there is nothing to stop", { stale: true });
+    const label = (await this.known(v.feature)).record!.labels.get(unit) ?? "", build = await buildView(this.reads, v.feature, await this.walkOf(v.feature), true);
+    const task = build?.now && /^workers:[^:]+:T\d+$/.test(label) ? build : null, open = v.limits.money?.open ?? 0, usd = (n: number): string => (n < 0.01 ? "less than one cent" : `$${n.toFixed(2)}`);
+    return twice(a, { title: task ? `Stop task ${task.now!.n}?` : `Stop the ${v.role ?? "step"}?`, says: [
+      task ? `Kept: ${task.done === 0 ? "" : `${task.done} finished task${task.done === 1 ? "" : "s"} with ${task.done === 1 ? "its commit" : "their commits"}, and `}what task ${task.now!.n} has written so far.` : v.judge ? "It has decided nothing. It would begin again from nothing, and the record says that you stopped it." : "What it has written so far is kept in the copy of the feature.",
+      v.now?.does === "runs" ? "KILN ends the command that runs." : open > 0 ? `A reply is under way. It may still be paid for, at most ${usd(open)}.` : "Nothing more is paid for it.", "Then you say how it goes on: again, with another model, by yourself, or not at all."] }, [unit], async () => { did(await this.d.f.stopUnit(unit, this.d.me())); return { done: "stop-step" }; });
+  }
+  private async stepOf(unit: number, named?: string): Promise<StepView> {
+    const feature = named ?? await featureOfStep(this.d.storeDir, unit), rec = feature === null ? null : (await this.known(feature)).record, v = rec && (await stepView({ store: this.d.storeDir, hostDir: this.d.hostDir, factory: this.d.f.factoryId, feature: feature!, unit, me: this.d.me(), record: rec, brief: true }));
+    if (!v) throw new Fault(404, "there is no such step in this factory"); return v;
   }
 
   /** r63 T040, T041 (FR-037 to FR-039): the way into main. What reaches the code host or changes main is said once more before it is done. */

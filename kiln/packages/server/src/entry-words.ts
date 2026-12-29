@@ -5,7 +5,7 @@ import type { FlowDefinition } from "#contracts/flow/types.ts";
 import { gateName, inWords, MOVED, whoIs } from "./in-words.ts";
 
 /** Kinds of entries that tell how the work went on. What belongs to the inside of KILN, as the lane, is not among them. */
-export const TELLS = /^(?:gate\.(?:opened|settled|withdrawn|not-applicable|skipped|became-applicable|hand-over|clarify-started|clarified|clarify-taken-back)|unit\.(?:started|settled|failed|aborted|steered)|walk\.(?!move-ignored)|delegation\.|tool-approval\.|server\.started|feature\.(?:archived|begun|not-begun|merged|closed)|branch\.pushed|request\.opened|main\.brought|merge\.asked|private\.cleared|remark\.decided|step\.not-made|document\.(?:checked|committed)|comments\.replied|commands\.(?:allowed|ran)|task\.(?:committed|stopped|resumed)|requirements\.judged|criteria\.looked|judge\.(?:answered|asked-again|not-seen)|objections?\.(?:answered|accepted)|gate\.answered|spend\.|roadmap\.(?:row-edited|version-produced))/;
+export const TELLS = /^(?:gate\.(?:opened|settled|withdrawn|not-applicable|skipped|became-applicable|hand-over|clarify-started|clarified|clarify-taken-back)|unit\.(?:started|settled|failed|aborted|steered|word-read|stop-asked)|walk\.(?!move-ignored)|delegation\.|tool-approval\.|server\.started|feature\.(?:archived|begun|not-begun|merged|closed)|branch\.pushed|request\.opened|main\.brought|merge\.asked|private\.cleared|remark\.decided|step\.not-made|document\.(?:checked|committed)|comments\.replied|commands\.(?:allowed|ran)|task\.(?:committed|stopped|resumed)|requirements\.judged|criteria\.looked|judge\.(?:answered|asked-again|not-seen)|objections?\.(?:answered|accepted)|gate\.answered|spend\.|roadmap\.(?:row-edited|version-produced))/;
 const list = (x: unknown): string => (Array.isArray(x) ? x.map(String) : []).join(" and ") || "a document";
 const usd = (n: unknown): string => `$${Number(n).toFixed(2)}`;
 const up = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -25,6 +25,8 @@ function says(e: Event, o: { me?: string; flow?: FlowDefinition; /** The step ha
     case "unit.settled": return `${step} is done${d.verdict === "objection" ? ", with an objection" : ""}.`;
     case "unit.failed": return `${step} failed.`;
     case "unit.aborted": return `${step} was ended.`;
+    case "unit.word-read": return "A step read what a person had told it.";
+    case "unit.stop-asked": return `${who(d.by)} stopped a step.`;
     case "unit.steered": return `${who(d.by)} told a step what to look at.`;
     case "walk.admitted": return "The feature was admitted.";
     case "walk.returned": return `The work went back to ${gate(d.target)}.`;
