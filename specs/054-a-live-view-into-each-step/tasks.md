@@ -40,25 +40,25 @@ description: "Task list for a live view into each step (r69)"
 
 ## Phase 4: The terminal (part C, US1 to US5)
 
-- [ ] T017 [US1] Tests in `cli/tests/watch-commands.test.ts`, then `cli/src/watch-service.ts` and `cli/src/watch-commands.ts`: following, once, one kind of line, everything; a finished step; several at work (FR-021).
-- [ ] T018 [US3] `kiln watch say` and `kiln watch stop`.
-- [ ] T019 The commands in `cli/src/places.ts` and `cli/src/command-list.ts`, the lists of the plugin made anew, and what Claude Code gets.
+- [x] T017 [US1] Tests in `cli/tests/watch-commands.test.ts`, then `cli/src/watch-service.ts` and `cli/src/watch-commands.ts`: following, once, one kind of line, everything; a finished step; several at work (FR-021).
+- [x] T018 [US3] `kiln watch say` and `kiln watch stop`.
+- [x] T019 The commands in `cli/src/places.ts` and `cli/src/command-list.ts`, the lists of the plugin made anew, and what Claude Code gets.
 
 ## Phase 5: The pages (part D, US1 to US6)
 
-- [ ] T020 [US1] `/record/step` in `server/src/door/`, and the page in `server/src/door/pages.ts`.
-- [ ] T021 [US1] Tests in `cli/tests/watch-browser.test.ts`, then `web/public/{step.html,step-page.js,step.css}`: a writer and a worker (designs w2, w3); the text under the eyes stays; following (FR-006, FR-022).
-- [ ] T022 [US4] A judge while it works and after (design w4).
-- [ ] T023 [US2] [US3] Limits, words and stopping (design w5). The text of a word that was not read goes into the draft of the gate that waits.
-- [ ] T024 [US5] Going through a finished step, its tries, one kind of line, the way back to the gate (design w6).
-- [ ] T025 [US6] What is not shown, and a lost connection (design w7).
+- [x] T020 [US1] `/record/step` in `server/src/door/`, and the page in `server/src/door/pages.ts`.
+- [x] T021 [US1] Tests in `cli/tests/watch-browser.test.ts`, then `web/public/{step.html,step-page.js,step.css}`: a writer and a worker (designs w2, w3); the text under the eyes stays; following (FR-006, FR-022).
+- [x] T022 [US4] A judge while it works and after (design w4).
+- [x] T023 [US2] [US3] Limits, words and stopping (design w5). The text of a word that was not read goes into the draft of the gate that waits.
+- [x] T024 [US5] Going through a finished step, its tries, one kind of line, the way back to the gate (design w6).
+- [x] T025 [US6] What is not shown, and a lost connection (design w7).
 - [ ] T026 [US1] The ways to it: Now with the last words and "Watch it" (design w1), the gate, the record, the trace (FR-002). Raising the money there and on Now before it is reached (FR-011).
-- [ ] T027 At 390 pixels, in dark, with the keyboard, with less motion, and what a screen reader hears (SC-010, FR-022).
+- [x] T027 At 390 pixels, in dark, with the keyboard, with less motion, and what a screen reader hears (SC-010, FR-022).
 
 ## Phase 6: Keeping (part E, US5, US6)
 
-- [ ] T028 [US5] Tests, then `server/src/insight/course-settings.ts`: days for each factory, 0 deletes at the end of the step, what is too old is gone also before anybody took it away (FR-017).
-- [ ] T029 [US5] `kiln watch keep` and the settings page (design w8), asked twice when text goes.
+- [x] T028 [US5] Tests, then `server/src/insight/course-settings.ts`: days for each factory, 0 deletes at the end of the step, what is too old is gone also before anybody took it away (FR-017).
+- [x] T029 [US5] `kiln watch keep` and the settings page (design w8), asked twice when text goes.
 - [ ] T030 [US6] The course stands in no trace that is sent, no team space, no diagnostic file and no copy that KILN makes (FR-018).
 
 ## Phase 7: The end (part F)

@@ -68,17 +68,23 @@ export interface StepView {
   tries: { unit: number; state: StepLine["state"]; reason: string | null; now: boolean }[]; limits: Limits; words: Word[]; canSay: boolean; canStop: boolean;
   /** What it does just now, for a line. Never a judge's words. */ now: { does: string; path: string | null; since: number; tail: string; words: number; for?: string } | null;
   numbers: { replies: number; read: number; searches: number; changed: number; notOpened: string[]; usd: number; usdAll: number };
+  /** It has read something restricted, so its words are not shown while it works. */ quiet: boolean; /** What a judge found, once it has decided. */ findings: string[];
   /** Something works for it just now: the step, or a command that KILN runs for it. */ works: boolean;
   course: CoursePart;
 }
 /** The tasks of the factory that run commands without a model. */
 const RUNS_ITSELF = ["kiln.build", "kiln.proof", "kiln.safe-point"];
+/** A step that builds is told by its task, as on the page Now: "Task 5 of 11: ask the bank for the last result". */
+async function taskOf(store: string, feature: string, label: string): Promise<string | null> {
+  const id = /^workers:[^:]+:([A-Za-z]+\d+)$/.exec(label)?.[1]; if (!id) return null;
+  return withReader(store, async (s) => { let said: string | null = null; for (let n = 1; ; n++) { const items = (await s.snapshot<{ items?: { id: string; title: string; kind: string }[] }>("kiln.build", `${feature}:${n}`))?.items; if (!items) return said; const i = items.findIndex((x) => x.id === id); if (i >= 0) said = `${items[i]!.kind === "repair" ? "Repair" : "Task"} ${i + 1} of ${items.length}: ${items[i]!.title.replaceAll("`", "")}`; } });
+}
 export interface StepAsked { store: string; hostDir: string; factory: string; feature: string; unit: number; after?: number; me?: string; running?: boolean; now?: number; /** It was read already. */ record?: FeatureRecord; /** Only what stands beside the course. */ brief?: true }
 /** Null: this feature has no such step. */
 export async function stepView(q: StepAsked): Promise<StepView | null> {
   const now = q.now ?? Date.now(), r = q.record ?? (await featureRecord({ store: q.store, feature: q.feature, factory: q.factory, hostDir: q.hostDir, ...(q.me === undefined ? {} : { me: q.me }), running: q.running ?? true, now })); if (!r) return null;
   const sum = sumOf(q.hostDir, q.factory, q.feature, q.unit), line = r.steps.find((s) => s.unit === q.unit); if (!line && !(sum?.role === "kiln")) return null;
-  const { flow, steered, spend, own } = await withReader(q.store, async (s) => ({ flow: (await s.snapshot<{ pinnedFlow?: FlowDefinition }>("kiln.walk", q.feature))?.pinnedFlow ?? flowOf("v2"), steered: await s.snapshot<{ entries: { text: string; by: string; at: number; readAt?: number; reply?: number }[] }>("kiln.steer", String(q.unit)), spend: await s.snapshot<SpendDocData>("kiln.spend", q.feature), own: line ? undefined : (await Promise.all(RUNS_ITSELF.map((kind) => s.tasks({ kind })))).flat().find((t) => Number(t.id) === q.unit) }));
+  const { flow, steered, spend, own, found } = await withReader(q.store, async (s) => ({ flow: (await s.snapshot<{ pinnedFlow?: FlowDefinition }>("kiln.walk", q.feature))?.pinnedFlow ?? flowOf("v2"), steered: await s.snapshot<{ entries: { text: string; by: string; at: number; readAt?: number; reply?: number }[] }>("kiln.steer", String(q.unit)), spend: await s.snapshot<SpendDocData>("kiln.spend", q.feature), found: line?.state === "done" && sum?.judge ? ((await s.tasks({ kind: "kiln.unit" })).find((t) => Number(t.id) === q.unit)?.outcome as { result?: { findings?: { text: string }[] | null } } | undefined)?.result?.findings ?? [] : [], own: line ? undefined : (await Promise.all(RUNS_ITSELF.map((kind) => s.tasks({ kind })))).flat().find((t) => Number(t.id) === q.unit) }));
   const kiln = !line, role = kiln ? null : line!.role ?? sum?.role ?? null, judge = role !== null && (isJudge(role, flow.roster) || sum?.judge === true), decided = judge && line?.state === "done";
   // what KILN runs itself is no step of the record. It is over once its task is
   const over = kiln && (own === undefined || own.status === "terminal"), state: StepLine["state"] = line ? line.state : over ? "done" : "runs", ended = line ? line.ended : over ? sum!.last : null, /** A command for a step runs after the step has ended. */ command = Boolean(sum?.runs) && (line ? !over : true), runs = q.running !== false && (state === "runs" || state === "waits its turn" || command);
@@ -93,10 +99,10 @@ export async function stepView(q: StepAsked): Promise<StepView | null> {
   const words = (steered?.entries ?? []).map((e, entry): Word => ({ entry, text: e.text, by: whoIs(e.by, q.me), at: e.at, readAt: e.readAt ?? null, reply: e.reply ?? null, state: e.readAt !== undefined ? "read" : ended === null ? "waits" : "not read" }));
   const course: CoursePart = q.brief ? { lines: [], next: 0, more: false, held: closed, state: sum ? "there" : "none", until: null } : courseOf(q.hostDir, { factory: q.factory, feature: q.feature, unit: q.unit, judge, decided, ended, ...(q.after === undefined ? {} : { after: q.after }), now });
   return {
-    feature: q.feature, featureName: r.name, unit: q.unit, what: line?.what ?? (sum!.label === "kiln:proof" ? "runs the commands for the judge" : sum!.label === "kiln:safe-point" ? "tries the commands before anything is built" : "runs commands"),
+    feature: q.feature, featureName: r.name, unit: q.unit, what: (await taskOf(q.store, q.feature, label)) ?? line?.what ?? (sum!.label === "kiln:proof" ? "runs the commands for the judge" : sum!.label === "kiln:safe-point" ? "tries the commands before anything is built" : "runs commands"),
     gate: key === null ? null : { key, name: gateName(key, flow), round: gate?.round ?? null, gateId: gate?.gateId ?? null, state: gate?.state ?? null },
     role: role === null ? null : roleSaid(role), kiln, model: line?.model ?? sum?.model ?? null, place: mine.at(-1)?.place ?? (sum?.ask?.tokens ? "elsewhere" : null), judge, decided, state, reason: line?.reason ?? null, stoppedBy: line?.stoppedBy ?? null, began: line?.began ?? sum?.begun ?? null, ended, again: line?.again ?? 0, given: line?.given ?? [],
-    tries: tries.map((s) => ({ unit: s.unit, state: s.state, reason: s.reason ?? null, now: s.unit === q.unit })), limits, words, works: runs, canSay: q.running !== false && state === "runs" && !kiln && !judge, canStop: runs && (!kiln || (command && sum!.label?.startsWith("kiln:build") === true)), now: doing,
+    tries: tries.map((s) => ({ unit: s.unit, state: s.state, reason: s.reason ?? null, now: s.unit === q.unit })), limits, words, quiet: sum?.quiet === true, findings: decided ? found.map((f) => String(f.text)) : [], works: runs, canSay: q.running !== false && state === "runs" && !kiln && !judge, canStop: runs && (!kiln || (command && sum!.label?.startsWith("kiln:build") === true)), now: doing,
     numbers: { replies: sum?.replies ?? 0, read: sum?.read.size ?? 0, searches: sum?.searches ?? 0, changed: sum?.changes.size ?? 0, notOpened: sum && !closed ? [...sum.found].filter((f) => !sum.read.has(f) && !sum.changes.has(f)).slice(0, 20) : [], usd: mine.reduce((n, x) => n + x.usd, 0), usdAll: r.requests.filter((x) => tries.some((s) => s.unit === x.unit)).reduce((n, x) => n + x.usd, 0) },
     course,
   };

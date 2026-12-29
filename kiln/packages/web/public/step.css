@@ -1,0 +1,30 @@
+/* r69 (designs w1 to w10): the course of a step, and what stands beside it. Every value is a token of shared.css. */
+.course { list-style: none; margin: 0; padding: 0; }
+.course > li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--space-2) var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--color-border-default); }
+.course > li:first-child { border-top: 0; } .course > li[hidden] { display: none; }
+.course__sign { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--color-surface-sunken); color: var(--color-text-secondary); font: 600 .74rem/1 var(--font-sans); }
+.course time { color: var(--color-text-secondary); font-size: .8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.course__what { min-width: 0; overflow-wrap: anywhere; } .course__what > p, .course__more > p { margin: var(--space-1) 0 0; }
+.course__more { grid-column: 2 / -1; min-width: 0; } .course__more:empty { display: none; }
+.course .meta { color: var(--color-text-secondary); font-size: .84rem; } .course code { font-family: var(--font-mono); font-size: .84rem; overflow-wrap: anywhere; }
+.course summary { cursor: pointer; } .course summary + * { margin-top: var(--space-2); }
+.course__now .course__sign { background: var(--color-status-info-bg); color: var(--color-status-info-fg); position: relative; }
+.course__now .course__sign::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--color-status-info-fg); border-right-color: transparent; animation: track-turn 1.6s linear infinite; }
+.course__bad .course__sign { background: var(--color-status-danger-bg); color: var(--color-status-danger-fg); } .course__good .course__sign { background: var(--color-status-ok-bg); color: var(--color-status-ok-fg); }
+.course__me .course__sign { background: var(--color-action-primary); color: var(--color-text-on-accent); } .course__warn .course__sign { background: var(--color-status-wait-bg); color: var(--color-status-wait-fg); }
+body[data-away] .course__now .course__sign::after { animation: none; } @media (prefers-reduced-motion: reduce) { .course__now .course__sign::after { animation: none; } }
+.written { background: var(--color-surface-sunken); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); line-height: 1.6; overflow-wrap: anywhere; }
+.written p { margin: 0; white-space: pre-wrap; } .written p + p { margin-top: var(--space-3); } .written .written__title { font-weight: 600; }
+.written--live p:last-child::after { content: ""; display: inline-block; width: 8px; height: 1.05em; margin-left: 2px; vertical-align: -.18em; background: var(--color-status-info-fg); }
+.thought { font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.lines { margin: 0; font: .8rem/1.6 var(--font-mono); background: var(--color-surface-sunken); border-radius: var(--radius-md); padding: var(--space-3) 0; overflow: auto; max-height: 28rem; }
+.lines span { display: block; padding: 0 var(--space-4); white-space: pre; width: max-content; min-width: 100%; box-sizing: border-box; min-height: 1.6em; } .lines .new { background: var(--color-status-ok-bg); color: var(--color-status-ok-fg); } .lines .gone { background: var(--color-status-danger-bg); color: var(--color-status-danger-fg); }
+.used + .used { margin-top: var(--space-4); } .used p { display: flex; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-1); font-size: .9rem; } .used p span:last-child { font-variant-numeric: tabular-nums; }
+.used__bar { height: 8px; border-radius: 4px; background: var(--color-border-default); overflow: hidden; } .used__bar i { display: block; height: 100%; background: var(--color-chart-1); } .used--near .used__bar i { background: var(--color-status-wait-fg); } .used--near p { color: var(--color-status-wait-fg); font-weight: 600; } .used ~ .side-note { margin-top: var(--space-4); }
+.follow { position: sticky; bottom: var(--space-4); display: flex; justify-content: center; margin-top: var(--space-3); pointer-events: none; } .follow .button { pointer-events: auto; background: var(--color-surface-raised); }
+.follow { gap: var(--space-2); flex-wrap: wrap; } .follow .follow__beside { display: none; } @media (max-width: 1100px) { .follow .follow__beside { display: inline-flex; } }
+.play { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; } .play input { width: 100%; accent-color: var(--color-action-primary); } .play span { font: .84rem var(--font-mono); font-variant-numeric: tabular-nums; }
+.play ~ .row { margin-top: var(--space-3); } .play ~ .row label { display: inline-flex; gap: var(--space-2); align-items: center; }
+.told { list-style: none; margin: 0 0 var(--space-4); padding: 0; } .told li + li { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border-default); } .told p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; } .told .meta { white-space: normal; }
+[data-page="step"] .stack > div:empty { display: none; } .through:not(:empty) { margin-bottom: var(--space-5); } .used p span:first-child { flex: 1 0 auto; } .used p span:last-child { text-align: right; }
+@media (max-width: 480px) { .written { padding: var(--space-3); } }

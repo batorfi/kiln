@@ -60,9 +60,22 @@ export function courseOf(hostDir: string, q: CourseAsked): CoursePart {
   } catch { return empty("none"); } finally { closeSync(fd); }
 }
 
+/** Whether its last line says that nothing more comes. A command that KILN runs for a step comes after the end of it. */
+function isOver(file: string, size: number): boolean {
+  try { const fd = openSync(file, "r"); try { const want = Math.min(size, 256 * 1024), buf = Buffer.alloc(want); readSync(fd, buf, 0, want, size - want); const l = JSON.parse(buf.toString("utf8").trimEnd().split("\n").at(-1)!) as Kept; return l.k === "end" || l.k === "ran"; } finally { closeSync(fd); } } catch { return false; }
+}
+/** With 0 days a text goes at the end of its step. One that has no end was left by a stop of KILN, and goes after a day. */
+const goes = (file: string, st: { mtimeMs: number; size: number }, days: number, now: number): boolean => (days === 0 ? st.mtimeMs + DAY <= now || isOver(file, st.size) : st.mtimeMs + days * DAY <= now);
 /** Takes away what is older than it is to be kept. Never throws. */
 export function ageOutCourses(hostDir: string, factory: string, now = Date.now(), days = courseDays(hostDir, factory)): number {
-  let n = 0; const dir = coursesDir(hostDir, factory), keep = Math.max(days * DAY, days === 0 ? DAY : 0); if (!existsSync(dir)) return 0; // with 0 days a file goes at the end of its step. One that is still there after a day was left by a stop of KILN
-  try { for (const f of readdirSync(dir)) try { const at = join(dir, f); for (const name of readdirSync(at)) try { const file = join(at, name); if (name.endsWith(".jsonl") && statSync(file).mtimeMs + keep <= now) { rmSync(file); n++; } } catch { /* the next look finds it again */ } try { rmdirSync(at); } catch { /* it is not empty */ } } catch { /* as above */ } } catch { /* as above */ }
+  let n = 0; const dir = coursesDir(hostDir, factory); if (!existsSync(dir)) return 0;
+  try { for (const f of readdirSync(dir)) try { const at = join(dir, f); for (const name of readdirSync(at)) try { const file = join(at, name); if (name.endsWith(".jsonl") && goes(file, statSync(file), days, now)) { rmSync(file); n++; } } catch { /* the next look finds it again */ } try { rmdirSync(at); } catch { /* it is not empty */ } } catch { /* as above */ } } catch { /* as above */ }
   return n;
+}
+export interface CoursesKept { steps: number; features: number; bytes: number; /** When the last line of the oldest was written. */ oldest: number | null }
+/** What is there now. `days`: only what would go if it were kept so long. */
+export function coursesKept(hostDir: string, factory: string, days?: number, now = Date.now()): CoursesKept {
+  const dir = coursesDir(hostDir, factory), out: CoursesKept = { steps: 0, features: 0, bytes: 0, oldest: null }; if (!existsSync(dir)) return out;
+  try { for (const f of readdirSync(dir)) { let any = false; try { for (const name of readdirSync(join(dir, f))) { if (!name.endsWith(".jsonl")) continue; const at = join(dir, f, name), st = statSync(at); if (days !== undefined && !goes(at, st, days, now)) continue; any = true; out.steps++; out.bytes += st.size; out.oldest = Math.min(out.oldest ?? Infinity, Math.round(st.mtimeMs)); } } catch { /* it went meanwhile */ } if (any) out.features++; } } catch { /* as above */ }
+  return out;
 }
