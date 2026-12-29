@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: KILN 1.0.0</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/browser.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/flow.css"><link rel="stylesheet" href="release.css"></head>
+<body class=page-only><div class="app"><main class="content" data-nav="" >
+<div class="page-header"><div><p class="breadcrumb">Making a release</p><h1>KILN 1.0.0</h1><p class="page-header__subtext">For us. Two commands make it and try it, and a person publishes it.</p></div><div class="row"></div></div>
+<div class="stack"><div><p class="state-name">Make it, and try it</p><pre class="term"><b>$ npm run release -- make 1.0.0</b>
+From commit 5952cf7 on main, nothing changed beside it <b>✓</b>
+1,214 files, 19 MB. No key, no address, no path of a machine, no unknown file <b>✓</b>
+Made twice, and it is the same <b>✓</b>
+<b>$ npm run release -- try 1.0.0</b>
+installed on an empty account <b>✓</b>   set up <b>✓</b>   a feature to Merge <b>✓</b>   updated <b>✓</b>   taken back <b>✓</b>   removed <b>✓</b></pre></div><div><p class="state-name">Something is wrong</p><pre class="term"><b>$ npm run release -- make 1.0.0</b>
+Stopped. kiln.config/agents/worker.md, line 14, holds an email address.</pre></div><div><p class="state-name">Publish it, a person only</p><pre class="term"><b>$ npm run release -- publish 1.0.0</b>
+This makes version 1.0.0 public at github.com/batorfi/kiln. Others can fetch it at once.
+  kiln-1.0.0.tgz   19 MB    kiln-demo-1.0.0.tgz   2.1 MB    install.sh    release.json    notes.md
+  The tag v1.0.0 is put on commit 5952cf7.
+Type the version to publish it: <b>1.0.0</b></pre></div><div><p class="state-name">The list that goes with it</p><section class="card" aria-label="release.json"><p class="section-label">release.json</p><dl class="facts"><dt>Version</dt><dd>1.0.0, of commit 5952cf7</dd><dt>For</dt><dd>Macs with Apple silicon, Node 22.19 or newer</dd><dt>Files</dt><dd>1,214, each with its checksum</dd><dt>Parts of others</dt><dd>97, with their licences</dd><dt>Checks</dt><dd>3,852 tests, 186 crash tests, the trial of the package</dd><dt>Known to be wrong</dt><dd>4 points, in the notes</dd></dl></section></div></div>
+</main></div><script src="frame.js"></script></body></html>

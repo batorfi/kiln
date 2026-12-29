@@ -1,0 +1,10 @@
+p1-install 1200
+p2-start 900
+p3-demo 1220
+p4-update 1100
+p5-update-states 1180
+p6-terminal 1240
+p7-credit 1060
+p8-first-page 1320
+p9-release 1240
+p10-narrow 1960 1690
