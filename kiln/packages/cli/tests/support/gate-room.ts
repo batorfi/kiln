@@ -19,7 +19,7 @@ export const FOUND = [
   { text: "Loans are 14 days, and 21 were agreed.", basis: ["specification"], places: [{ file: "loans.ts", from: 2, to: 2 }] }, { text: "There is no test for it.", basis: ["specification"] },
   { text: "The limit stands twice.", basis: ["specification"], places: [{ file: "nowhere.ts", from: 3, to: 3 }, { file: "loans.ts", from: 90, to: 90 }] },
 ];
-export interface GateRoom { f: Factory; g: GateService; places: PlaceService; zed: PlayedZed; ws: string; own: string; gateId: string; read(): Promise<any> }
+export interface GateRoom { f: Factory; g: GateService; places: PlaceService; zed: PlayedZed; ws: string; own: string; gateId: string; store: string; hostDir: string; read(): Promise<any> }
 export async function gateRoom(findings: object[], run: (x: GateRoom) => Promise<void>, o: { /** Where the walk stops for the test. */ stop?: string; walk?: WalkInput; team?: object } = {}): Promise<void> {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "k44-gate-"))), store = join(dir, "s"), hostDir = join(dir, "host"), configDir = join(dir, "kiln.config"), own = join(dir, "shop"), ws = join(dir, "work"); let f: Factory | undefined;
   try {
@@ -30,6 +30,6 @@ export async function gateRoom(findings: object[], run: (x: GateRoom) => Promise
     f = await openFactory({ store, configDir, factoryId: "shop", lane: lane(), review: reviewPort, policy: { resolveModelFor: (r: string) => (r === "code-reviewer" ? "judge-remote-strongest" : "gemma4:4b") } as never, workers: { runTurn }, ...(o.team ? { team: o.team as never } : {}) }); await f.ready;
     const zed = playedZed(dir), places = new PlaceService({ hostDir, me: () => ME, zed: () => zed.command }), g = new GateService({ f, storeDir: store, hostDir, configDir, repoPath: ws, me: () => ME, places: new FactoryPlaces(places, "shop", ws) });
     await f.walks.admit("a", "loans", walk); const d = await drive(f, "loans", (x) => (x.gateKey === (o.stop ?? "6-review") ? undefined : { decidedBy: ME, ...(x.gateKey === "gate0" ? { admit: {} } : {}) })), gateId = d.last.openGate!.gateId;
-    await run({ f, g, places, zed, ws, own, gateId, read: () => g.gate(gateId) });
+    await run({ f, g, places, zed, ws, own, gateId, store, hostDir, read: () => g.gate(gateId) });
   } finally { await f?.close().catch(() => {}); rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 25 }); }
 }

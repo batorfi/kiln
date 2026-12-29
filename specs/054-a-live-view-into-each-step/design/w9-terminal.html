@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: The same in the terminal</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/browser.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/flow.css"><link rel="stylesheet" href="live.css"></head>
+<body><div class="app"><main class="content" data-nav="Factories" data-factory="billing" data-state="wait">
+<div class="page-header"><div><p class="breadcrumb">States</p><h1>The same in the terminal</h1><p class="page-header__subtext">For the reader of the drawing.</p></div><div class="row"></div></div>
+<div class="stack"><div><p class="state-name">Follow the running step</p><pre class="term"><b>$ kiln watch --in billing</b>
+Task 5 of 11: ask the bank for the last result     worker · deepseek-v4.1-flash
+<i>15:02</i>  given     task 5, FR-9, 3 files
+<i>15:02</i>  read      src/bank.ts, src/pay/charge.ts, tests/charge.test.ts
+<i>15:03</i>  changed   tests/charge.test.ts   +18
+<i>15:03</i>  ran       npm test   1 of 141 failed
+<i>15:04</i>  changed   src/pay/charge.ts   +6 -2
+<i>15:04</i>  you       Use the timeout from the settings, not a number.   <i>read 15:05</i>
+<i>15:06</i>  <b>●</b> runs    npm test   for 0:12
+<i>replies 9 of 60 · money $2.31 of $5.00 · Ctrl-C leaves, the step goes on</i></pre></div><div><p class="state-name">Say a word, or stop it</p><pre class="term"><b>$ kiln watch say "Use the one in src/bank.ts." --in billing</b>
+It waits for the next reply of task 5.
+<b>$ kiln watch stop --in billing</b>
+Stop task 5? 4 finished tasks are kept. A reply is under way, at most $0.04. [y/N]</pre></div><div><p class="state-name">A judge</p><pre class="term"><b>$ kiln watch --in billing</b>
+Code review, round 1     code reviewer · claude-opus-5.6
+<i>15:40</i>  given     the specification, the design, 9 files, 141 tests passed
+<i>15:41</i>  read      src/bank.ts
+<i>15:41</i>  <b>●</b> judges  for 1:05   <i>its words come once it has decided</i></pre></div><div><p class="state-name">Look at a finished one</p><pre class="term"><b>$ kiln watch --step 214 --lines changed</b>
+<i>0:00</i>  given     the specification, the design, the names of 214 files
+<i>3:41</i>  wrote     plan.md   640 words
+<i>6:20</i>  wrote     tasks.md   11 tasks
+<i>8:02</i>  finished  5 replies, $0.22, 2 tries
+<i>Its text is kept until 12 January. --all shows every word.</i></pre></div></div>
+</main></div><script src="frame.js"></script></body></html>

@@ -25,6 +25,7 @@ export const FACTORY_PAGES: Record<string, PageAt> = {
   code: { name: "Code", file: "code.html" },
   foundations: { name: "Foundations", file: "foundations.html" },
   gate: { name: "Gate brief", file: "gate.html" },
+  step: { name: "A step", file: "step.html" },
   feature: { name: "Feature record", file: "feature.html" },
   knowledge: { name: "Knowledge", file: "s8-knowledge.html", menu: true },
   bench: { name: "Bench", file: "s17-bench.html", menu: true },

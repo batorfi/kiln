@@ -41,4 +41,7 @@ export const unitEntries: CatalogEntry[] = [
   entry("unit.failed", unitFailed), // written by the walk when it sees the step's end: the library ends a failed unit itself, outside any commit of ours
   unitStarted,
   entry("unit.steered", unitSteered),
+  // r69 (research R6, R8): a step took a word of a person into this reply; and a person asked that it stops. That it ended stands in `unit.aborted`.
+  entry("unit.word-read", obj({ unit: int, word: int, reply: int })),
+  entry("unit.stop-asked", obj({ unit: int, by: nonEmpty })),
 ];

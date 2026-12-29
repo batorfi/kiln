@@ -1,0 +1,19 @@
+{
+ "$id": "kiln:event:unit.stop-asked/1",
+ "additionalProperties": false,
+ "properties": {
+  "by": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "unit": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "unit",
+  "by"
+ ],
+ "title": "unit.stop-asked (version 1)",
+ "type": "object"
+}

@@ -98,9 +98,9 @@ export const requestsOf = (hostDir: string, factory: string, of: { feature?: str
 
 // ── one feature ──
 export interface GateLine { gateId: string; gateKey: string; name: string; round: number; state: "waits" | "decided" | "sent back" | "does not apply" | "left out"; opened: number | null; ended: number | null; /** For a reader. */ by?: string; delegated?: true; move?: string; target?: string; note?: string; why?: string; /** The entries where it was opened and closed. */ entry: number; closed: number | null }
-export interface StepLine { unit: number; what: string; state: "waits its turn" | "runs" | "done" | "failed" | "ended"; role: string | null; model: string | null; began: number | null; ended: number | null; /** How often it was begun again after KILN had stopped. */ again: number; reason?: string; /** The entries where it began and ended. */ entry: number | null; closed: number | null; /** When it worked. */ ran: Span[] }
+export interface StepLine { unit: number; what: string; /** r69: the gate that it works for, and what it was given, from the record. */ gate?: string; given?: { kind: string; name: string; version?: number }[]; stoppedBy?: string; state: "waits its turn" | "runs" | "done" | "failed" | "ended"; role: string | null; model: string | null; began: number | null; ended: number | null; /** How often it was begun again after KILN had stopped. */ again: number; reason?: string; /** The entries where it began and ended. */ entry: number | null; closed: number | null; /** When it worked. */ ran: Span[] }
 export interface FeatureRecord {
-  feature: string; name: string; line: FeatureLine; gates: GateLine[]; steps: StepLine[]; requests: Request[]; usd: number; /** Null: it was not admitted yet, or never. */ journey: Journey | null;
+  feature: string; name: string; line: FeatureLine; gates: GateLine[]; steps: StepLine[]; /** KILN's own names of the steps. The tries of one step have the same. A map, so it is in no answer to a page. */ labels: ReadonlyMap<number, string>; requests: Request[]; usd: number; /** Null: it was not admitted yet, or never. */ journey: Journey | null;
   delegation: { by: string; at: number; ended: { at: number; why: string } | null } | null;
   /** Null: it is not archived. */ archive: { name: string; at: number; bytes: number; /** Null: the file is there and is what the record says. */ trouble: string | null } | null;
   /** The number of its first event, which no other feature has. */ first: string; /** The entry that ended it. Null: it goes on. */ over: number | null; /** The last event that is told here. */ seq: number; /** Of the past: what is not from then. */ today?: string[];
@@ -130,7 +130,7 @@ async function archiveOf(store: string, e: Event): Promise<NonNullable<FeatureRe
 /** Null: this record has no such feature. */
 export async function featureRecord(o: { store: string; feature: string; /** The name under which its requests to models were noted. */ factory: string; hostDir: string; me?: string; flow?: FlowDefinition; /** False: nobody runs this factory now. */ running?: boolean; /** r36: as it was after this entry, at this time. */ then?: Moment; /** For tests. */ now?: number }): Promise<FeatureRecord | null> {
   return withReader(o.store, async (r) => {
-    const lines = new Map<string, Line>(), gates: GateLine[] = [], steps = new Map<number, StepLine>(), notes = new Map<string, string>(), src = fromReader(r); let delegation: FeatureRecord["delegation"] = null, archive: FeatureRecord["archive"] = null, later: FeatureRecord["archive"] = null, seq = 0, first = "", ends: number | null = null; const then = o.then;
+    const lines = new Map<string, Line>(), gates: GateLine[] = [], steps = new Map<number, StepLine>(), labels = new Map<number, string>(), notes = new Map<string, string>(), src = fromReader(r); let delegation: FeatureRecord["delegation"] = null, archive: FeatureRecord["archive"] = null, later: FeatureRecord["archive"] = null, seq = 0, first = "", ends: number | null = null; const then = o.then;
     const flow = o.flow ?? (await r.snapshot<{ pinnedFlow?: FlowDefinition }>("kiln.walk", o.feature))?.pinnedFlow, told = new Map<number, StepTold & { again: number }>(), returned: Returned[] = [], applies: Record<string, boolean> = {}, fixes: Record<string, number> = {}, clocks = new Set<string>(); let admitted: number | null = null;
     const moves: { gate: GateLine; ref: unknown }[] = [], say = (k: string): string => gateName(k, flow);
     for await (const e of readRun(src, o.feature)) {
@@ -152,11 +152,13 @@ export async function featureRecord(o: { store: string; feature: string; /** The
         case "feature.archived": archive = await archiveOf(o.store, e); break;
         default: break;
       }
+      if (e.type === "step.told" && steps.has(Number(d.unit))) Object.assign(steps.get(Number(d.unit))!, { gate: String(d.gate), given: (Array.isArray(d.given) ? d.given : []).map((g: any) => ({ kind: String(g.kind), name: String(g.name), ...(Number.isInteger(g.version) ? { version: Number(g.version) } : {}) })) });
       if (e.type.startsWith("unit.") && Number.isInteger(d.unit)) {
         const u = Number(d.unit), s = steps.get(u) ?? { unit: u, what: "", state: "waits its turn", role: null, model: null, began: null, ended: null, again: 0, entry: null, closed: null, ran: [] } as StepLine; steps.set(u, s);
-        if (typeof d.label === "string") s.what = inWords(d.label, flow);
+        if (typeof d.label === "string") { s.what = inWords(d.label, flow); labels.set(u, d.label); }
+        if (e.type === "unit.stop-asked") s.stoppedBy = whoIs(e.actor, o.me);
         if (e.type === "unit.started") { if (s.began !== null) s.again++; s.began ??= at(e); s.entry ??= e.seq; s.state = "runs"; }
-        else if (e.type !== "unit.queued" && e.type !== "unit.steered") { s.state = e.type === "unit.settled" ? "done" : e.type === "unit.failed" ? "failed" : "ended"; s.ended = at(e); s.closed = e.seq; if (d.reason) s.reason = String(d.reason); }
+        else if (/^unit\.(settled|failed|aborted)$/.test(e.type)) { s.state = e.type === "unit.settled" ? "done" : e.type === "unit.failed" ? "failed" : "ended"; s.ended = at(e); s.closed = e.seq; if (d.reason) s.reason = String(d.reason); }
       }
     }
     const line = lines.get(o.feature); if (!line) return null;
@@ -173,12 +175,15 @@ export async function featureRecord(o: { store: string; feature: string; /** The
     const over = line.outcome === "merged" || line.outcome === "given up" || line.outcome === "not admitted";
     const journey = journeyOf({ ...(flow ? { flow } : {}), admitted, to: line.ended ?? (then ? then.at : Math.max(now, k.lastAt)), over, ...(line.outcome === "stopped" ? { stopped: nowOf(line).replace(/^stopped: /, "") } : {}), gates: gates.map((g) => (clocks.has(g.gateId) ? { ...g, clock: true as const } : g)), steps: [...told.values()], returned, applies, fixes, off, nameOf: say });
     return {
-      feature: o.feature, name, gates, steps: all, requests, delegation, archive, first, over: ends, seq, usd: sum(requests.map((q) => q.usd)),
+      feature: o.feature, name, gates, steps: all, labels, requests, delegation, archive, first, over: ends, seq, usd: sum(requests.map((q) => q.usd)),
       line: { feature: line.feature, name, outcome: line.outcome, now: nowOf(line), began: line.began, ended: line.ended, steps: line.steps, gateId: line.gateId, archived: line.archived, decided: [...line.decided].map(([by, n]) => ({ by: whoIs(by, o.me), gates: n })) },
       journey, ...(then ? { today: ["Its name, and the roles and models of its steps, are read from today’s documents. The record does not keep older ones.", ...(kept?.trouble ? ["Its archive cannot be read any more, so its notes and models are not known."] : [])] } : {}),
     };
   });
 }
+
+/** The feature of a step, from the record. Null: there is no such step. */
+export async function featureOfStep(store: string, unit: number): Promise<string | null> { return withReader(store, async (s) => { for await (const e of readRecord(fromReader(s), {})) if (e.type.startsWith("unit.") && Number((e.data as { unit?: unknown }).unit) === unit) { const run = runOf(e); if (run !== null) return run; } return null; }); }
 
 // ── the record itself ──
 export interface Entry { seq: number; at: number; type: string; what: string; by: string; feature: string | null; data: object }

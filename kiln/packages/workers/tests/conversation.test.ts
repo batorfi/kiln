@@ -17,7 +17,7 @@ import type { Readiness } from "#lane/residency.ts";
 import { GenerationTimeoutError } from "#lane/timeout.ts";
 import type { LaneApi } from "#durable/types.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
-import { checkEgress, buildInterruptionNotice, createWorkers, EgressBlockedError, heldBackFor, ReplyTooLongError, whyNotAsked, RemoteJudgeModelMismatchError, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
+import { checkEgress, buildInterruptionNotice, createWorkers, leftText, EgressBlockedError, heldBackFor, ReplyTooLongError, whyNotAsked, RemoteJudgeModelMismatchError, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
 import { loadConfigRoster, TierPolicyError, UnknownRoleError } from "#workers/config-roster.ts";
 import { PRIVATE_PROVIDER_ID } from "#workers/provider.ts";
 import { v2 } from "#contracts/flow/v2.ts";
@@ -1055,3 +1055,17 @@ test("r44: a judge sees the number of each line it reads, and a worker, who writ
   }
   assert.deepEqual(seen, { "code-reviewer": "1: one\n2: two", worker: "one\ntwo\n" });
 }));
+
+// r69 T012, T013 (FR-010, FR-012, R8)
+test("a step is told from four fifths of its replies on how many are left, and one that is not to be told gets the same requests as before; a word stays where it was said", () =>
+  withWorkspace(async (workspace) => {
+    const play = async (more: Partial<TurnInput>): Promise<string[][]> => {
+      const asked: string[][] = [];
+      const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, context) => { asked.push(context.messages.filter((m) => m.role === "user").map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content)))); return asked.length < 6 ? toolCallReply("read-file", { path: "a.txt" }) : textReply("done"); } });
+      let input: TurnInput = { ...baseInput({ role: "worker", mostRounds: 6, ...more }, workspace) }; for (let i = 0; i < 12; i++) { const r = await workers.runTurn(input); if (r.kind !== "continue") break; input = { ...input, checkpoint: r.checkpoint }; } return asked;
+    };
+    const plain = await play({}), told = await play({ tellsLeft: true, words: [{ text: "use the settings", reply: 2 }] }), left = (a: string[]): string[] => a.filter((x) => /left in this step/.test(x));
+    assert.equal(plain.length, 6); assert.ok(plain.every((a) => left(a).length === 0)); assert.deepEqual(told.map((a) => left(a)), [[], [], [], [], [], [leftText(1)]]);
+    assert.deepEqual(told.map((a) => a.includes("use the settings")), [false, true, true, true, true, true], "it stands in every later request, and not before its place");
+    assert.deepEqual(told.map((a) => a.filter((x) => x !== "use the settings" && !/left in this step/.test(x))), plain, "and nothing else is different");
+  }));

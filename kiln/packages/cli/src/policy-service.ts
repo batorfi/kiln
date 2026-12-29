@@ -24,6 +24,7 @@ import { benchModelFor } from "./bench-port.ts";
 import { planSetup, settleSetup, trySetup, type SetupWishes } from "./concept-setup.ts";
 import { Fault, twice } from "./confirm.ts";
 import { flowsOf, inFolder } from "./flow-service.ts";
+import { coursesOf, keepCourses } from "./course-service.ts";
 import { again, keep, send, tracesOf, type TracesAt } from "./trace-service.ts";
 import type { Exporter } from "#server/insight/export.ts";
 import { factoryHome } from "./factory-home.ts";
@@ -90,7 +91,7 @@ export class PolicyService {
       keys: [...c.providers].flatMap(([name, p]) => { const k = this.key(p.credentials) ?? (p.type === "openrouter" ? this.key("OPENROUTER_API_KEY") : p.type === "anthropic" ? this.key("ANTHROPIC_API_KEY") : null); return k ? [{ provider: name, ...k }] : []; }),
       roles: this.roles(c, at.own), tiers: tiers.map((t) => { const m = [...c.models.values()].find((x) => x.tier === t)!; return { tier: t, model: String(m.id), place: SOURCE[modelLocalityOf(c, m) ?? "remote"] }; }),
       models: [...c.models.keys()].map((m) => { const e = checked.get(m), can = (e?.data as { capabilities?: Record<string, unknown> } | undefined)?.capabilities; return { ...modelSaid(c, m), tier: String(c.models.get(m)!.tier ?? ""), used: this.roles(c, at.own).filter((r) => r.model === m).map((r) => r.name), checked: e && can ? { at: Date.parse(e.time), says: canDo(can) } : null }; }),
-      agents: this.agents(c, at), concepts: this.concepts(c, at.own), traces: tracesOf(this.d.hostDir, at.own, this.d.me()),
+      agents: this.agents(c, at), concepts: this.concepts(c, at.own), traces: tracesOf(this.d.hostDir, at.own, this.d.me()), courses: coursesOf(this.d.hostDir, at.own),
       blocked: atHealth(this.d.hostDir, (s) => s.listSignals().filter((x) => x.conditionKey === EGRESS_BLOCKED_CONDITION_KEY).map((x) => { const e = x.evidence as { role?: unknown; reason?: unknown } | null; return { role: named(String(e?.role ?? "a role")), why: blockedWhy(String(e?.reason ?? "")), times: x.recurrenceCount + 1, last: x.updatedAt }; })),
       changes: await changesOf(at.store, this.d.hostDir), seqs: (await configChangeLog(at.store)).slice(0, 50).map((e) => { const x = e.data as { file?: string; role?: string; fromVersion?: number | null; toVersion?: number }, file = x.file ?? `agents/${x.role}.md`; return { seq: e.seq, file, words: fileInWords(file), at: Date.parse(e.time), by: e.actor.replace(/^human@/, ""), version: x.toVersion ?? null }; }),
     };
@@ -226,7 +227,7 @@ export class PolicyService {
     const r = act === "traces" ? await send(o, { ...(address === undefined ? {} : { address }), ...(a.off === true ? { off: true } : {}), confirmed: a.confirmed }) : act === "tools-kept" ? await keep(o, { days: a.days, confirmed: a.confirmed }) : await again(o, this.d.exporter); if ("done" in r) this.d.changed?.(); return r;
   }
   async act(a: Fields): Promise<object> {
-    switch (a.act) { case "traces": case "traces-again": case "tools-kept": return this.traces(a, a.act); case "role-add": return this.addRoles(a); case "role-text": case "role-take": return this.words(a, a.act); case "change": return this.change_(a); case "use": return this.use(a); case "try": return this.tryModel(a); case "concepts": return this.concept(a); default: throw new Fault(400, "KILN does not know this here"); }
+    switch (a.act) { case "traces": case "traces-again": case "tools-kept": return this.traces(a, a.act); case "courses-kept": { only(a, ["factory", "days"]); const at = this.open(a), r = await keepCourses({ own: at.own, name: at.name, hostDir: this.d.hostDir, me: this.d.me() }, { days: a.days, confirmed: a.confirmed }); if ("done" in r) this.d.changed?.(); return r; } case "role-add": return this.addRoles(a); case "role-text": case "role-take": return this.words(a, a.act); case "change": return this.change_(a); case "use": return this.use(a); case "try": return this.tryModel(a); case "concepts": return this.concept(a); default: throw new Fault(400, "KILN does not know this here"); }
   }
   routes(): Route[] {
     return [look("/policy", (q) => this.page(query(q, "factory"))), look("/policy/disk", (q) => this.waiting(query(q, "factory"))), look("/policy/change", (q) => this.change(query(q, "factory"), Number(query(q, "seq")))), look("/policy/flows", (q) => { const at = this.at(query(q, "factory")); return flowsOf(at.dir, inFolder(at.dir, this.d.configDir, this.d.factories())); }), look("/policy/role", (q) => this.role(query(q, "factory"), query(q, "role"))), act("/policy/act", (a) => this.act(a))];

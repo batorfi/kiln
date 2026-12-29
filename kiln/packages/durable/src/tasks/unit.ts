@@ -39,7 +39,9 @@ import { correlationOfTask } from "../record/runs.ts";
 import { readConcepts } from "../concept/documents.ts";
 import { pagesOf, sourceOf } from "../concept/pin.ts";
 import { decisionForCall, waitForDecision } from "./risky-slots.ts";
-import { popSteer } from "./steer.ts";
+import { courseFor } from "./course.ts";
+import { judgeRole, popSteer, wordsRead } from "./steer.ts";
+import { stopAsked, stoppable, stoppedBy } from "./stop-unit.ts";
 import { AT_LIMIT, purseFor, spendOf, untilRaised } from "../spend.ts";
 import { WRITING_TOOLS } from "#contracts/tools.ts";
 import { isPathOutsideTerritory } from "./territory.ts";
@@ -70,15 +72,27 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
           return;
         }
         await s.hooks.at("unit.step-begin");
+        const note = role && feature !== undefined ? courseFor(s, { feature, unit: task.id, label, role, model, judge: judgeRole(s, role) }) : undefined; // r69
         const alreadyHeld = needsLane === true && s.lane!.holds?.(task.id) === true;
+        // r69: a person can stop a step with a role at any moment. `signal` ends then, or when the factory closes; `by` tells the two apart
+        const stop = role ? stoppable(s, task.id, run.signal) : null, signal = stop?.signal ?? run.signal;
+        const stopped = async (by: string, held: boolean): Promise<void> => {
+          if (held) await s.lane!.release(task.id);
+          await run.commit(async (tx) => { await appendUnitEvent(tx, s, "unit.aborted", { unit: task.id, label, owner: (await tx.task(task.id))?.owner ?? null, actor: `task:${task.id}`, cause: `task:${task.id}` }); return { status: "terminal", outcome: { status: "aborted", reason: stoppedBy(by) } }; });
+          note?.({ k: "end", how: "stopped", by });
+        };
+        const asked_ = role ? await stopAsked(s, task.id) : null; if (asked_) { stop!.done(); return stopped(asked_, alreadyHeld); }
+        try {
         if (needsLane && !alreadyHeld) {
           // the generation (scripted or, with a role, real) runs only while the unit holds the lane; a lease the previous process left behind was released at start, so a redone step simply asks again.
           // A real role's unit may already hold the lease from a prior round (we no longer release between rounds, below) — asking again would queue behind itself and deadlock, since nothing would ever
           // free the lane to grant its own repeated request.
+          note?.({ k: "wait", for: "model" });
           try {
-            await s.lane!.acquire(task.id, { model, hold, signal: run.signal, cause: `task:${task.id}/step:${i}` });
+            await s.lane!.acquire(task.id, { model, hold, signal, cause: `task:${task.id}/step:${i}` });
           } catch (e) {
             if (run.signal.aborted) return; // the factory is closing while this step waited: nothing is committed
+            const by = stop?.by(); if (by) return stopped(by, false);
             throw e;
           }
         }
@@ -97,14 +111,18 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
             let turn: TurnResult;
             // r63 (FR-050): only a feature with a limit of its own has a purse
             const purse = feature !== undefined && (await spendOf(s, feature)) ? purseFor(s, feature, task.id, atLimit === "end") : undefined;
-            let word: string | undefined; // what a person told the step, kept until a turn has used it
+            const judges = judgeRole(s, role);
             for (;;) {
               try { turn = await s.workers!.runTurn({
                 unit: task.id, role, model: model!, workspace: workspace!,
                 inputs: (inputs ?? []).map((ref): ArtifactRef => ({ ref })),
-                checkpoint, signal: run.signal,
-                steerNext: async () => (word ??= await popSteer(s, task.id)),
+                checkpoint, signal,
+                // r69 (R8): a word is noted with the reply that took it, and stands at its place in every later request of this step. It used to be told once and be gone with the next reply
+                words: await wordsRead(s, task.id),
+                steerNext: async (reply) => { const w = await popSteer(s, task.id, reply); if (w) note?.({ k: "word", entry: w.entry, n: reply }); return w?.text; },
+                ...(feature !== undefined && !feature.startsWith("look:") && !judges ? { tellsLeft: true } : {}),
                 ...(purse ? { purse } : {}),
+                ...(note ? { note } : {}),
                 decisionFor: (callId) => decisionForCall(s, task.id, callId),
                 // r31 (BROWN-3, research.md R1): the SAME per-call closure-injection shape as `decisionFor`
                 // above — `territory` was threaded in once, at unit-creation time (`walk/walk.ts`), never read
@@ -135,17 +153,20 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 ...(review ? { brief: told === undefined ? review.text : `${told}\n\n${review.text}`, judgeContextAllowlist: new Set(review.files.map((f) => resolve(workspace!, f))) } : {}),
                 // r60 T007: the words behind the pinned versions, read from the knowledge base for this request alone
                 ...(background && s.concepts ? { background: async (maxChars: number, elsewhere: boolean) => s.concepts!.background({ pages: pagesOf(background.versions, await readConcepts((name, key) => s.store.snapshot(name, key), sourceOf(background))), requirements: background.requirements }, maxChars, elsewhere) } : {}),
-              }); word = undefined; } catch (e) {
-                if (!purse?.refusedNow()) throw e;
+              }); } catch (e) {
+                if (stop!.by() || !purse?.refusedNow()) throw e;
                 if (atLimit === "end") throw new Error(AT_LIMIT);
                 // the limit: nothing was sent and nothing is lost. The step gives the lane back, waits for a person, and asks again with the same checkpoint
                 if (held) { await s.lane!.release(task.id); held = false; }
-                await untilRaised(s, feature!, run.signal);
+                note?.({ k: "wait", for: "money" });
+                await untilRaised(s, feature!, signal);
                 if (run.signal.aborted) return;
-                if (needsLane) { await s.lane!.acquire(task.id, { model, hold, signal: run.signal, cause: `task:${task.id}/step:${i}/limit-raised` }); held = true; }
+                if (stop!.by()) return stopped(stop!.by()!, false);
+                if (needsLane) { await s.lane!.acquire(task.id, { model, hold, signal, cause: `task:${task.id}/step:${i}/limit-raised` }); held = true; }
                 continue;
               }
               if (run.signal.aborted) return; // the factory is closing: nothing is committed
+              if (stop!.by()) return stopped(stop!.by()!, held);
               if (turn.kind !== "awaiting-approval") break;
               const freshPause = checkpoint.awaitingDecision === undefined; // false only on a restart resuming the SAME still-waiting call
               checkpoint = turn.checkpoint;
@@ -163,10 +184,12 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
                 await s.lane!.release(task.id);
                 held = false;
               }
-              await waitForDecision(s, task.id, turn.call.id, run.signal);
+              note?.({ k: "wait", for: "person" });
+              await waitForDecision(s, task.id, turn.call.id, signal);
               if (run.signal.aborted) return;
+              if (stop!.by()) return stopped(stop!.by()!, false);
               if (needsLane) {
-                await s.lane!.acquire(task.id, { model, hold, signal: run.signal, cause: `task:${task.id}/step:${i}/risky-resume` });
+                await s.lane!.acquire(task.id, { model, hold, signal, cause: `task:${task.id}/step:${i}/risky-resume` });
                 held = true;
               }
             }
@@ -179,6 +202,7 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
               await appendUnitEvent(tx, s, "unit.settled", { unit: task.id, label, owner: (await tx.task(task.id))?.owner ?? null, actor: `task:${task.id}`, cause: `task:${task.id}`, ended: { role, ...(model ? { model } : {}), ...(verdict ? { verdict } : {}), ...(findings ? { findings: findings.length } : {}) } });
               return { status: "terminal", outcome: { status: "completed", result: turn.result } };
             });
+            if (turn.kind === "done" && note) { if (judges) note({ k: "decided", verdict: turn.result.verdict ?? null }); note({ k: "end", how: "done" }); }
             if (turn.kind === "continue") {
               await s.hooks.at("unit.tool-call-committed"); // r16 T026: this one tool call's result just committed, before the model's next turn
               releaseNow = false; // hold the lease for the next round of this SAME unit's conversation — see the file header
@@ -204,10 +228,13 @@ export function unitKind(s: Services): TaskKind<UnitSpec, UnitCheckpoint, UnitRe
             held = false;
           }
         } catch (e) {
+          const by = stop?.by(); if (by) return await stopped(by, held);
           // a step that fails while it holds the lane gives it back: otherwise the lease would stay recorded for a task that is no longer running, and every later step would wait for it
           if (held && !run.signal.aborted) await s.lane!.release(task.id).catch(() => {});
+          if (!run.signal.aborted) note?.({ k: "end", how: "failed", why: (e as Error).message.slice(0, 500) });
           throw e;
         }
+        } finally { stop?.done(); }
       },
     },
     abort: async (task, run) => {

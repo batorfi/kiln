@@ -11,6 +11,7 @@ import { appendEvent } from "../record/append.ts";
 import type { Services } from "../services.ts";
 import { defineKilnTask, type TaskKind, type Tx } from "../store.ts";
 import { refused, type CommandOutcome, type CommandRun, type CommandSet, type CommandsNow, type FeatureCopy, type GateId, type JSON, type Key } from "../types.ts";
+import { courseFor, KILN_ITSELF, runTold } from "../tasks/course.ts";
 import { walkDoc } from "./doc.ts";
 import type { FeatureWorkDocData } from "./walk.ts";
 
@@ -97,7 +98,7 @@ export function safePointKind(s: Services): TaskKind<SafePointInput, SafePointCh
           const all: { kind: CommandRun["kind"]; text: string }[] = [...(now.allowed.packages !== null ? [{ kind: "packages" as const, text: now.allowed.packages }] : []), ...now.allowed.commands.map((text) => ({ kind: "check" as const, text }))], digest = now.allowed.digest, had = (await s.store.snapshot<SafePointDocData>("kiln.safe-point", gateId))?.digest;
           if (n > 0 && had !== digest) return await end("failed", { why: "the commands were changed while KILN tried them" });
           if (all.length === 0) return await end("done", { digest });
-          const r = await s.work.run(copy as FeatureCopy, { ...all[n]!, signal: run.signal }); if (run.signal.aborted) return; await s.hooks.at("feature.command-ran");
+          const note = courseFor(s, { feature, unit: task.id, label: "kiln:safe-point", role: KILN_ITSELF }), r = await runTold(s, note, copy as FeatureCopy, { ...all[n]!, signal: run.signal }); if (n + 1 === all.length && !run.signal.aborted) note?.({ k: "end", how: "done" }); if (run.signal.aborted) return; await s.hooks.at("feature.command-ran");
           // a fault of a test is no fault of the safe point: a person sees it and decides. Without its packages nothing can be built
           if (r.kind === "packages" && r.exit !== 0) return await end("failed", { why: "the packages could not be fetched", last: r, digest });
           if (n + 1 === all.length) {

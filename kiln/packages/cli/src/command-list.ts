@@ -24,6 +24,8 @@ export const COMMANDS: Record<string, Command> = {
   ...of("now", {
     now: reads("where each feature is, whose turn it is, and since when"), needs: { ...reads("what waits for you, in the order to look at it"), with: "all order" }, status: reads("how the factory is"),
     factories: { ...reads("what each factory builds, and where features meet"), with: "meetings", when: { "--no-warning": yours("{--no-warning} needs no warning in this project any more") } },
+    watch: { ...reads("what a step does now, and what it did"), with: "step lines all once" }, "watch say": yours("tells the step that works: {1}"), "watch stop": yours("stops the step that works. What is finished stays, and the feature stands still until you say how it goes on", { costs: "a reply that is under way may still be paid for" }),
+    "watch keep": { ...yours("KILN keeps the text of steps for {1} days", { deletes: "the text of steps that is older than that" }), bare: reads("how long KILN keeps the text of steps") },
     "here needs": reads("what waits for you in the factory of this folder"), "here status": reads("what the features of this folder's factory do now"), "here known": reads("the module of a file, and its page"),
     "here gate": own("opens the open gate of this branch in the browser"), "here ask": own("opens a question about a place in the code in the browser"),
     "notify set": yours("changes which notices you get"),

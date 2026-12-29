@@ -4,7 +4,7 @@ import type { RiskySlots } from "./tasks/risky-slots.ts";
 import type { Watch } from "./walk/watch.ts";
 import type { Hooks } from "./hooks.ts";
 import type { Store } from "./store.ts";
-import type { BaselineApi, CharterApi, ConceptsApi, EvidenceApi, LabelsApi, CleanCloneApi, CodeOwnersApi, HealthApi, LaneApi, NeedsApi, PolicyApi, PullRequestApi, FeatureWorkApi, RebaseApi, ReviewApi, TeamApi, WorkersApi } from "./types.ts";
+import type { CourseApi, BaselineApi, CharterApi, ConceptsApi, EvidenceApi, LabelsApi, CleanCloneApi, CodeOwnersApi, HealthApi, LaneApi, NeedsApi, PolicyApi, PullRequestApi, FeatureWorkApi, RebaseApi, ReviewApi, TeamApi, WorkersApi } from "./types.ts";
 
 export interface Services {
   store: Store;
@@ -26,6 +26,8 @@ export interface Services {
   policy?: PolicyApi;
   /** r27 (research.md R4): the health port, injected by whoever composes the factory (durable cannot import workshop). Absent means the walk's step driver never holds — the same "absent degrades to never acting" discipline `lane`/`workers`/`needs`/`policy` already document for themselves. */
   health?: HealthApi;
+  /** r69: where the course of each step is written. Absent: nobody can watch one, and nothing else changes. */
+  courses?: CourseApi;
   /** r63: how a feature begins and is worked on. Absent: only a command begins one, and a feature begun this way waits until an owner that has it runs. */
   work?: FeatureWorkApi;
   /** r45 (FR-010): what a judge may read. Absent: it is told nothing, and one on a model elsewhere is refused every file. */

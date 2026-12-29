@@ -1,0 +1,10 @@
+w1-now 1000
+w2-writes 1000
+w3-builds 1080
+w4-judge 1000
+w5-limits 1240
+w6-again 1000
+w7-not-shown 1040
+w8-keep 1000
+w9-terminal 1080
+w10-narrow 1760 1690

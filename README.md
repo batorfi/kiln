@@ -86,6 +86,7 @@ own — a threat model, a security review — without removing any. → [`the-fl
 
 - **[Decide at the gates](./docs/concepts/user-experience.md)** — with a ten-part brief: what is being decided, the work, the yardstick, the judges' evidence,
   risks, provenance, history, and what each move would do next.
+- **[Watch a step at work](./specs/054-a-live-view-into-each-step/spec.md)** — what it reads, writes and runs as it happens, in the browser or with `kiln watch`; say something to it, or stop it.
 - **[Shape the roadmap](./docs/concepts/the-director.md)** — your goals and constraints first, then the planner's draft; edit, pin and decide together.
 - **[Think at the bench](./docs/concepts/the-bench.md)** — a private notebook, research steps, throwaway spikes and a list of candidates for the roadmap while factories work, in the browser or the terminal.
 - **[Feed KILN anything](./docs/concepts/the-feed.md)** — drop in a note, screenshot, link or file, in the browser, the terminal or from Zed, or let KILN watch a folder; it drafts where each thing belongs, and you decide.

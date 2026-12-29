@@ -1,5 +1,6 @@
 // The contract's types, in KILN's own terms (specs/011-durable-core-gate-contract/contracts/{gate-contract,seam-api}.md, data-model.md §2–§5).
 // NOTHING in this file imports the library or names it: the contract outlives the library's API (CORE-1, SC-010). Types and pure functions only.
+import type { CourseLine, NoteCourse } from "#contracts/course.ts";
 import type { OnBoard } from "#contracts/meetings.ts";
 import type { FlowVersion, GateKey, MoveKind } from "#contracts/moves.ts";
 import type { FlowDefinition, Target } from "#contracts/flow/types.ts";
@@ -102,7 +103,7 @@ export interface FeatureWorkApi {
   /** Keeps what a person allowed, on this machine. It throws in words when it may not be. */
   allow?(copy: FeatureCopy, set: CommandSet, by: string): Promise<void>;
   /** Runs one command, contained. Only a text that is allowed at this moment; any other throws. */
-  run?(copy: FeatureCopy, o: { kind: CommandRun["kind"]; text: string; signal?: AbortSignal }): Promise<CommandRun>;
+  run?(copy: FeatureCopy, o: { kind: CommandRun["kind"]; text: string; signal?: AbortSignal; /** r69: what it says, as it says it. */ said?: (piece: string) => void }): Promise<CommandRun>;
   write?(copy: FeatureCopy, files: { path: string; text: string }[]): Promise<void>;
   /** r63 T032: one commit with what this step changed, once for each step. Of the changed files only those that `files` names go in (null: all but the feature's documents); every other is put back and named. */
   commitTask?(copy: FeatureCopy, o: { feature: string; subject: string; body: string; step: string; /** Steps whose work waited for this one. */ also: string[]; files: string[] | null; /** Tasks that are finished with it. Their boxes in `tasks.md` get a tick in the same commit; that file is not named in the answer. */ ticks?: string[] }): Promise<{ commit: string; made: boolean; files: string[]; putBack: string[] }>;
@@ -399,6 +400,8 @@ export interface FindingPlace { file: string; from: number; to: number; found?: 
 export interface ArtifactRef {
   ref: string;
 }
+/** r69 (research R2): where the course of a step is written, implemented in packages/server. It is no record: it may be lost, and nothing reads it to decide. It never throws. */
+export interface CourseApi { note(step: { factory: string; feature: string; unit: number }, line: CourseLine & { held?: true; left?: true }): void }
 export interface TurnInput {
   unit: TaskId;
   role: string;
@@ -415,7 +418,11 @@ export interface TurnInput {
    * Absent entirely for a judge role (`unit.ts` never supplies it then) — FR-009's refusal happens at the
    * COMMAND, before any write, so this function existing or not is never itself the enforcement.
    */
-  steerNext?: () => Promise<string | undefined>;
+  steerNext?: (/** The reply it is for, from 1 on. */ reply: number) => Promise<string | undefined>;
+  /** r69: words of a person that an earlier reply of this step read, each before which one. They stay where they were said. */
+  words?: readonly { text: string; reply: number }[];
+  /** r69 (FR-010): near the end of its replies it is told how many are left. */
+  tellsLeft?: boolean;
   /**
    * r21 (HITL-2, research.md R5): `unit.ts` injects this too, for the SAME reason — a durable read `workers`
    * cannot make itself. Called only for a call to a `risky: true` tool; `undefined` means no decision
@@ -458,6 +465,8 @@ export interface TurnInput {
   purse?: Purse;
   /** r34 (research.md R8.2): called once for every reply a model gave, before anything is done with it. */
   onUsage?: (usage: TurnUsage) => void;
+  /** r69: writes down what the step does while it does it. Absent: nobody keeps it. */
+  note?: NoteCourse;
 }
 /** r34: read access to exactly the material a plan names. Implemented by the bench, called by the workers' read tools. */
 export interface SourceReader {
@@ -564,7 +573,8 @@ export interface DelegationDocData {
  * `entries` have already been popped into the model's own input, so a resolved ref stays resolvable forever
  * (the SAME append-only, never-mutated discipline `kiln.evidence`'s own `grants` array already follows). */
 export interface SteerDocData {
-  entries: { text: string; by: string; at: number }[];
+  /** `readAt`, `reply` (r69): when the step read it, and before which of its replies. */
+  entries: { text: string; by: string; at: number; readAt?: number; reply?: number }[];
   delivered: number;
 }
 /** `kiln.risky-decision`, keyed by `${unit}:${callId}` (data-model.md §4). */

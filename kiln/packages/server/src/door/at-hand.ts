@@ -5,11 +5,13 @@ import type { Event } from "#contracts/events/types.ts";
 import { orderNeeds } from "#durable/needs/order.ts";
 import { WorkshopStore, type Visit } from "../feed-store.ts";
 import { gateName, inWords, MOVED, whoIs } from "../in-words.ts";
-import { hasRecord, entriesOf, eventsSince, featureRecord, featuresOf, headSeq, isWhole, requestsOf, startedBefore, type FeatureLine, type FeatureRecord } from "../records.ts";
+import { hasRecord, entriesOf, eventsSince, featureOfStep, featureRecord, featuresOf, headSeq, isWhole, requestsOf, startedBefore, type FeatureLine, type FeatureRecord } from "../records.ts";
 import { factoryAt, momentOf, whyOf, type Asked as Moment } from "../past.ts";
 import { toolsOf } from "../insight/tools-file.ts";
 import { traceSettings } from "../insight/trace-settings.ts";
 import { traceOf } from "../insight/trace.ts";
+import { courseDays } from "../insight/course-settings.ts";
+import { stepView } from "../insight/step-view.ts";
 import type { Factories } from "./factories.ts";
 import { ask } from "./pass-on.ts";
 
@@ -131,6 +133,11 @@ export class AtHand {
   async trace(id: string, feature: string, entry?: number): Promise<object> {
     const r = await this.feature(id, feature, entry) as FeatureRecord & { moment?: { at: number } }, own = this.one(id).own, now = r.moment?.at ?? this.now(), tools = toolsOf(this.o.hostDir, own, feature, this.now());
     return { ...traceOf(r, { ...tools, uses: tools.uses.filter((u) => u.at + u.ms <= now) }, own, now), then: r.moment !== undefined, keepDays: traceSettings(this.o.hostDir, own).keepDays };
+  }
+  /** r69: one step as it goes, and as it went. `after`: where the last answer ended. */
+  async step(id: string, unit: number, feature?: string, after?: number): Promise<object> {
+    const f = this.one(id), running = this.o.factories().behind(f.id) !== null, name = feature ?? (Number.isSafeInteger(unit) ? await featureOfStep(f.store, unit) : null), v = name === null ? null : await stepView({ store: f.store, hostDir: this.o.hostDir, factory: f.own, feature: name, unit, ...(after === undefined ? {} : { after }), me: this.o.me(), running, now: this.now() });
+    if (!v) throw new Unknown("this factory has no such step"); return { ...v, factory: f.id, factoryName: f.name, running, keepDays: courseDays(this.o.hostDir, f.own) };
   }
   // ── the past (r36) ──
   /** A factory after an entry, or at a time. */

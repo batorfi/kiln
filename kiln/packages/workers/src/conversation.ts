@@ -10,7 +10,7 @@
 // two tool calls can only ever lose work that was never committed, exactly CORE-4's existing guarantee, extended to a real generation. `{kind:"done"}` is returned only once the model's reply carries no
 // tool calls. The full conversation history (every round's assistant tool-call message and its results) is rebuilt from `checkpoint.toolCalls` on every call — nothing but the checkpoint is trusted.
 import { setTimeout as sleep } from "node:timers/promises";
-import { createModels } from "@earendil-works/pi-ai";
+import { createModels, type Models } from "@earendil-works/pi-ai";
 import type { AssistantMessage, Context, Message, Model, Tool, ToolCall } from "@earendil-works/pi-ai";
 import type { Api } from "@earendil-works/pi-ai";
 import { flows } from "#contracts/flow/index.ts";
@@ -19,7 +19,9 @@ import type { KilnProvider } from "#lane/kiln-provider.ts";
 import type { Readiness } from "#lane/residency.ts";
 import { GenerationTimeoutError, withTierTimeout } from "#lane/timeout.ts";
 import { localityOf } from "#record/config/locality.ts";
+import type { NoteCourse } from "#contracts/course.ts";
 import { gatekeeper, WITHHELD } from "#record/config/restricted.ts";
+import { before, Discretion, listened, told, wordsOf, type Listening } from "./listening.ts";
 import { findSecretLike, type SecretMatch } from "#record/config/secrets.ts";
 import type { FactoryFile } from "#record/config/read.ts";
 import { createOllamaProvider, createPrivateProvider, modelFor, openRouterModelFor, privateModelFor, remoteProviderFor, RemoteModelNotCataloguedError } from "./provider.ts";
@@ -72,7 +74,11 @@ export interface TurnInput {
   checkpoint: UnitCheckpoint;
   signal: AbortSignal;
   /** r21 (HITL-1, research.md R4) — mirrors #durable/types.ts's own field, structurally. */
-  steerNext?: () => Promise<string | undefined>;
+  steerNext?: (/** The reply it is for, from 1 on. */ reply: number) => Promise<string | undefined>;
+  /** r69: words of a person that an earlier reply of this step read, each before which one. They stay where they were said. */
+  words?: readonly { text: string; reply: number }[];
+  /** r69 (FR-010): near the end of its replies it is told how many are left. */
+  tellsLeft?: boolean;
   /** r21 (HITL-2, research.md R5) — mirrors #durable/types.ts's own field, structurally. */
   decisionFor?: (callId: string) => Promise<"allow" | "refuse" | undefined>;
   /** r31 (BROWN-3, research.md R1) — mirrors #durable/types.ts's own `UnitSpec.territory`-derived closure,
@@ -129,6 +135,8 @@ export interface TurnInput {
   purse?: { reserve(mostUsd: number): Promise<string | null>; settle(id: string, costUsd: number): Promise<void> };
   /** r34 (research.md R8.2): called once for every reply a model gave, before anything is done with it. */
   onUsage?: (usage: TurnUsage) => void;
+  /** r69: writes down what the step does while it does it. Absent: nobody keeps it. */
+  note?: NoteCourse;
   /** r35 (research.md R1): a spike's session may also change files and ask to run commands, through `sources`. Nothing else is offered these tools, whatever its role's file says. */
   acts?: boolean;
   /** r35: how many replies one conversation may have; 20 when not named. */
@@ -699,6 +707,8 @@ function buildMessages(input: TurnInput, stoppedAfter = 0): Message[] {
   const notice = buildInterruptionNotice(log.slice(0, stoppedAfter)); // r63 (R16): what was done before a real stop, and nothing when there was none
   if (notice && !input.acts) messages.push( // in a spike a command may well be run again: a person decides each time, and none is ever repeated by itself
     renderInterruptionNotice(notice));
+  const said = (reply: number): void => { for (const w of input.words ?? []) if (w.reply === reply) messages.push({ role: "user", content: w.text, timestamp: Date.now() }); };
+  said(1);
   const byRound = new Map<number, ToolCallLogEntry[]>();
   for (const e of log) {
     const arr = byRound.get(e.round) ?? [];
@@ -718,6 +728,7 @@ function buildMessages(input: TurnInput, stoppedAfter = 0): Message[] {
     for (const e of entries) {
       messages.push({ role: "toolResult", toolCallId: e.id, toolName: e.name, content: [{ type: "text", text: e.result }], isError: e.isError, timestamp: Date.now() });
     }
+    said(r + 2); // round 0 is the first reply
   }
   return messages;
 }
@@ -743,6 +754,8 @@ export interface WorkersConfig {
    * guards, the real `requestThroughLane` lease logic, and the real tool-execution loop around it. Absent in
    * production, where `createOllamaProvider` is the only path to a model (research R2/R9).
    */
+  /** TEST-ONLY injection (r69): a reply that comes in pieces, in place of the real `models.stream`. */
+  stream?: Models["stream"];
   complete?: (model: Model<Api>, context: Context, options: { signal: AbortSignal; metadata: Record<string, unknown>; onPayload?: (payload: unknown) => unknown }) => Promise<AssistantMessage>;
   /** TEST-ONLY injection (r63): how it waits when the router asks for it. */
   pause?: (ms: number, signal: AbortSignal) => Promise<unknown>;
@@ -751,6 +764,10 @@ export interface WorkersConfig {
   /** r27 (OBS-5, "judge off the strongest model"): reports a `TierPolicyError` refusal from `bindConversationRole` below, by name, before it propagates. Absent means the report is simply never recorded — the same "absent degrades to never acting" discipline every other optional port documents for itself. */
   health?: HealthApi;
 }
+
+/** r69 (FR-010): from here on a step is told how many replies it has left. In the rehearsal of 2026-12-29 a worker used up its 60 and lost its work, without knowing that there was an end. */
+const TOLD_AT = 0.8;
+export const leftText = (left: number): string => `You have ${left} ${left === 1 ? "reply" : "replies"} left in this step, this one included. Finish what you began, and leave the rest.`;
 
 export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput): Promise<TurnResult> } {
   // r63 (R16): the units this process works on, with the number of calls that another process had made before. More than none is a real interruption; a step that simply goes on after a tool is not one.
@@ -775,13 +792,16 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
   } catch {
     // no config roster loaded — local-only, today's behavior.
   }
-  const complete = config.complete ?? ((m, c, o) => models.complete(m, c, o));
+  /** r69 (research R1): the library's `complete` is its stream, read to the end. KILN listens to it on the way, and asks nothing more for that. */
+  const send = (m: Model<Api>, c: Context, o: { signal: AbortSignal; metadata: Record<string, unknown>; onPayload?: (payload: unknown) => unknown }, heard?: Listening): Promise<AssistantMessage> => { if (config.complete) return config.complete(m, c, o); const s = config.stream ? config.stream(m, c, o) : models.stream(m, c, o); return heard ? listened(s, heard) : s.result(); };
+  // r69: what a step has read stays in its checkpoint, so this can be worked out again after a restart
+  const discreet = new Map<TaskId, Discretion>();
   const defaultContextWindow = config.defaultContextWindow ?? DEFAULT_CONTEXT_WINDOW;
 
   /** The history anew, from what may leave this machine, and after it what was added to it for this request. Both are counted with the notice of a stop: without it the last answer of a tool was sent twice (r63 T048). */
   const rebuilt = (from: TurnInput, to: TurnInput, messages: Message[]): Message[] => [...buildMessages(to, stopped.get(to.unit)), ...messages.slice(buildMessages(from, stopped.get(from.unit)).length)];
   async function callModel(
-    input: TurnInput,
+    input: TurnInput & { heard?: { n: number; most: number; quiet: boolean } },
     timeoutMs: number,
     systemPrompt: string,
     requestId: string,
@@ -843,6 +863,8 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
     // A remote judge gets none: what it may see is listed by file (r45, FR-010), and a page of the concept set is on no such list.
     const background = input.background && !isRemoteJudge(input) ? backgroundText(await input.background(Math.max(0, Math.floor((model.contextWindow * 3) / 4) - BACKGROUND_FRAME), runsElsewhere(input.model))) : "";
     if (background !== "") messages = withBackground(messages, background);
+    // r69 (FR-019): a model on this machine may be given what is restricted. What it says then is not written down.
+    if (input.heard && !input.heard.quiet && background !== "" && !runsElsewhere(input.model) && backgroundText(await input.background!(Math.max(0, Math.floor((model.contextWindow * 3) / 4) - BACKGROUND_FRAME), true)) !== background) input = { ...input, heard: { ...input.heard, quiet: true } };
     // r33 (T028, data-model.md §7, research.md R5): checked for EVERY role whose resolved locality for THIS
     // request is non-local — in ADDITION to, never instead of, `readFileForRemoteJudge`'s own judge-only,
     // tool-execution-time check above (already applied, by the time this runs, to any `read-file` result a
@@ -881,6 +903,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
     const settle = async (usd: number): Promise<void> => { if (typeof reserved === "string") await input.purse!.settle(reserved, usd); };
     let reply: AssistantMessage;
     let generationStarted = Date.now();
+    const { heard, note } = input, failed = (): void => { if (heard && note && begun) note({ k: "reply", n: heard.n, ms: Date.now() - generationStarted, think: "", text: "", tokens: 0, usd: 0, failed: true }); }, listening = heard && note ? { n: heard.n, note, quiet: heard.quiet, workspace: input.workspace } as Listening : undefined; let begun = false;
     try {
       reply = await config.kilnProvider.requestThroughLane({
         step: input.unit,
@@ -895,7 +918,8 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
           withTierTimeout(timeoutMs, input.signal, async (signal) => {
             try {
               const more = input.unthinking && !remote && !privateBinding ? { reasoning_effort: "none" } : input.thinksLittle && remote?.piProviderId === "openrouter" ? { reasoning: { effort: "low" } } : undefined;
-              const ask = (extra: object | undefined): Promise<AssistantMessage> => complete(model, context, { signal, metadata: { requestId }, ...(longest && remote ? { maxTokens: longest } : {}), ...(extra ? { onPayload: (p: unknown) => ({ ...(p as object), ...extra }) } : {}) });
+              if (heard && note) { begun = true; note({ k: "ask", n: heard.n, most: heard.most, ms: timeoutMs, tokens: longest && remote ? longest : null, model: input.model }); }
+              const ask = (extra: object | undefined): Promise<AssistantMessage> => send(model, context, { signal, metadata: { requestId }, ...(longest && remote ? { maxTokens: longest } : {}), ...(extra ? { onPayload: (p: unknown) => ({ ...(p as object), ...extra }) } : {}) }, listening);
               let got = await ask(more);
               if (more && remote && got.stopReason === "error" && /^40[04]\b/.test(got.errorMessage ?? "")) got = await ask(undefined); // no host of this model takes the setting. It was refused by its number, so nothing was charged
               // The library gives a failed request as a reply without text (with `noFallback` it is refused further down, after its cost is counted). From a model beyond this machine it must not pass for an empty answer, a judge's least of all (found 2026-12-24: a review "done" with nothing in it).
@@ -915,7 +939,9 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
           })),
       });
     } catch (e) {
+      failed();
       if (e instanceof HeldBackError) { // the lane is free while it waits, and what it can cost is reserved anew
+        if (heard && note) note({ k: "wait", for: "host", ms: e.ms });
         await (config.pause ?? ((ms, signal) => sleep(ms, undefined, { signal })))(e.ms, input.signal);
         return callModel(input, timeoutMs, systemPrompt, requestId, messages, tools, tier, isFallbackAttempt, waited + 1);
       }
@@ -928,6 +954,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       // which a future caller could forget to check), so a judge is unreachable here BY CONSTRUCTION,
       // reaching the SAME RemoteJudgeUnreachableError/throw path above unchanged. "Retry once": a fallback
       // attempt itself never falls back again (`isFallbackAttempt` below).
+      if (input.signal.aborted) throw e; // r69: a person stopped it, or KILN is closing. That is no fault of the model
       if (!isFallbackAttempt && !isJudge(input.role, flows.v2.roster)) {
         const fallback = resolveFallbackModel(input.role);
         if (fallback) {
@@ -948,6 +975,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       throw e;
     }
     const ms = Date.now() - generationStarted;
+    if (heard && note) { const w = heard.quiet ? { think: "", text: "" } : wordsOf(reply), bad = reply.stopReason === "error" || reply.stopReason === "aborted"; note({ k: "reply", n: heard.n, ms, ...(listening?.thought !== undefined ? { thought: listening.thought } : {}), ...w, tokens: reply.usage.output, usd: locality ? reply.usage.cost.total : 0, ...(heard.quiet ? { quiet: true as const } : {}), ...(bad ? { failed: true as const } : {}) }); }
     if (reply.stopReason !== "error" && reply.stopReason !== "aborted") await settle(reply.usage.cost.total);
     input.onUsage?.({
       requestedModel: input.model,
@@ -1017,6 +1045,15 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
   /** Runs a call to a declared tool. "read_file" is taken as `read-file` in every step: it can only reach a tool the role has. An undeclared one ends the step — except in a private session (r34), which can only read: there any other
    * name goes back to the model as an error, because small models misspell names and nothing it calls can do harm. The round limit still ends a model that never gets it right. */
   async function resolveCall(decls: ReturnType<typeof toolsFor>, call: { id: string; name: string; arguments: Record<string, unknown> }, input: TurnInput, round: number) {
+    return toldOf(input, call, () => resolveNow(decls, call, input, round));
+  }
+  /** r69: a call, and the line that says what it did. What goes wrong with the line is not the step's fault. */
+  async function toldOf<T extends { id: string; name: string; arguments: Record<string, unknown>; result: string; isError: boolean } | "pause">(input: TurnInput, call: { name: string; arguments: Record<string, unknown> }, run: () => Promise<T>): Promise<T> {
+    if (!input.note) return run(); const was = await before(input.workspace, call).catch(() => null), done = await run();
+    if (done !== "pause") try { const d = discreet.get(input.unit) ?? new Discretion(input.workspace); await d.look(input.checkpoint.toolCalls ?? []); input.note(await told(d, input.workspace, done as Exclude<T, "pause">, was)); } catch { /* the view is shorter by it */ }
+    return done;
+  }
+  async function resolveNow(decls: ReturnType<typeof toolsFor>, call: { id: string; name: string; arguments: Record<string, unknown> }, input: TurnInput, round: number) {
     const spelled = call.name.toLowerCase().replaceAll("_", "-");
     const decl = decls.find((d) => d.name === call.name) ?? decls.find((d) => d.name === spelled);
     if (decl) return executeOrPause(decl, { ...call, name: decl.name }, input, round, usedBy(input));
@@ -1026,6 +1063,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
 
   return {
     async runTurn(input: TurnInput): Promise<TurnResult> {
+      if (input.note) { const note = input.note; input = { ...input, note: (l) => { try { note(l); } catch { /* r69: the view is shorter by it, and the step goes on */ } } }; }
       if (!stopped.has(input.unit)) stopped.set(input.unit, input.checkpoint.toolCalls?.length ?? 0);
       let bound: ReturnType<typeof bindConversationRole>;
       try {
@@ -1056,7 +1094,7 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
         const call = input.checkpoint.awaitingDecision;
         const decl = toolDecls.find((d) => d.name === call.name);
         if (!decl) throw new UnknownToolCallError(`the model called "${call.name}", which is not in "${input.role}"'s declared tools`);
-        const resolved = await executeOrPause(decl, call, input, input.checkpoint.round ?? 0, usedBy(input));
+        const resolved = await toldOf(input, call, () => executeOrPause(decl, call, input, input.checkpoint.round ?? 0, usedBy(input)));
         if (resolved === "pause") return { kind: "awaiting-approval", checkpoint: input.checkpoint, call };
         const { awaitingDecision: _drop, ...rest } = input.checkpoint;
         return { kind: "continue", checkpoint: { ...rest, toolCalls: [...(input.checkpoint.toolCalls ?? []), resolved] } };
@@ -1082,14 +1120,17 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       const messages = buildMessages(input, stopped.get(input.unit));
       // r21 (HITL-1, research.md R4): a queued steering message is popped and prepended as a real user-turn
       // message, exactly once, before the model's next round — never mid-tool-call (branches 0/1 above never reach here).
-      const steer = await input.steerNext?.();
+      const steer = await input.steerNext?.(round + 1);
       if (steer) messages.push({ role: "user", content: steer, timestamp: Date.now() });
+      if (input.tellsLeft && round >= most * TOLD_AT) messages.push({ role: "user", content: leftText(most - round), timestamp: Date.now() });
       const requestId = requestIdFor(input.unit, input.checkpoint.done, round);
-      let reply = await callModel(input, timeoutMs, bound.systemPrompt, requestId, messages, piTools, bound.tier);
+      let quiet = false; if (input.note) { let d = discreet.get(input.unit); if (!d) discreet.set(input.unit, (d = new Discretion(input.workspace))); await d.look(input.checkpoint.toolCalls ?? []).catch(() => { d.quiet = true; }); quiet = d.quiet; }
+      const heard = { n: round + 1, most, quiet };
+      let reply = await callModel({ ...input, heard }, timeoutMs, bound.systemPrompt, requestId, messages, piTools, bound.tier);
       // A reply that was cut is no answer: half a file or half a verdict in it must not count. Whoever names a longest reply deals with it, and a model on this machine has no such limit
       const cut = (r: AssistantMessage): boolean => r.stopReason === "length" && input.longestReply === undefined && runsElsewhere(input.model);
       if (cut(reply)) {
-        reply = await callModel({ ...input, thinksLittle: true }, timeoutMs, bound.systemPrompt, `${requestId}:shorter`, [...messages, { role: "user", content: CUT_SHORT, timestamp: Date.now() }], piTools, bound.tier);
+        reply = await callModel({ ...input, heard, thinksLittle: true }, timeoutMs, bound.systemPrompt, `${requestId}:shorter`, [...messages, { role: "user", content: CUT_SHORT, timestamp: Date.now() }], piTools, bound.tier);
         if (cut(reply)) throw new ReplyTooLongError(`the reply of "${input.model}" was cut off twice at the longest that KILN pays for (${LONGEST_PAID_REPLY.toLocaleString("en")} tokens, thinking included), and nothing of it was kept. Try once more with a hint to write less, or go on with another model`);
       }
       const calls = reply.content.filter(isToolCall);
