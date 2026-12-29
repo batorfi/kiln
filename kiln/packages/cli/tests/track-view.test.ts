@@ -27,4 +27,5 @@ test("kiln now says the same in words, and a factory that does not run says how 
   const now = 1_000_000, all = states(now), t = (k: string): string[] => nowText("Retry a payment", all[k]!, now);
   assert.deepEqual(t("works"), ["Retry a payment", "✓ Roadmap gate  ✓ Concept  ✓ Architecture  ✓ Experience design  ● Specification  ○ 7 more", "KILN works: Specification is being written. For 2 min 10.", "Nothing needs you."]);
   assert.deepEqual(t("waits").slice(1), ["✓ Roadmap gate  ✓ Concept  ✓ Architecture  ✓ Experience design  ! Specification  ○ 7 more", "Waits for you: What exactly counts as done? For 10 min 00."]); assert.equal(t("merge")[1]!.endsWith("! Merge"), true); assert.equal(lasted(3 * 3_600_000 + 5 * 60_000), "3 h 05");
+  assert.ok(nowText("x", all.stopped!, now, "your key has reached its limit").includes("Why: your key has reached its limit.")); assert.ok(!nowText("x", all.works!, now, "an old fault").some((l) => l.startsWith("Why")), "only what stands still says why");
 });
