@@ -3,12 +3,12 @@ import { CURRENT_FLOW, flowOf } from "#contracts/flow/index.ts";
 import type { FlowDefinition } from "#contracts/flow/types.ts";
 
 export const gateName = (key: string, flow?: FlowDefinition): string => key === "@build" ? "Building the code" : key === "roadmap" ? "The roadmap" : (flow ?? flowOf(CURRENT_FLOW)).gates.find((g) => g.key === key)?.name ?? flowOf(CURRENT_FLOW).gates.find((g) => g.key === key)?.name ?? key;
-const DOES: Record<string, string> = { author: "writes", judge: "judges", check: "checks", review: "reviews", mitigate: "repairs", workers: "repairs", verify: "verifies", build: "builds", clarify: "looks for what is unclear", again: "judges again" };
+const DOES: Record<string, string> = { author: "writes", judge: "judges", check: "checks", review: "reviews", mitigate: "repairs", workers: "repairs", verify: "verifies", build: "builds", clarify: "looks for what is unclear", again: "judges again", answer: "answers the judge" };
 /** What kind of step it is, in one word: "writes", "judges". */
 export const kindOf = (label: string): string => DOES[/^([a-z]+)\b/.exec(label)?.[1] ?? ""] ?? "works";
 /** `author:3-spec:1` is KILN's own name for a step. */
 export function inWords(label: string, flow?: FlowDefinition): string {
-  const m = /^(author|judge|check|review|mitigate|workers|verify|clarify|again):([^:]+)/.exec(label);
+  const m = /^(author|judge|check|review|mitigate|workers|verify|clarify|again|answer):([^:]+)/.exec(label);
   if (/^workers:[^:]+:T\d+$/.test(label)) return "builds a task of the plan"; // r63
   return m ? `${DOES[m[1]!]}: ${gateName(m[2]!, flow)}` : /^build\b/.test(label) ? "builds the code" : `works on: ${label}`;
 }
