@@ -60,8 +60,7 @@ test("the guard refuses to hide who asks, to speak to the front door, and to ope
   const broken = await run(process.execPath, [join(PLUGIN, "hooks/guard.mjs")], { input: "not json" }); assert.deepEqual([broken.code, broken.out], [0, ""]);
 }));
 
-/** The texts of the skills. Until the person has approved them they are drafts beside the specification. */
-const TEXTS = existsSync(join(PLUGIN, "skills/now/SKILL.md")) ? (s: string): string => read(`skills/${s}/SKILL.md`) : (s: string): string => `${readFileSync(join(TOP, `specs/053-kiln-in-claude-code/skills/${s}.md`), "utf8")}\n${readFileSync(join(TOP, "specs/053-kiln-in-claude-code/skills/rules.md"), "utf8")}`;
+const TEXTS = (s: string): string => read(`skills/${s}/SKILL.md`);
 /** What is wrong with a text: commands that are not there, options that they do not take, and commands of another skill without a hint at it. */
 function wrongIn(text: string, lines = usage()): string[] {
   const out: string[] = []; for (const m of text.matchAll(/`kiln ([^`]+)`/g)) { const words = m[1]!.match(/"[^"]*"|\S+/g)!, is = meantBy(words); if (!is.name) { out.push(`${m[1]}: no such command`); continue; } const known = optionsOf(is.name, lines); for (const w of words) if (/^--[a-z]/.test(w) && !known.has(w.slice(2))) out.push(`${m[1]}: no option ${w}`); } return out;

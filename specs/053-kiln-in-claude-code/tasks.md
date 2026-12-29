@@ -61,14 +61,14 @@ description: "Task list for KILN in Claude Code (r68)"
 
 - [x] T024 [US5] Tests in `cli/tests/plugin.test.ts`, then `.claude-plugin/marketplace.json`, `kiln/plugin/.claude-plugin/plugin.json` and `kiln/plugin/bin/kiln`: finding KILN in the order of R7, its own mark, the number that must fit (`kiln agent fits`). `claude plugin validate` passes.
 - [x] T025 [US1] A tool that makes `commands.md` for each skill from the list and the usage texts, and the check that they are current: `cli/tests/tools/gen-skills.ts` (FR-002, FR-003).
-- [ ] T026 [US1] The eleven texts as drafts in `specs/053-kiln-in-claude-code/skills/`. **The person reads and approves them before they go into the plugin.**
-- [ ] T027 [US1] The approved texts in `kiln/plugin/skills/*/SKILL.md`; tests for length, for commands and options that exist, and for what is added to a conversation (FR-001 to FR-006, SC-007).
+- [x] T026 [US1] The eleven texts as drafts. **The person reads and approves them before they go into the plugin.** Approved on 2026-12-29 by human@batorfi.
+- [x] T027 [US1] The approved texts in `kiln/plugin/skills/*/SKILL.md`; tests for length, for commands and options that exist, and for what is added to a conversation (FR-001 to FR-006, SC-007).
 - [x] T028 [US4] Tests, then the guard in `kiln/plugin/hooks/{hooks.json,guard.mjs}`: the marks taken away, the front door spoken to, a restricted page or KILN's store opened, and nothing else held up (R8, FR-019, FR-023).
 - [x] T029 [US5] How to put it in: `kiln/plugin/README.md` and a part in the README of the repository.
 
 ## Phase 7: To the end (part F)
 
-- [ ] T030 The review for security on the whole branch. What is found is put right first.
+- [x] T030 The review for security on the whole branch. What is found is put right first.
 - [ ] T031 The whole suite, the crash tests, `npm run check`, and `quickstart.md` step by step.
 - [ ] T032 **After a yes of the person**: 40 questions to a real Claude Code on an invented workshop (SC-002), and the time from nothing to the first answer (SC-006). Texts of skills that lead astray are changed and shown again.
 - [ ] T033 `specs/053-kiln-in-claude-code/notes.md`: what came out differently, the numbers, and what stays open, such as SC-005, which needs people.
