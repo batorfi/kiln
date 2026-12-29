@@ -251,3 +251,6 @@ body[data-away] .track li::before, body[data-away] .track b::after { animation: 
 /* r68: what an agent wrote for a step that the person confirms */
 .prep-with { border-left: 3px solid var(--color-border-strong); padding-left: var(--space-4); margin: var(--space-3) 0; } .prep-with p { margin: 0; } .prep-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .prep:not(:empty) + .card, .prep:not(:empty) + .gd-brief { margin-top: var(--space-5); }
+/* r32: the steps of an update, on the page Version */
+.version-steps { list-style: none; margin: 0; padding: 0; } .version-steps li { padding: var(--space-2) 0 var(--space-2) 24px; text-indent: -24px; } .version-steps li::before { display: inline-block; width: 24px; text-indent: 0; font-weight: 700; } .version-steps .done::before { content: "✓"; color: var(--color-status-ok-fg); } .version-steps .now { font-weight: 600; } .version-steps .now::before { content: "●"; color: var(--color-status-info-fg); } .version-steps .todo { color: var(--color-text-muted); } .version-steps .todo::before { content: "○"; }
+[data-page="version"] .stack > .card { margin-top: 0; } [data-page="version"] .card > * + .section-label { margin-top: var(--space-5); } [data-page="version"] .card > * + .row, [data-page="version"] .card > * + .choice, [data-page="version"] .card > * + .standing { margin-top: var(--space-4); }

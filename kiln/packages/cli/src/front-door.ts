@@ -1,4 +1,6 @@
 // r61 T009 (research R1, R4): the front door as `kiln workshop start` and `kiln owner` open it. The door itself is `server/src/door/`; here are the pages it serves and the factories it knows.
+import { WAITS } from "./start-again.ts";
+import { VersionService } from "./version-service.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,8 +35,8 @@ const ofWorkshop = (hostDir: string, configDir: string, owner?: Runs, ends: (() 
   asked: () => new TeamService({ hostDir, configDir, me: () => personHere(hostDir, configDir), factories: () => [], changed: () => {} }).asked(),
   health: () => needsALook(hostDir),
   workshop: ({ look, factories }) => {
-    const me = (): string => personHere(hostDir, configDir), places = () => factories.places(), machine = new Machine(look), setup = new SetupService({ hostDir, configDir, me, machine, changed: look, ...(owner ? { owner } : {}), factories: () => places().map((p) => ({ id: p.id, store: p.store, behind: factories.behind(p.id) })) }), exporter = new Exporter({ hostDir, factories: places, changed: look }).start(); ends.push(() => setup.end(), () => exporter.stop());
-    return [...setup.routes(), ...new HealthService({ hostDir, configDir, me, factories: places, changed: look, machine }).routes(), ...new PolicyService({ hostDir, configDir, me, factories: places, changed: look, exporter }).routes(), ...new AgentService({ hostDir, configDir, me, changed: look }).routes(), ...new PreparedService({ hostDir, me, factories: places, changed: look }).routes(), ...new EditorService({ hostDir, configDir, me, changed: look }).routes(), ...new FactoryListService({ hostDir, configDir, shown: () => places().map((p) => ({ id: p.id, store: p.store, runs: factories.behind(p.id) !== null })), changed: look }).routes(), ...new TeamService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new RosterService({ hostDir, configDir, me, changed: look }).routes(), ...new ExploreService({ hostDir, configDir, me, changed: look }).routes()];
+    const me = (): string => personHere(hostDir, configDir), places = () => factories.places(), machine = new Machine(look), setup = new SetupService({ hostDir, configDir, me, machine, changed: look, ...(owner ? { owner } : {}), factories: () => places().map((p) => ({ id: p.id, store: p.store, behind: factories.behind(p.id) })) }), exporter = new Exporter({ hostDir, factories: places, changed: look }).start(), version = new VersionService({ changed: look }); ends.push(() => version.end(), () => setup.end(), () => exporter.stop());
+    return [...setup.routes(), ...new HealthService({ hostDir, configDir, me, factories: places, changed: look, machine }).routes(), ...new PolicyService({ hostDir, configDir, me, factories: places, changed: look, exporter }).routes(), ...new AgentService({ hostDir, configDir, me, changed: look }).routes(), ...new PreparedService({ hostDir, me, factories: places, changed: look }).routes(), ...new EditorService({ hostDir, configDir, me, changed: look }).routes(), ...version.routes(), ...new FactoryListService({ hostDir, configDir, shown: () => places().map((p) => ({ id: p.id, store: p.store, runs: factories.behind(p.id) !== null })), changed: look }).routes(), ...new TeamService({ hostDir, configDir, me, factories: places, changed: look }).routes(), ...new RosterService({ hostDir, configDir, me, changed: look }).routes(), ...new ExploreService({ hostDir, configDir, me, changed: look }).routes()];
   },
 });
 /** `ends`: what is to be ended with it, for whoever ends more than the door. Without it, the door ends it when it closes. */
@@ -55,6 +57,7 @@ export async function openWorkshop(o: { hostDir: string; configDir: string; repo
 
 /** What an owner prints. When a workshop runs, its door serves this factory too; otherwise the owner opens one of its own, with the same pages. */
 export async function doorForOwner(o: { storeDir: string; hostDir: string; configDir: string; factoryId: string }): Promise<{ url: string; door: Door | null; notes: string[] }> {
+  const again = process.env[WAITS] !== undefined; delete process.env[WAITS]; if (again) for (const end = Date.now() + 60_000; Date.now() < end; await new Promise((y) => setTimeout(y, 200))) try { (await connect(channelSocketPath(o.hostDir))).close(); break; } catch { /* r32: the workshop starts again too, and is not back yet */ }
   try {
     const client = await connect(channelSocketPath(o.hostDir));
     try {

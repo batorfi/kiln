@@ -33,8 +33,8 @@ main() {
   file=""; other=""
   while [ $# -gt 0 ]; do
     case "$1" in
-      --file) [ $# -gt 1 ] || stop "--file needs the package, such as kiln-1.0.0.tgz"; file="$2"; shift 2 ;;
-      --to) [ $# -gt 1 ] || stop "--to needs a version, such as 1.0.0"; other="${2#v}"; shift 2 ;;
+      --file) [ $# -gt 1 ] || stop "--file needs the package, such as kiln-0.1.1.tgz"; file="$2"; shift 2 ;;
+      --to) [ $# -gt 1 ] || stop "--to needs a version, such as 0.1.1"; other="${2#v}"; shift 2 ;;
       *) stop "\"$1\" is no word of this installer. It takes --file <package> and --to <version>" ;;
     esac
   done

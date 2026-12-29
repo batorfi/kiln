@@ -9,6 +9,7 @@ export const WORKSHOP_PAGES: Record<string, PageAt> = {
   "/insights": { name: "Insights", file: "insights.html", menu: true },
   "/feed": { name: "Feed", file: "s19-feed.html", menu: true },
   "/health": { name: "Health", file: "health.html", menu: true },
+  "/version": { name: "Version", file: "version.html" },
   "/policy": { name: "Models & policy", file: "policy.html", menu: true },
   "/policy/roles": { name: "Agents", file: "roles.html" },
   "/policy/agents": { name: "Other agents", file: "agents.html" },

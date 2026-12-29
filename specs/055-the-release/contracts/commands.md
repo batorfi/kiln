@@ -3,7 +3,7 @@
 | Command | Does | Kind (r68) |
 |---|---|---|
 | `kiln`, `kiln help [word\|all]` | One screen; the commands for a word; all | reads |
-| `kiln --version` | `kiln 1.0.0 (5952cf7, installed)` | reads |
+| `kiln --version` | `kiln 0.1.1 (5952cf7, installed)` | reads |
 | `kiln update [--to <version>] [--file <package>] [--yes]` | Shows, asks, updates | for the person |
 | `kiln update --look` | Shows, and changes nothing | reads |
 | `kiln update --back [--yes]` | The version before | for the person |

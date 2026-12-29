@@ -35,9 +35,9 @@ Node does not run TypeScript files below a folder named `node_modules`. KILN's o
 
 ```text
 ~/.local/share/kiln/
-  1.0.0/        the program, write-protected
-  1.1.0/
-  current  →    1.1.0
+  0.1.1/        the program, write-protected
+  0.1.2/
+  current  →    0.1.2
   home          the folder of the person, if it is not ~/kiln
 ~/.local/bin/kiln      a few lines that start current
 ```
@@ -64,7 +64,7 @@ No record of KILN says which KILN wrote it. The parts of the record that belong 
 
 Going back: with the same form only the link changes. With another one the copy takes the place of the new, the new is put aside and not deleted, and what was decided since is read from both logs and named first.
 
-Version 1.0.0 has no step. The way is tested with an invented form 2.
+Version 0.1.1 has no step. The way is tested with an invented form 2.
 
 ## R7. The factory that is meant
 

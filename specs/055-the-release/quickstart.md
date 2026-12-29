@@ -9,6 +9,6 @@ Scratch home folders, a played GitHub on this machine, played models. Run it fro
 5. `node --test packages/cli/tests/{help,pick-factory,credit}.test.ts`: the help, the factory that is meant, what is left.
 6. `node --test packages/cli/tests/{version,demo}-browser.test.ts`: the pages, with the keyboard, at 390 pixels, in dark (SC-007, SC-011).
 7. `node --test packages/cli/tests/start-documents.test.ts`: every line in the documents (SC-006).
-8. `npm run release -- make 1.0.0-rc.1`, then `try`: the package itself, from nothing to Merge, updated, back, removed. Not one file of the program has changed (SC-003).
-9. After a yes: publish 1.0.0-rc.1, and install it with the line.
+8. `npm run release -- make 0.1.1`, then `try`: the package itself, from nothing to Merge, updated, back, removed. Not one file of the program has changed (SC-003).
+9. After a yes: publish 0.1.1, and install it with the line.
 10. With a person who did not build KILN: SC-001.

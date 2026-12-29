@@ -2,6 +2,7 @@
 // supervisor process (the SAME "listen, print, wait for SIGTERM/SIGINT" shape `ownerCommand` already uses);
 // the others are thin channel-client calls against an already-running supervisor — the SAME connect-or-report
 // convention `gateCommand` already uses for a factory's own owner channel.
+import { itRuns, whenAskedAgain } from "./start-again.ts";
 import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
@@ -71,13 +72,13 @@ export async function workshopCommand(sub: string | undefined, args: string[]): 
     const stopped = new Promise<void>((resolve) => {
       const stop = (): void => void w.close().finally(() => resolve());
       process.once("SIGTERM", stop);
-      process.once("SIGINT", stop);
+      process.once("SIGINT", stop); whenAskedAgain(stop); // r32
     });
     for (const n of door.notes) console.error(`note: ${n}`);
     console.log("listening");
     console.log(`web: ${door.url}`);
     for (const x of door.factories.now()) console.log(`factory ${x.name}: ${x.state}`);
-    console.log("ready");
+    console.log("ready"); itRuns();
     await stopped;
     return 0;
   }

@@ -13,9 +13,9 @@ const dir = mkdtempSync(join(realpathSync(tmpdir()), "k32un-")), shop = join(dir
 after(async () => { await web.close(); removed(dir); });
 
 test("without a yes nothing goes; with it the program goes, the workshop and what else lies in the folder of the command stay", async () => {
-  const p = person(dir, web); assert.equal((await run(p, [], line)).code, 0); mkdirSync(join(p.home, "kiln")); writeFileSync(join(p.home, "kiln/workshop.yaml"), "name: Mine\n"); writeFileSync(join(p.bin, "uv"), "theirs"); const mine = stateOf(join(p.home, "kiln"));
+  const p = person(dir, web); assert.equal((await run(p, [], line)).code, 0); mkdirSync(join(p.home, "kiln")); writeFileSync(join(p.home, "kiln/workshop.yaml"), "name: Mine\n"); writeFileSync(join(p.bin, "uv"), "theirs"); const mine = await stateOf(join(p.home, "kiln"));
   const no = kiln(p, "uninstall"); assert.equal(no.status, 1, no.stderr); assert.notEqual(no.stdout, "", no.stderr); assert.match(no.stdout, /^This removes the program, 1 version, \d+ MB\.\nYour workshop stays: ~\/kiln, 0 factories\.\n/); assert.match(no.stderr, /Nobody can be asked here, so nothing was removed/); assert.ok(existsSync(p.kiln));
-  const r = kiln(p, "uninstall", "--yes"); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /KILN is removed\. ~\/kiln is as it was/); assert.equal(existsSync(p.root), false); assert.deepEqual(readdirSync(p.bin), ["uv"]); assert.deepEqual(stateOf(join(p.home, "kiln")), mine);
+  const r = kiln(p, "uninstall", "--yes"); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /KILN is removed\. ~\/kiln is as it was/); assert.equal(existsSync(p.root), false); assert.deepEqual(readdirSync(p.bin), ["uv"]); assert.deepEqual(await stateOf(join(p.home, "kiln")), mine);
   assert.equal((await run(p, [], line)).code, 0, "and it can come back"); assert.equal(kiln(p, "check").status === null, false);
 });
 test("a folder that the person chose is still known when KILN comes back", async () => {

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 export interface ReleaseList { schema: 1; version: string; commit: string; at: string; form: number; needs: { node: string; system: string; chip: string } }
 export interface Release { version: string; /** Empty when it cannot be told. */ commit: string; installed: boolean; list: ReleaseList | null }
 export const LIST = "release.json";
-/** A number of a release: `1.0.0`, or `1.0.0-rc.1` for trying. */
+/** A number of a release: `0.1.1`, or `0.2.0-rc.1` for trying. */
 export const VERSION = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})(?:-rc\.([1-9]\d{0,3}))?$/;
 /** The folder that holds `kiln/` and `kiln.config/`. */
 export const PROGRAM = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -38,3 +38,8 @@ export const release = (): Release => (mine ??= releaseOf(PROGRAM));
 export const releaseInWords = (r: Release): string => `kiln ${r.version} (${[...(r.commit ? [r.commit.slice(0, 7)] : []), r.installed ? "installed" : "from source"].join(", ")})`;
 /** The folder with the versions beside each other, of which this is one. */
 export const versionsAt = (program: string = PROGRAM): string => dirname(resolve(program));
+/** Below 0: `a` is older. A version for trying comes before the one that it tries. */
+export function compare(a: string, b: string): number {
+  const of = (v: string): number[] => { const m = VERSION.exec(v); if (!m) throw new Error(`"${v}" is no version of KILN`); return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? Infinity : Number(m[4])]; }, x = of(a), y = of(b);
+  for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i]! < y[i]! ? -1 : 1; return 0;
+}

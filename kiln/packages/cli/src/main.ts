@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { CHECK_NAMES, runChecks } from "#checks/index.ts";
 import { checkConfig } from "#checks/config.ts";
 import { askedBy } from "./acting.ts";
+import { startAgain } from "./start-again.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import type { CheckName, CheckResult } from "#checks/index.ts";
 import { PASS } from "#record/report.ts";
@@ -22,7 +23,10 @@ function render(r: CheckResult): string {
   return lines.join("\n");
 }
 
-export function main(argv: readonly string[]): number | Promise<number> {
+/** r32: these look after the program itself and do not use the workshop. */
+const NO_HOME = new Set(["uninstall", "update", "doctor", "_try", "demo", "help", "--version", "--help", undefined]);
+export async function main(argv: readonly string[]): Promise<number> {
+  if (release().installed && !NO_HOME.has(argv[0])) { const { usedHere } = await import("./update.ts"), why = await usedHere(argv[0]); if (why !== null) { console.error(why); return 1; } }
   const agent = askedBy(); // r68: every command goes through here, so nothing that is for the person can be done by another way
   return agent === null ? asked(argv) : import("./prepared-commands.ts").then((m) => m.asAgent(agent, argv, asked));
 }
@@ -108,6 +112,8 @@ function run(argv: readonly string[]): number | Promise<number> {
   // r28 (SETUP-1/2): `kiln doctor` and `kiln init` — a machine's own measurement never needs durable; `init`'s
   // own browser/`--no-browser` path does, loaded dynamically for the same reason owner/gate/feature are above.
   if (command === "doctor") return import("./doctor-commands.ts").then((m) => m.doctorCommand(rest));
+  if (command === "_try") return import("./update.ts").then((m) => m.tryHere());
+  if (command === "update") return import("./update-commands.ts").then((m) => m.updateCommand(rest));
   if (command === "uninstall") return import("./update-commands.ts").then((m) => m.uninstallCommand(rest)); // r32
   if (command === "init") return import("./init-commands.ts").then((m) => m.initCommand(rest));
   // r28 (US3, FR-061): the knowledge step's own detached ingest worker — never invoked directly by a person,
@@ -163,4 +169,4 @@ function run(argv: readonly string[]): number | Promise<number> {
 }
 
 // The entry guard is shared and symlink-safe (see #record/entry.ts); `import.meta.main` is not available on every supported Node.
-if (isEntryPoint(import.meta.url)) process.exitCode = await main(process.argv.slice(2));
+if (isEntryPoint(import.meta.url)) { const argv = process.argv.slice(2); process.exitCode = await main(argv); startAgain(argv); }

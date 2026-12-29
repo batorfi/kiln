@@ -65,7 +65,7 @@ One branch, a commit after each part.
 - **F. The demo**
 - **G. The documents and the first page.** Their text is shown to the person
 - **H. The whole suite, crash tests, a review for security, the trial of the package, the notes**
-- **I. After a yes for each**: push, merge, publish 1.0.0-rc.1, the newcomer, 1.0.0
+- **I. After a yes for each**: push, merge, publish 0.1.1, the newcomer, and the next version with what they stumbled over
 
 ## Risks
 
@@ -74,4 +74,4 @@ One branch, a commit after each part.
 - **The new version does not start.** It is asked to open the workshop, reading only, before the link changes. If it ends at once, the old one takes over.
 - **The person's own workshop runs from source.** Its places do not change, and a test holds that.
 - **A file too many in the package.** It holds what a list of allowed places names and nothing else.
-- **Setup takes longer than an hour** for somebody who does not know KILN. Only a person can show it: 1.0.0-rc.1 comes first for that.
+- **Setup takes longer than an hour** for somebody who does not know KILN. Only a person can show it: the newcomer tries 0.1.1 for that.

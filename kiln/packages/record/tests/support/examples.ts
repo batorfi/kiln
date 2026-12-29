@@ -272,6 +272,8 @@ export const EXAMPLES: Record<string, unknown> = {
   "pull-request.opened": { rowId: "r31", recordRef: "feature/r31" },
   "pull-request.review-posted": { rowId: "r39", posted: true },
   "rebase.completed": { point: "pre-pull-request", outcome: "drifted", drifted: ["packages/billing/invoice.ts"] },
+  "kiln.updated": { from: "1.0.0", to: "1.1.0", form: { from: 1, to: 2 } },
+  "kiln.taken-back": { from: "1.1.0", to: "1.0.0", copy: true, missing: 2 },
   "client.allowed": { name: "claude", where: "elsewhere", about: ["factory:billing"] },
   "client.changed": { name: "claude", where: "elsewhere", about: ["factory:billing", "space:legacy-shop"] },
   "client.ended": { name: "claude" },

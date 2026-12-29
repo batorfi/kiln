@@ -1,0 +1,37 @@
+{
+ "$id": "kiln:event:kiln.updated/1",
+ "additionalProperties": false,
+ "properties": {
+  "form": {
+   "additionalProperties": false,
+   "properties": {
+    "from": {
+     "type": "integer"
+    },
+    "to": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "from",
+    "to"
+   ],
+   "type": "object"
+  },
+  "from": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "to": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "from",
+  "to",
+  "form"
+ ],
+ "title": "kiln.updated (version 1)",
+ "type": "object"
+}

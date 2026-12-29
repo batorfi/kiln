@@ -37,15 +37,15 @@ description: "Task list for the release of KILN (r32)"
 
 **Goal**: `kiln update` from GitHub, and everything of the person stays. **Independent test**: `cli/tests/update.test.ts`.
 
-- [ ] T010 [US4] A played GitHub in `cli/tests/support/`, then `cli/src/release/github.ts` with its entry in `kiln/checks/network-allowlist.json`: newest, by tag, withdrawn, silent, too large (FR-020, R10).
-- [ ] T011 [US4] `cli/src/release/{install,versions}.ts`: fetched, checked, unpacked, write-protected, the link, the version before (FR-020, FR-021, R4).
-- [ ] T012 [US4] `cli/src/release/restart.ts` and the launcher: stop as at Ctrl+C, try the new one, start in place, fall back (R5).
-- [ ] T013 [US4] `cli/src/release/form.ts`: the number, the copy, the steps, the way back with what would be missing, an older version refuses. With an invented form 2 (FR-021, FR-025, R6).
-- [ ] T014 [US4] Not while a step runs; "when the step is over" (FR-024).
-- [ ] T015 [US4] `cli/src/release/source.ts`: forward on `main`, refused with changes or on another branch (FR-023).
-- [ ] T016 [US4] `kiln update` with all its options, and the weekly look (FR-020 to FR-022).
-- [ ] T017 [US4] The two events, with examples, schemas and their lines in the log of the first program.
-- [ ] T018 [US4] `cli/src/update-service.ts`, the addresses, and the page: `web/public/version.html`, `version-page.js`, from p4 and p5. Health leads to it (FR-020 to FR-024, SC-010).
+- [x] T010 [US4] A played GitHub in `cli/tests/support/`, then `cli/src/release/github.ts` with its entry in `kiln/checks/network-allowlist.json`: newest, by tag, withdrawn, silent, too large (FR-020, R10).
+- [x] T011 [US4] `cli/src/release/{install,versions}.ts`: fetched, checked, unpacked, write-protected, the link, the version before (FR-020, FR-021, R4).
+- [x] T012 [US4] `cli/src/release/restart.ts` and the launcher: stop as at Ctrl+C, try the new one, start in place, fall back (R5).
+- [x] T013 [US4] `cli/src/release/form.ts`: the number, the copy, the steps, the way back with what would be missing, an older version refuses. With an invented form 2 (FR-021, FR-025, R6).
+- [x] T014 [US4] Not while a step runs; "when the step is over" (FR-024).
+- [x] T015 [US4] `cli/src/release/source.ts`: forward on `main`, refused with changes or on another branch (FR-023).
+- [x] T016 [US4] `kiln update` with all its options, and the weekly look (FR-020 to FR-022).
+- [x] T017 [US4] The two events, with examples, schemas and their lines in the log of the first program.
+- [x] T018 [US4] `cli/src/update-service.ts`, the addresses, and the page: `web/public/version.html`, `version-page.js`, from p4 and p5. Health leads to it (FR-020 to FR-024, SC-010).
 
 ## Phase 5: Finding one's way (part E, US2)
 
@@ -82,9 +82,9 @@ description: "Task list for the release of KILN (r32)"
 ## Phase 9: After a yes for each (part I)
 
 - [ ] T035 Push, pull request, merge.
-- [ ] T036 Publish 1.0.0-rc.1, install it with the line on a real Mac.
-- [ ] T037 With a person who did not build KILN: SC-001. What they stumble over is put right.
-- [ ] T038 Publish 1.0.0.
+- [ ] T036 Publish 0.1.1, install it with the line on a real Mac.
+- [ ] T037 With a person who did not build KILN: SC-001. What they stumble over is written down.
+- [ ] T038 Put it right and publish the next version, which is also the first real update.
 
 ## Order
 

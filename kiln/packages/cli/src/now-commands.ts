@@ -28,6 +28,11 @@ async function sayOf(name: string, store: string): Promise<Said> {
   const client = await connect(channelSocketPath(store)).catch(() => null); if (!client) return { factory: name, runs: false, features: [] };
   try { const door = await client.webDoor(), now = door && (await ask<{ features?: Said["features"] }>(door, "/now")); if (!Array.isArray(now?.features)) throw new Error(`${named(name)} runs, and did not say what it does. Ask it again`); return { factory: name, runs: true, features: now.features.filter((f) => f.track) }; } finally { client.close(); }
 }
+/** r32 (FR-024): what KILN does just now, and how many gates wait. A factory that runs and does not say it counts as one that works. */
+export async function workNow(hostDir: string, configDir: string): Promise<{ does: string[]; gates: number }> {
+  const all = await Promise.all(factoriesOf(hostDir, configDir).map(async (k) => ({ name: k.name, said: await sayOf(k.name, k.store).catch(() => null) })));
+  return { does: all.flatMap(({ name, said }) => (said === null ? [`${name} runs, and did not say what it does`] : said.features.filter((f) => f.track.moves).map((f) => plain(`${f.track.line.replace(/[.\s]*$/, "")}, in ${name}`)))), gates: all.reduce((n, x) => n + (x.said?.features.filter((f) => f.gate !== null).length ?? 0), 0) };
+}
 export async function nowCommand(args: string[]): Promise<number> {
   const a = benchArgs(args, { values: ["in", "store", "host-dir", "config-dir"], switches: ["json"] }), wrong = (why: string): number => { process.stderr.write(`${why}\n${USAGE}\n`); return 2; }; if ("error" in a) return wrong(a.error); if (a.words.length > 0) return wrong("name the factory with --in");
   const f = Object.fromEntries(["in", "store", "host-dir", "config-dir"].flatMap((n) => { const v = a.one(n); return v === undefined ? [] : [[n, v]]; })) as Record<string, string>, hostDir = resolve(f["host-dir"] ?? DEFAULT_HOST_STORE_PATH), configDir = resolve(f["config-dir"] ?? DEFAULT_CONFIG_DIR);

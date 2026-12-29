@@ -1,6 +1,7 @@
 // `kiln owner` and `kiln gate open|move|state` (FR-046, contracts/owner-channel.md): the thin command line over the owner's private local channel. A completer NEVER opens the store: every gate
 // command is one request to the owner and one JSON line out. Exit codes: 0 any ANSWERED request (a refusal is an answer), 2 usage, 3 the owner cannot be reached, 4 outcome unknown (retry the same key).
 // The CLI imports three modules of the durable package: the owner runner, the channel client and the pure socket-path arithmetic (a completer uses only the last two).
+import { isBehind, itRuns, whenAskedAgain } from "./start-again.ts";
 import { reasonsOf } from "./gate-paper-commands.ts";
 import { ensureRoadmapGate, makeFeatureWork } from "./feature-start.ts";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -343,7 +344,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     await waitForCaughtUp(owner.factory.backbone, "web-read-model");
     web = await startWebServer({ secret, routes });
     owner.factory.serveAt({ port: web.port, secret }); // r61: for the front door, over the factory's own socket
-    front = await doorForOwner({ storeDir: f.store, hostDir, configDir: real.configDir, factoryId });
+    front = await doorForOwner({ storeDir: f.store, hostDir, configDir: real.configDir, factoryId }); if (front.door === null) isBehind();
   } catch (e) {
     console.error(`${(e as Error).name}: ${(e as Error).message}`);
     // r19: startOwner can succeed and a LATER step (the secret, the static asset read, the web server itself)
@@ -364,7 +365,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
     const stop = (): void => void Promise.all([front?.door?.close(), owner.stop(), web!.stop(), atBench?.stop(), atFeed?.stop()]).catch((e) => { console.error(`stop failed: ${(e as Error).message}`); stopFailed = true; }).finally(() => { configWatch.stop(); alone = () => {}; if (process.connected) process.disconnect(); resolve(); });
     alone = stop;
     process.once("SIGTERM", stop);
-    process.once("SIGINT", stop);
+    process.once("SIGINT", stop); whenAskedAgain(stop); // r32
   });
   console.log("listening");
   for (const n of front.notes) console.error(`note: ${n}`);
@@ -386,7 +387,7 @@ export async function ownerCommand(args: string[]): Promise<number> {
   if (linking) { const { vaults } = linking; void (async () => { for (const scope of lists) if (existsSync(join(vaults[scope], ".git"))) { const { added, commit } = await completeIndex(vaults[scope]); if (added.length > 0) { await commitIndexCompleted(owner.factory.commands, scope, added.length, commit); console.log(`the list of the ${scope === "factory" ? "factory's" : "workshop's"} knowledge base is complete again: ${added.length} ${added.length === 1 ? "page was" : "pages were"} missing`); } } })().catch((e: Error) => console.error(`note: the list of a knowledge base could not be looked through: ${e.message}`)); }
   if (linking) void resumeLooks(linking).catch((e: Error) => console.error(`note: a look for new links could not go on: ${e.message}`)); // r64
   bench?.startTending((name, text, focus, by) => owner.factory.wikiIngest(name, text, focus, by) as never); // r54: a choice that was half done; r34 T052: the keeper's daily look over the notebook, in the background
-  console.log("ready");
+  console.log("ready"); itRuns();
   await stopped;
   bench?.close();
   real.close();

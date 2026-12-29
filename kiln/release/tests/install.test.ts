@@ -16,7 +16,7 @@ after(async () => { await web.close(); removed(dir); });
 test("one line: it says what it puts where, and then `kiln` works from every folder", async () => {
   const p = me(), r = await run(p, [], line); assert.equal(r.code, 0, r.out + r.err); assert.equal(r.err, "");
   assert.match(r.out, /^KILN 1\.0\.0 for this Mac, \d+ MB, from github\.com\/batorfi\/kiln\n  the program   ~\/\.local\/share\/kiln\/1\.0\.0\n  the command   ~\/\.local\/bin\/kiln\n  Nothing else is written\. No password is needed\.\n/); assert.match(r.out, /\nNode \d+\.[\d.]+ +✓\nSpec Kit +✓\nFetched, and it is what was published  ✓\nKILN 1\.0\.0 is installed\.\n  kiln init/);
-  assert.match(r.out, /at the end of ~\/\.zshrc, then open a new window:\n  export PATH="\$HOME\/\.local\/bin:\$PATH"/); assert.deepEqual(wrote(p), [".local"], "nothing beside it, and no file of the terminal was touched"); assert.deepEqual(readdirSync(p.root).sort(), ["1.0.0", "current"]); assert.deepEqual(readdirSync(join(p.home, ".local")).sort(), ["bin", "share"]);
+  assert.match(r.out, /at the end of ~\/\.zshrc, then open a new window:\n  export PATH="\$HOME\/\.local\/bin:\$PATH"/); assert.deepEqual(wrote(p), [".local"], "nothing beside it, and no file of the terminal was touched"); assert.deepEqual(readdirSync(p.root).sort(), ["1.0.0", "current", "kiln"]); assert.deepEqual(readdirSync(join(p.home, ".local")).sort(), ["bin", "share"]);
   assert.equal(readlinkSync(join(p.root, "current")), "1.0.0"); assert.equal(readFileSync(p.kiln, "utf8"), launcher(p.root)); assert.equal(spawnSync("/usr/bin/touch", [join(p.root, "1.0.0/x")]).status, 1, "nobody writes into the program");
   const c = kiln(p, "check"); assert.equal(c.status, 0, c.stdout + c.stderr); assert.match(c.stdout, /There is no workshop yet\. Set yours up with: kiln init/); assert.equal(c.stderr, "");
 });
@@ -38,7 +38,7 @@ test("another system, a `kiln` of somebody else and the installer of the source:
   const source = await run(me(), [], readFileSync(join(import.meta.dirname, "../install.sh"), "utf8")); assert.equal(source.code, 1); assert.match(source.err, /Take the one of a release/);
 });
 test("from a file without the net, another version by its number, and the same one again", async () => {
-  const p = me(), before = web.asked.length, r = await run(p, ["--file", one.file], line); assert.equal(r.code, 0, r.err); assert.equal(web.asked.length, before, "nothing was asked"); const first = stateOf(join(p.root, "1.0.0"));
-  const up = await run(p, ["--to", "1.1.0"], line); assert.equal(up.code, 0, up.err); assert.match(up.out, /KILN 1\.1\.0 is installed/); assert.equal(readlinkSync(join(p.root, "current")), "1.1.0"); assert.equal(readFileSync(join(p.root, "before"), "utf8"), "1.0.0\n"); assert.deepEqual(stateOf(join(p.root, "1.0.0")), first);
+  const p = me(), before = web.asked.length, r = await run(p, ["--file", one.file], line); assert.equal(r.code, 0, r.err); assert.equal(web.asked.length, before, "nothing was asked"); const first = await stateOf(join(p.root, "1.0.0"));
+  const up = await run(p, ["--to", "1.1.0"], line); assert.equal(up.code, 0, up.err); assert.match(up.out, /KILN 1\.1\.0 is installed/); assert.equal(readlinkSync(join(p.root, "current")), "1.1.0"); assert.equal(readFileSync(join(p.root, "before"), "utf8"), "1.0.0\n"); assert.deepEqual(await stateOf(join(p.root, "1.0.0")), first);
   chmodSync(join(p.root, "1.1.0/LICENSE"), 0o644); writeFileSync(join(p.root, "1.1.0/LICENSE"), "broken"); assert.equal((await run(p, ["--to", "v1.1.0"], line)).code, 0); assert.notEqual(readFileSync(join(p.root, "1.1.0/LICENSE"), "utf8"), "broken", "a damaged one is put right"); assert.equal(readFileSync(join(p.root, "before"), "utf8"), "1.0.0\n");
 });

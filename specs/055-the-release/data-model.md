@@ -5,7 +5,7 @@
 | Field | Meaning |
 |---|---|
 | `schema` | 1 |
-| `version`, `commit`, `at` | `1.0.0`, the commit, its time |
+| `version`, `commit`, `at` | `0.1.1`, the commit, its time |
 | `form` | the form of a workshop that it writes |
 | `needs` | `{ node, system: "darwin", chip: "arm64" }` |
 | `files` | path → checksum, for each file of the package |

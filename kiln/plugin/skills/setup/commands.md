@@ -8,6 +8,10 @@ Made from KILN's own list. Not written by hand: `node cli/tests/tools/gen-skills
 | `kiln init` | sets KILN up | in a terminal of the person |
 | `kiln owner` | starts one factory, and runs until it is ended | in a terminal of the person |
 | `kiln workshop start` | starts the workshop with all its factories, and runs until it is ended | in a terminal of the person |
+| `kiln update` | fetches the newest KILN from GitHub and changes to it | **prepared**, the person confirms |
+| `kiln update --look` | whether there is a newer KILN, and what is new in it | reads |
+| `kiln update --back` | goes back to the KILN of before | **prepared**, the person confirms |
+| `kiln update --weekly` | KILN asks GitHub once a week for a newer version: --weekly | **prepared**, the person confirms |
 | `kiln uninstall` | removes the program KILN. The settings, factories and knowledge stay | **prepared**, the person confirms |
 | `kiln mcp` | answers another agent, by the permission of that agent | reads |
 | `kiln workshop list` | the factories of this workshop | reads |
@@ -58,6 +62,10 @@ kiln skeleton verify --store <dir> --host-dir <dir> [--factory-id <id>] [--featu
 kiln factory spec-kit [--in <factory>|--store <dir>]    what setup made and the main branch does not have yet
 kiln factory spec-kit --to-main [--yes]    puts it there, as one commit. Nothing is sent to a code host
 kiln uninstall [--yes]    removes the program. Your settings, factories and knowledge stay
+kiln update [--to <version>] [--file <package>] [--yes]    the newest version from GitHub: what is new, a question, and then it is in use
+kiln update --look    only says what there is
+kiln update --back [--yes]    the version before
+kiln update --weekly on|off    asks GitHub once a week whether there is a newer one. It never installs by itself. Off at first
 kiln workshop start [--host-dir <path>] [--repo-root <path>] [--budget-bytes <n>] [--port <n>] [--config-dir <path>] [--web-port <n>]
     serves all factories of this workshop at one address, which stays the same. --port is the one of the model server
 kiln workshop register --store <path> --name <name> [--host-dir <path>]

@@ -209,7 +209,7 @@ All checks passed. One command makes the package and a list of what is in it, fr
 
 - **The package lies on GitHub, on the release page of KILN's own repository, and is fetched with one line.** It needs no new account, KILN runs as it is, and the file can be checked. The other ways are worse now: the name `kiln` is taken on npm, KILN would have to be translated first because Node does not run its files from there, and a publisher's account would be needed; Homebrew needs a second repository to look after. Both can follow.
 - **Macs with Apple silicon only.** All that was tried ran there. KILN has the parts for Linux, and nobody has walked a feature on it. Linux follows once somebody has.
-- **The first version is 1.0.0.** Before it there is 1.0.0-rc.1, which the newcomer of SC-001 tries. What they stumble over is put right first.
+- **The first version is 0.1.1**, as the person decided on 2026-12-29 (first planned: 1.0.0 after a 1.0.0-rc.1). Nothing is published before it. The newcomer of SC-001 tries 0.1.1, and what they stumble over is put right in the next one.
 - **The demo is made anew**, for the invented tea shop, with played models and invented people. The rehearsal of 2026-12-29 would be more real, but it holds the decisions of a real person, and they would be public for good.
 - **`~/kiln`** is the folder that the concept of first run names, and it can be chosen in setup.
 - **What was set up from the source folder stays there.** Moving such a workshop into an installed KILN is not part of this.

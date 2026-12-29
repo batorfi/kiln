@@ -6,6 +6,7 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync,
 import { readFile } from "node:fs/promises";
 import { basename, join, relative, sep } from "node:path";
 import { HOME_FILE } from "#record/places.ts";
+import { SIGNAL, STARTS_AGAIN, TRYING } from "./start-again.ts";
 import { LIST, listIn, VERSION } from "#record/release.ts";
 
 export class NotSettled extends Error { override name = "NotSettled"; }
@@ -18,7 +19,19 @@ root=${quoted(root)}
 if [ ! -f "$root/current/${LIST}" ]; then echo "KILN is not whole in $root. Install it again: github.com/batorfi/kiln" >&2; exit 1; fi
 command -v node >/dev/null 2>&1 || { echo "KILN runs on Node, and there is none. Get it from nodejs.org" >&2; exit 1; }
 at="$(cd "$root/current" && pwd -P)" # the version itself, so that a KILN that runs is known by it also after an update
-exec node --disable-warning=ExperimentalWarning "$at/kiln/packages/cli/src/main.ts" "$@"
+if [ -z "\${${STARTS_AGAIN}:-}" ] || [ ! -f "$root/${TRYING}" ]; then unset ${STARTS_AGAIN}; exec node --disable-warning=ExperimentalWarning "$at/kiln/packages/cli/src/main.ts" "$@"; fi
+# KILN starts again after an update. If the new version ends before it has said that it runs, the one before takes its place
+unset ${STARTS_AGAIN}; was="$(sed -n 1p "$root/${TRYING}")"; older="$(sed -n 2p "$root/${TRYING}")"
+node --disable-warning=ExperimentalWarning "$at/kiln/packages/cli/src/main.ts" "$@" <&0 & child=$!
+trap 'kill -TERM "$child" 2>/dev/null' TERM HUP; trap 'kill -${SIGNAL.slice(3)} "$child" 2>/dev/null' ${SIGNAL.slice(3)}; trap : INT
+wait "$child"; code=$?
+while kill -0 "$child" 2>/dev/null; do wait "$child"; code=$?; done # a signal ends the wait, and not the child
+if [ "$code" -ne 0 ] && [ -f "$root/${TRYING}" ] && [ -f "$root/$was/${LIST}" ]; then
+  ln -s "$was" "$root/current.new-$$" && mv -h "$root/current.new-$$" "$root/current"; rm -f "$root/${TRYING}"
+  if [ -n "$older" ]; then echo "$older" > "$root/before"; else rm -f "$root/before"; fi
+  echo "KILN \${at##*/} did not start, so KILN $was runs again." >&2; exec sh "$0" "$@"
+fi
+exit "$code"
 `;
 const entries = (dir: string) => readdirSync(dir, { recursive: true, withFileTypes: true });
 const filesIn = (dir: string): string[] => entries(dir).filter((e) => !e.isDirectory()).map((e) => relative(dir, join(e.parentPath, e.name)).split(sep).join("/"));
@@ -40,6 +53,8 @@ function put(path: string, make: (at: string) => void): void { const at = `${pat
 export const currentOf = (root: string): string | null => { try { const v = basename(readlinkSync(join(root, "current"))); return VERSION.test(v) && existsSync(join(root, v, LIST)) ? v : null; } catch { return null; } };
 export const beforeOf = (root: string): string | null => { try { const v = readFileSync(join(root, "before"), "utf8").trim(); return VERSION.test(v) && v !== currentOf(root) && existsSync(join(root, v, LIST)) ? v : null; } catch { return null; } };
 export const versionsIn = (root: string): string[] => (existsSync(root) ? readdirSync(root).filter((d) => VERSION.test(d)) : []);
+/** The version did not start, so the one of before is in use as if nothing had been. `older`: the one before that. */
+export function useAgain(root: string, was: string, older: string | null): void { use(root, was); if (older === null) rmSync(join(root, "before"), { force: true }); else put(join(root, "before"), (at) => writeFileSync(at, `${older}\n`)); }
 /** The command starts this version from now on. It has to be there. */
 export function use(root: string, version: string): void {
   if (!existsSync(join(root, version, LIST))) throw new NotSettled(`KILN ${version} is not there`);
@@ -48,7 +63,7 @@ export function use(root: string, version: string): void {
 }
 export function writeLauncher(root: string, bin: string): void {
   const at = join(bin, "kiln"), there = lstatSync(at, { throwIfNoEntry: false }); if (there && !isOurs(at)) throw new NotSettled(`${at} is there already, and it is not from KILN. Look at it, and move it away if it may go`);
-  mkdirSync(bin, { recursive: true }); put(at, (to) => writeFileSync(to, launcher(root), { mode: 0o755 }));
+  mkdirSync(bin, { recursive: true }); put(join(root, "kiln"), (to) => writeFileSync(to, launcher(root), { mode: 0o755 })); /* beside the versions too: a KILN that starts again uses this one */ put(at, (to) => writeFileSync(to, launcher(root), { mode: 0o755 }));
 }
 export const isOurs = (at: string): boolean => { try { return statSync(at).isFile() && readFileSync(at, "utf8").split("\n")[1]?.startsWith(LAUNCHER_SAYS) === true; } catch { return false; } };
 /** Puts the unpacked program beside the others. It is looked at file by file first. */
@@ -58,11 +73,14 @@ export async function place(from: string, root: string): Promise<string> {
   if (existsSync(to)) { if ((await damageOf(to)) === null) { mode(to, "a-w"); return list.version; } const old = join(root, `.new-old-${process.pid}`); mode(to, "u+w"); renameSync(to, old); renameSync(from, to); away(old); } else renameSync(from, to); // a damaged one of the same number makes room
   mode(to, "a-w"); return list.version;
 }
-/** The folders of versions from which a program runs just now, without this one. */
-export function running(root: string): string[] {
-  let all: string; try { all = execFileSync("ps", ["-axww", "-o", "pid=,command="], { encoding: "utf8", maxBuffer: 32 << 20 }); } catch { return versionsIn(root); } // not known: none is removed then
-  return versionsIn(root).filter((v) => all.split("\n").some((l) => { const pid = Number(/^\s*(\d+)/.exec(l)?.[1]); return pid !== process.pid && pid !== process.ppid && l.includes(`${join(root, v)}/`); }));
+export interface Program { pid: number; parent: number; version: string; /** Goes on until somebody ends it, and uses the workshop. */ stays: boolean }
+/** What runs just now from one of the versions, without this program. Null: it cannot be seen. */
+export function programs(root: string): Program[] | null {
+  let all: string; try { all = execFileSync("ps", ["-axww", "-o", "pid=,ppid=,command="], { encoding: "utf8", maxBuffer: 32 << 20 }); } catch { return null; }
+  const at = versionsIn(root).map((v) => ({ v, way: `${join(root, v)}/` })); return all.split("\n").flatMap((l): Program[] => { const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l), x = m && at.find(({ way }) => m[3]!.includes(way)); return !m || !x || Number(m[1]) === process.pid ? [] : [{ pid: Number(m[1]), parent: Number(m[2]), version: x.v, stays: /\/cli\/src\/main\.ts (?:owner|init|workshop start|_knowledge-ingest-worker)\b/.test(m[3]!) }]; });
 }
+/** The versions from which a program runs just now. Not known counts as all, so none is removed then. */
+export const running = (root: string): string[] => { const all = programs(root); return all === null ? versionsIn(root) : [...new Set(all.map((p) => p.version))]; };
 /** Only the version in use and the one before stay. One that still runs stays until the next time. */
 export function tidy(root: string): string[] { const stay = new Set([currentOf(root), beforeOf(root), ...running(root)]), go = versionsIn(root).filter((v) => !stay.has(v)); for (const v of go) away(join(root, v)); return go; }
 /** What is removed when KILN goes: its versions, and its command if it is ours. The person's folder is not among it, and where they chose another one than ~/kiln, the line that names it stays too. */
