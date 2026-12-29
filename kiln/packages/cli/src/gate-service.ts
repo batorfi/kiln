@@ -195,7 +195,8 @@ export class GateService {
   }
   private async handOver(feature: string, k: Known): Promise<object> {
     const doc = await this.read<DelegationDocData>("kiln.delegation", feature), me = this.d.me(), spec = k.record?.gates.findLast((g) => g.gateKey === "3-spec" && g.move === "approved"), covered = (merge: boolean): string[] => k.flow.gates.filter((g) => g.delegable === "default" || (merge && g.delegable === "explicit")).map((g) => g.name);
-    if (doc?.armedAt !== undefined) return { state: doc.endedAt === undefined ? "on" : "ended", by: whoIs(doc.armedBy!, me), at: doc.armedAt, merge: doc.mergeIncluded === true, covers: covered(doc.mergeIncluded === true), ...(doc.endedAt === undefined ? {} : { ended: doc.endedAt, why: doc.endedReason === "disarmed" ? `${whoIs(doc.endedBy ?? "", me)} ended it` : "there was an objection" }) };
+    const held = doc?.held && doc.endedAt === undefined && k.record?.gates.some((g) => g.gateId === doc.held!.gateId && g.state === "waits") ? { held: { gateId: doc.held.gateId, gate: gateName(doc.held.gateId.split(":")[2]!, k.flow), why: doc.held.why } } : {};
+    if (doc?.armedAt !== undefined) return { ...held, state: doc.endedAt === undefined ? "on" : "ended", by: whoIs(doc.armedBy!, me), at: doc.armedAt, merge: doc.mergeIncluded === true, covers: covered(doc.mergeIncluded === true), ...(doc.endedAt === undefined ? {} : { ended: doc.endedAt, why: doc.endedReason === "disarmed" ? `${whoIs(doc.endedBy ?? "", me)} ended it` : "there was an objection" }) };
     const by = spec ? (await this.read<MoveDocData>("kiln.move", spec.gateId))?.record?.move.decidedBy : undefined;
     return by === me && k.record?.line.ended === null ? { state: "can", covers: covered(false), withMerge: covered(true) } : { state: "cannot", why: !spec ? "It can be handed over once the Specification is approved" : by !== me ? "Only the person who approved the Specification can hand it over" : "The work is over" };
   }

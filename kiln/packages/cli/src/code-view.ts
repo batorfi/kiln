@@ -19,7 +19,7 @@ import { mainIn } from "#server/copies-port.ts";
 import { inPlain } from "#bench/spike/command.ts";
 
 export type Reads = <T extends object>(name: string, key: string) => Promise<T | undefined>;
-export interface RunView { text: string; packages: boolean; ok: boolean; how: string; ms: number; output: string; cut: boolean; /** It failed before anything was built, too. */ before?: true }
+export interface RunView { text: string; packages: boolean; ok: boolean; how: string; ms: number; output: string; cut: boolean; /** It failed before anything was built, too. */ before?: true; /** It wanted a server of its own on this machine, and KILN did not let it. */ server?: true }
 export interface TaskView { id: string; title: string; state: BuildItem["state"]; repair: boolean; commit: string | null; tries: number; at: number | null; endedAt: number | null; putBack: string[]; byHand?: true }
 export interface BuildView { done: number; all: number; state: "building" | "done"; tasks: TaskView[]; files: number; commits: number; /** Of the one that is worked on. */ now: { id: string; n: number; title: string; went: { ok: boolean; text: string }[]; does: string } | null }
 export interface CodeFile { path: string; added: number | null; removed: number | null; test: boolean; commits: string[]; requirements: string[] }
@@ -28,7 +28,7 @@ export interface CodeCommit { commit: string; title: string; task: string | null
 export interface WorkerSays { commit: string; title: string; task: string | null; repair: boolean; files: number; says: { by: string; text: string; words: number }[] }
 export interface CodeView {
   from: string; head: string; files: CodeFile[]; commits: CodeCommit[]; requirements: { id: string; asks: string; files: string[]; tests: string[] }[]; /** How many changed files are not listed. */ more: number; /** Files that no requirement stands behind. */ others: string[];
-  /** Null: KILN has no output at this commit. */ runs: RunView[] | null; loose: string[];
+  /** Null: KILN has no output at this commit. */ runs: RunView[] | null; /** Why no command proves it, in words. */ unproven: string | null; loose: string[];
   /** What the judge of this gate wrote with its verdict: what it could not check, and what it only asks. Null: it said nothing here. */ says: { by: string; text: string } | null;
   /** What the worker said, to each commit that this gate looks at first. Without a remark: `says` is empty. Null: there is no such commit. */ worker: WorkerSays[] | null;
   /** At Verification. `before`: what a person said to it in an earlier round. */ states: (RequirementState & { before?: { met: boolean; text: string; round: number } })[] | null;
@@ -38,9 +38,18 @@ export interface CodeView {
 const plain = (s: string): string => inPlain(s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").replace(/\r\n?/g, "\n").replace(/\t/g, "    ")).text, short = (c: string): string => c.slice(0, 8);
 export const isTest = (path: string): boolean => /(?:^|\/)(?:tests?|specs?|__tests__)\/|[._-](?:test|spec)s?\.[a-z0-9]+$|(?:^|\/)test_[^/]+\.py$|_test\.go$|Tests?\.cs$/i.test(path);
 const lasts = (ms: number): string => (ms < 1000 ? "less than a second" : ms < 90_000 ? `${Math.round(ms / 1000)} second${Math.round(ms / 1000) === 1 ? "" : "s"}` : `${Math.round(ms / 60_000)} minutes`);
+/** How the languages say that a program may not listen at an address of this machine. A socket that is a file is another matter: servers of this machine do not open that. */
+const NO_SERVER = /\blisten EPERM\b(?![^\n]* \/)|\blisten tcp[^\n]*\bbind: operation not permitted|\bbind\([^\n]*\n(?:[^\n]*\n){0,2}PermissionError\b[^\n]*not permitted/i;
 export function runView(r: CommandRun, red: readonly string[] = []): RunView {
   const ok = r.exit === 0, how = ok ? `worked, in ${lasts(r.ms)}` : r.ended === "time" ? `was ended after ${lasts(r.ms)}: it took too long` : r.ended === "not-started" ? "could not be started" : r.exit === null ? "was ended before it was done" : `failed, with exit code ${r.exit}, after ${lasts(r.ms)}`;
-  return { text: r.text, packages: r.kind === "packages", ok, how: `${how}${r.refused ? ". It tried something that KILN does not allow" : ""}`, ms: r.ms, output: plain(r.output), cut: r.cut, ...(!ok && red.includes(r.text) ? { before: true as const } : {}) };
+  return { text: r.text, packages: r.kind === "packages", ok, how: `${how}${r.refused ? ". It tried something that KILN does not allow" : ""}`, ms: r.ms, output: plain(r.output), cut: r.cut, ...(!ok && red.includes(r.text) ? { before: true as const } : {}), ...(!ok && r.refused && NO_SERVER.test(r.output) ? { server: true as const } : {}) };
+}
+
+/** Null: a command worked, or none ran. Otherwise why nothing that KILN ran shows that this feature works. */
+export function unproven(runs: readonly RunView[] | null): string | null {
+  const all = (runs ?? []).filter((r) => !r.packages); if (all.length === 0 || all.some((r) => r.ok)) return null;
+  const names = all.map((r) => `“${r.text}”`).join(", "), one = all.length === 1;
+  return all.every((r) => r.before) ? `${names} failed before the build began, and ${one ? "it still fails" : "they still fail"}. So KILN held ${one ? "it" : "them"} against no task.` : `${names} ${one ? "fails" : "fail"}.`;
 }
 
 // ── while it is built ──
@@ -105,7 +114,8 @@ export async function codeView(read: Reads, feature: string, gateId: string, w: 
   let since: CodeView["since"] = null; if (last && fresh.length > 0 && !(await git(place, ["rev-parse", "--verify", "--quiet", `${fresh[0]!.commit}^2`]).catch(() => "")).trim()) { const base = (await git(place, ["rev-parse", "--verify", "--quiet", `${fresh[0]!.commit}^`]).catch(() => "")).trim(); if (base) since = { from: base, round: last.round, files: seen(await counted(place, base, head)), commits: [...new Set(fresh.map((x) => short(x.commit!)))] }; }
   const said = w.lastVerdict?.gate === key ? w.lastVerdict.note?.trim() : undefined, verdicts = key === "7-verification" ? states?.list ?? null : null, before = new Map<string, { met: boolean; text: string; round: number }>();
   if (verdicts?.some((x) => x.state === "for-person")) for (let r = 1; r < Number(round); r++) for (const l of (await read<MoveDocData>("kiln.move", `gate:${feature}:${key}:${r}`))?.record?.move.looked ?? []) before.set(l.id, { met: l.met, text: plain(l.text ?? ""), round: r });
-  return { from, head, files, more: every.filter(own).length - files.length, commits, requirements, others: files.filter((f) => !requirements.some((r) => f.requirements.includes(r.id))).map((f) => f.path), runs: proof?.state === "done" ? (proof.runs ?? []).map((r) => runView(r, proof.red)) : null, loose: proof?.loose ?? [], says: said ? { by: (stepsAt((await read<WalkDoc>("kiln.walk", feature))?.pinnedFlow ?? flowOf(CURRENT_FLOW), key as GateKey) ?? []).filter((x) => x.place === "judge").map((x) => roleSaid(x.role))[0] ?? "judge", text: plain(said) } : null, worker: worker.length > 0 ? worker : null, states: verdicts?.map((s) => { const b = s.state === "for-person" ? before.get(s.id) : undefined; return { ...s, asks: plain(s.asks), shows: plain(s.shows), ...(b ? { before: b } : {}) }; }) ?? null, since };
+  const runs = proof?.state === "done" ? (proof.runs ?? []).map((r) => runView(r, proof.red)) : null;
+  return { from, head, files, more: every.filter(own).length - files.length, commits, requirements, others: files.filter((f) => !requirements.some((r) => f.requirements.includes(r.id))).map((f) => f.path), runs, unproven: unproven(runs), loose: proof?.loose ?? [], says: said ? { by: (stepsAt((await read<WalkDoc>("kiln.walk", feature))?.pinnedFlow ?? flowOf(CURRENT_FLOW), key as GateKey) ?? []).filter((x) => x.place === "judge").map((x) => roleSaid(x.role))[0] ?? "judge", text: plain(said) } : null, worker: worker.length > 0 ? worker : null, states: verdicts?.map((s) => { const b = s.state === "for-person" ? before.get(s.id) : undefined; return { ...s, asks: plain(s.asks), shows: plain(s.shows), ...(b ? { before: b } : {}) }; }) ?? null, since };
 }
 export interface DiffLine { kind: "same" | "gone" | "new" | "skip"; was: number | null; now: number | null; text: string }
 const MOST_LINES = 1500, MOST_SIGNS = 2000;

@@ -6,7 +6,7 @@ import type { FlowDefinition } from "#contracts/flow/types.ts";
 import { plain } from "../canonical.ts";
 import { runCommand } from "../commands.ts";
 import type { GateDocData, MoveDocData } from "../gate/documents.ts";
-import { tryAutoApprove } from "../gate/delegation.ts";
+import { heldBack, tryAutoApprove } from "../gate/delegation.ts";
 import { appendEvent } from "../record/append.ts";
 import type { Services } from "../services.ts";
 import { defineKilnTask, type TaskKind, type Tx } from "../store.ts";
@@ -102,7 +102,8 @@ export function safePointKind(s: Services): TaskKind<SafePointInput, SafePointCh
           if (r.kind === "packages" && r.exit !== 0) return await end("failed", { why: "the packages could not be fetched", last: r, digest });
           if (n + 1 === all.length) {
             await end("done", { last: r, digest }); const d = await s.store.snapshot<SafePointDocData>("kiln.safe-point", gateId), g = await s.store.snapshot<GateDocData>("kiln.gate", gateId), flow = (await s.store.snapshot<{ pinnedFlow?: FlowDefinition }>("kiln.walk", feature))?.pinnedFlow;
-            if (flow && g?.briefRef && d!.runs!.every((x) => x.exit === 0)) await tryAutoApprove(s, feature, gateId, SAFE_POINT, g.briefRef, undefined, flow); return;
+            const red = d!.runs!.filter((x) => x.exit !== 0); if (!flow || !g?.briefRef) return;
+            if (red.length === 0) await tryAutoApprove(s, feature, gateId, SAFE_POINT, g.briefRef, undefined, flow); else await heldBack(s, feature, gateId, SAFE_POINT, `${red.map((x) => `“${x.text}”`).join(", ")} ${red.length === 1 ? "fails" : "fail"} at the safe point`, flow); return;
           }
           await run.commit(async (tx) => { const d = await tx.doc<SafePointDocData>("kiln.safe-point", gateId, {}); d.runs = [...plain(d.runs ?? []), r]; d.digest = digest; await appendEvent(tx, ranEvent(feature, r, `task:${task.id}`, s.now())); return { status: "running", checkpoint: { phase: "run", n: n + 1 } }; }); s.watch.notify(feature);
         } catch (e) { if (run.signal.aborted) return; await end("failed", { why: (e as Error).message.slice(0, 300) }); }

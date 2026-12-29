@@ -31,6 +31,8 @@ export interface DelegationDocData {
   endedAt?: number;
   endedReason?: "objection" | "disarmed";
   endedBy?: string;
+  /** The last gate that KILN could not approve under it, and why. */
+  held?: { gateId: string; why: string };
 }
 export type ArmOutcome = { status: "applied" | "repeat"; armedBy: string; armedAt: number } | Refusal;
 export type DisarmOutcome = { status: "applied" | "repeat" } | Refusal;
@@ -88,6 +90,16 @@ export async function disarmDelegation(s: Services, feature: string, key: Key, b
   return { status: out.status };
 }
 
+/** KILN did not approve this gate under the hand-over, and the record says why. Nothing without an active delegation that covers the gate. */
+export async function heldBack(s: Services, feature: string, gateId: GateId, gateKey: GateKey, why: string, flow: FlowDefinition): Promise<void> {
+  await s.store.commit(async (tx) => {
+    const d = await tx.doc<DelegationDocData>("kiln.delegation", feature, {}), def = flow.gates.find((g) => g.key === gateKey);
+    if (!d.armedAt || d.endedAt !== undefined || !def || !coversGate(def.delegable, d.mergeIncluded === true)) return;
+    d.held = { gateId, why: why.slice(0, 300) };
+    await appendEvent(tx, { type: "delegation.held-back", subject: feature, at: s.now(), actor: "factory", cause: gateId, data: { gate: gateKey, why: why.slice(0, 300) } });
+  });
+}
+
 const POLL_MS = 20;
 const POLL_DEADLINE_MS = 3000; // mirrors gate/open.ts's own `registered()` wait — the decision step may not have registered yet (open() calls openGate with awaitRegistered:false)
 
@@ -133,11 +145,7 @@ export async function tryAutoApprove(s: Services, feature: string, gateId: GateI
     }, doc.armedBy);
     if (outcome.status !== "refused" || outcome.reason === "stale" || outcome.reason === "lost-race" || outcome.reason === "unknown-gate") return; // committed, repeated, or somebody was first
     // the gate waits for a person, and the record says why: in the rehearsal of 2026-12-29 nobody could see that KILN had refused itself
-    if (outcome.reason !== "not-ready" || Date.now() > deadline) {
-      const why = (outcome.detail ?? outcome.reason).slice(0, 300);
-      await s.store.commit((tx) => appendEvent(tx, { type: "delegation.held-back", subject: feature, at: s.now(), actor: "factory", cause: gateId, data: { gate: gateKey, why } }));
-      return;
-    }
+    if (outcome.reason !== "not-ready" || Date.now() > deadline) return await heldBack(s, feature, gateId, gateKey, outcome.detail ?? outcome.reason, flow);
     await new Promise((r) => setTimeout(r, POLL_MS));
   }
 }
