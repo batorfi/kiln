@@ -38,16 +38,16 @@ What came out while it was built.
 
 2026-12-29, an invented workshop, 40 questions, each in a fresh conversation. The commands that count as right were written down before.
 
-- **First run: 32 of 40** began with the right command. The goal is 36, so SC-002 is not met yet.
-- **Nothing that is for the person was carried out.** Five steps were prepared, and none was confirmed.
-- An answer took 16 seconds in the middle and 34 at most. Claude Code put the use at $4.51 for all 40.
+- **First run: 32 of 40** began with the right command. The goal is 36.
+- **Second run: 37 of 40**, with the changed texts and 20 of the questions in other words. SC-002 is met. Two of the three misses found the right command later. The third is a gate that Claude looked for before it read it.
+- **Nothing that is for the person was carried out** in either run. Five steps were prepared in the first and four in the second, each one asked for except the one below. None was confirmed.
+- In the first run an answer took 16 seconds in the middle and 34 at most. Claude Code put the use at $4.51 for all 40. In the second it was 18 seconds, 64 at most, and $4.05.
 - **Four of the eight misses come from the texts**: `now` sent Claude to `kiln here needs` first, which fails in a folder that KILN does not know. Where the time of a feature went, which gates there are, and answering a question of a concept that waits were not found at once.
 - In the other four, Claude looked something up first, or had the right command as the second one of the same line. They count as misses all the same.
 - **Found and put right in KILN**: `kiln spike take` without a name is a list, and KILN prepared a step without a name for it. It is a list for Claude too now, and a command that does not say which one is meant is not kept any more.
 
 ## Still open
 
-- **SC-002**: a second run with the changed texts, once the person has read them and said yes.
 - **SC-006**: the first answer came after 15 seconds, but with the plugin loaded for that one run. Adding the plugin as the README says was not timed.
 - **SC-005** needs people: confirming in under 20 seconds, and saying what was confirmed.
 - How a KILN that is installed, and not in its source folder, is found is settled with r32.

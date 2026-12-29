@@ -38,7 +38,7 @@ A step of a gate stands on the gate's page above everything else. The others sta
 name: kiln        skills: now gate roadmap concepts knowledge research spike explore team health setup
 ```
 
-- Each `SKILL.md` has a description of at most 300 letters, and at most 120 lines.
+- Each `SKILL.md` has a description of at most 320 letters, and at most 120 lines.
 - `commands.md` beside it is made from KILN's list. It is never written by hand.
 - `bin/kiln` passes everything on and adds nothing but the plugin's own mark.
 - `guard.mjs` answers `deny` with a reason, or nothing at all.

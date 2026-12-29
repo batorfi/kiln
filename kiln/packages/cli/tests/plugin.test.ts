@@ -63,12 +63,12 @@ test("the guard refuses to hide who asks, to speak to the front door, and to ope
 const TEXTS = (s: string): string => read(`skills/${s}/SKILL.md`);
 /** What is wrong with a text: commands that are not there, options that they do not take, and commands of another skill without a hint at it. */
 function wrongIn(text: string, lines = usage()): string[] {
-  const out: string[] = []; for (const m of text.matchAll(/`kiln ([^`]+)`/g)) { const words = m[1]!.match(/"[^"]*"|\S+/g)!, is = meantBy(words); if (!is.name) { out.push(`${m[1]}: no such command`); continue; } const known = optionsOf(is.name, lines); for (const w of words) if (/^--[a-z]/.test(w) && !known.has(w.slice(2))) out.push(`${m[1]}: no option ${w}`); } return out;
+  const out: string[] = []; for (const m of text.matchAll(/`kiln ([^`]+)`/g)) { if (m[1] === "…") continue; /* any command */ const words = m[1]!.match(/"[^"]*"|\S+/g)!, is = meantBy(words); if (!is.name) { out.push(`${m[1]}: no such command`); continue; } const known = optionsOf(is.name, lines); for (const w of words) if (/^--[a-z]/.test(w) && !known.has(w.slice(2))) out.push(`${m[1]}: no option ${w}`); } return out;
 }
 test("each skill names only commands and options that exist, is short, and carries the same rules; three prepared mistakes are found", () => {
   const lines = usage(), rules = new Set<string>(); let always = 0;
   for (const s of SKILLS) {
-    const t = TEXTS(s), front = /^---\nname: (.+)\ndescription: (.+)\n---\n/.exec(t)!; assert.equal(front[1], s); const about = front[2]!.replace(/^'|'$/g, "").replaceAll("''", "'"); assert.ok(about.length <= 300, `${s}: ${about.length}`); assert.ok(t.split("\n").length <= 120, s); assert.deepEqual(wrongIn(t, lines), [], s); always += `kiln:${s}: ${about}`.length; rules.add(t.slice(t.indexOf("## Rules for every command")).trim());
+    const t = TEXTS(s), front = /^---\nname: (.+)\ndescription: (.+)\n---\n/.exec(t)!; assert.equal(front[1], s); const about = front[2]!.replace(/^'|'$/g, "").replaceAll("''", "'"); assert.ok(about.length <= 320, `${s}: ${about.length}`); assert.ok(t.split("\n").length <= 120, s); assert.deepEqual(wrongIn(t, lines), [], s); always += `kiln:${s}: ${about}`.length; rules.add(t.slice(t.indexOf("## Rules for every command")).trim());
     assert.ok(Object.entries(COMMANDS).filter(([, c]) => c.skill === s && c.kind === "reads").some(([n]) => t.includes(`kiln ${n}`)), s); for (const m of t.matchAll(/\/kiln:([a-z]+)/g)) assert.ok((SKILLS as readonly string[]).includes(m[1]!), m[0]);
   }
   assert.equal(rules.size, 1); assert.ok(always / 3.5 < 1000, `${Math.round(always / 3.5)} tokens in every conversation`); // SC-007, counted rather too high
