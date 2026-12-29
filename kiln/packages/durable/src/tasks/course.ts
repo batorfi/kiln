@@ -1,6 +1,6 @@
 // r69 (specs/054-a-live-view-into-each-step, FR-001): where a step, and a command that KILN runs itself, writes down what it does. Without the port nothing is written, and the step does the same.
 import type { CourseLine, NoteCourse } from "#contracts/course.ts";
-import { Sieve, sieved } from "#record/config/sieve.ts";
+import { LEFT_OUT, Sieve, sieved } from "#record/config/sieve.ts";
 import type { Services } from "../services.ts";
 import type { CommandRun, FeatureCopy, TaskId } from "../types.ts";
 
@@ -11,9 +11,14 @@ export const KILN_ITSELF = "kiln";
 const begun = new WeakMap<Services, Set<string>>();
 /** What a judge says is marked where it is written, so that nobody has to know who said it. */
 const SAID = new Set<CourseLine["k"]>(["think", "text", "reply"]);
+/** A name can hold a key as well: of a file, a folder or a tool, or in what a fault says. */
+function named(line: CourseLine & { left?: true }): CourseLine & { left?: true } {
+  let left = false; const of = (t: string): string => { const x = sieved(t); if (x.left) left = true; return x.left ? LEFT_OUT : t; }, out = { ...line } as Record<string, unknown>;
+  for (const k of ["path", "in", "name", "why", "label"]) if (typeof out[k] === "string") out[k] = of(out[k]); if (Array.isArray(out.files)) out.files = out.files.map((f: string) => of(f)); return left ? ({ ...out, left: true } as unknown as CourseLine & { left: true }) : line;
+}
 export function courseFor(s: Services, step: CourseStep): NoteCourse | undefined {
   const port = s.courses; if (!port) return undefined; const at = { factory: s.factoryId, feature: step.feature, unit: Number(step.unit) }, all = begun.get(s) ?? new Set<string>(); begun.set(s, all);
-  const note: NoteCourse = (line) => { try { port.note(at, step.judge && SAID.has(line.k) ? { ...line, held: true } : line); } catch { /* the view is shorter by it */ } };
+  const note: NoteCourse = (raw) => { try { const line = named(raw); port.note(at, step.judge && SAID.has(line.k) ? { ...line, held: true } : line); } catch { /* the view is shorter by it */ } };
   const key = String(step.unit); if (!all.has(key)) { all.add(key); note({ k: "begin", label: step.label, role: step.role, model: step.model ?? null, judge: step.judge === true }); }
   return note;
 }

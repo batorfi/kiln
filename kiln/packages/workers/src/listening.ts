@@ -6,8 +6,7 @@ import type { AssistantMessage, AssistantMessageEvent } from "@earendil-works/pi
 import type { CourseLine, NoteCourse } from "#contracts/course.ts";
 import { changedBetween } from "#contracts/course.ts";
 import { gatekeeper, vaultOf } from "#record/config/restricted.ts";
-import { findSecretLike } from "#record/config/secrets.ts";
-import { LEFT_OUT, Sieve, sieved } from "#record/config/sieve.ts";
+import { Sieve, sieved, sievedLines } from "#record/config/sieve.ts";
 import { resolveInWorkspace } from "./tools.ts";
 
 /** Written together, so that the disk is asked at most twice a second. */
@@ -88,7 +87,7 @@ export async function told(d: Discretion, workspace: string, c: Called, was: str
   }
   if ((c.name === "write-file" || c.name === "edit-file") && !c.isError) {
     const abs = place(workspace, path), x = changedBetween(was ?? "", abs === null ? "" : await readFile(abs, "utf8").catch(() => "")); if (closed) return { k: "change", lines: [], more: x.more, less: x.less, restricted: true }; if (d.quiet) return { k: "change", path: path ?? "", lines: [], more: x.more, less: x.less, restricted: true };
-    let left = false; const lines = x.lines.map((l) => { if (!findSecretLike(l.text)) return l; left = true; return { ...l, text: LEFT_OUT }; }); return { k: "change", path: path ?? "", lines, more: x.more, less: x.less, ...(x.cut ? { cut: true as const } : {}), ...(left ? { left: true as const } : {}) };
+    const clean = sievedLines(x.lines.map((l) => l.text)), left = clean.some((l, i) => l !== x.lines[i]!.text), lines = x.lines.map((l, i) => ({ ...l, text: clean[i]! })); return { k: "change", path: path ?? "", lines, more: x.more, less: x.less, ...(x.cut ? { cut: true as const } : {}), ...(left ? { left: true as const } : {}) };
   }
   return { k: "tool", name: c.name, failed: c.isError };
 }

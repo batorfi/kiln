@@ -4,36 +4,15 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { coursePath } from "#server/insight/course.ts";
-import { startChannel, type ChannelHandlers } from "#durable/channel/server.ts";
-import { channelSocketPath } from "#durable/channel/path.ts";
 import type { CourseLine, NoteCourse } from "#contracts/course.ts";
-import { openDoor, type Door } from "#server/door/door.ts";
-import { startWebServer } from "#server/http.ts";
-import { pageFiles } from "../src/front-door.ts";
 import type { Acts } from "../../durable/tests/walk/support-child/feature-owner.ts";
-import { AUDIT, CHROME, withChrome, type Page } from "./support/chrome.ts";
+import { CHROME } from "./support/chrome.ts";
 import { FOUND, gateRoom } from "./support/gate-room.ts";
-import { quietEvents } from "./support/door.ts";
-import { shot } from "./support/shot.ts";
+import { onStep } from "./support/on-step.ts";
 import { watchRoom, type Watched } from "./support/watch-room.ts";
 import { atDoor, workshop } from "./support/workshop-room.ts";
 
 const skip = CHROME ? false : "there is no Chrome on this machine", ME = "human@anna";
-type On = Page & { door: Door; text(sel?: string): Promise<string>; go(hash: string, ready: string): Promise<void>; press(key: string): Promise<void>; has(t: string): Promise<void>; looks(name: string): Promise<void> };
-/** The front door before the factory of that room, and a browser at a page of it. */
-async function onStep(w: Pick<Watched, "g" | "store" | "hostDir">, at: string, run: (p: On) => Promise<void>, own = "default"): Promise<void> {
-  const web = await startWebServer({ secret: "behind", routes: [...w.g.routes(), quietEvents] }), channel = await startChannel(channelSocketPath(w.store), { ready: () => true, webDoor: () => ({ factoryId: own, port: web.port, secret: "behind" }) } as unknown as ChannelHandlers);
-  const door = await openDoor({ dir: join(w.hostDir, "door"), hostDir: w.hostDir, me: () => ME, alone: false, factories: () => [{ id: own, name: "shop", store: w.store }], files: pageFiles(), started: "kiln workshop start", memory: () => ({ used: 4, total: 16 }) }), url = (page: string): string => { const [path, hash] = page.split("#"); return `http://127.0.0.1:${door.port}/f/${own}/${path}?secret=${door.secret}${hash === undefined ? "" : `#${hash}`}`; };
-  try {
-    await withChrome(url(at), async (p) => {
-      await p.send("Emulation.setFocusEmulationEnabled", { enabled: true }); const text = (sel = "main"): Promise<string> => p.run(`return document.querySelector(${JSON.stringify(sel)}).innerText;`);
-      await run(Object.assign(p, { door, text, has: (t: string) => p.until(`document.querySelector("main").innerText.toLowerCase().includes(${JSON.stringify(t.toLowerCase())})`), press: async (key: string) => { await p.until(`document.querySelector('[data-key="${key}"]')`); await p.run(`const b = document.querySelector('[data-key="${key}"]'); b.focus(); b.click();`); },
-        go: async (page: string, ready: string) => { await p.run("document.body.dataset.old = '1';"); await p.send("Page.navigate", { url: url(page) }); await p.until(`!document.body.dataset.old && ${ready}`); },
-        looks: async (name: string) => { for (const [width, dark] of [[1440, false], [1280, true], [390, false]] as const) { await p.look(width, dark); assert.deepEqual(await p.run<string[]>(AUDIT), [], `${name} ${width}${dark ? ", dark" : ""}`); } await shot(p, name); await p.look(1280, false); } }) as On);
-      assert.deepEqual(p.dialogs, []); assert.deepEqual(p.errors.filter((e) => !/ERR_|Failed to load resource/.test(e)), []); assert.ok(p.requests.every((r) => r.startsWith(`http://127.0.0.1:${door.port}/`)), "nobody else is asked");
-    });
-  } finally { await door.close(); await channel.close(); await web.stop(); }
-}
 /** A role whose turn the test writes, line by line. */
 function played(of: (x: { role: string; n: number }) => boolean): { acts: Acts; note(...l: CourseLine[]): Promise<void>; word(reply: number): Promise<string | undefined>; over(): void } {
   let got!: (x: { note: NoteCourse; word(n: number): Promise<string | undefined> }) => void, over!: () => void, used = false; const begun = new Promise<{ note: NoteCourse; word(n: number): Promise<string | undefined> }>((r) => (got = r)), end = new Promise<void>((r) => (over = r));
@@ -77,10 +56,17 @@ test("a judge: no word of it before it has decided, all of it after, with what i
 });
 test("the ways to it: Now with the last words, the gate, the record and the trace; and a text that is gone", { skip, timeout: 120_000 }, async () => {
   const t = played((x) => x.role === "worker" && x.n === 1); let unit = 0; await watchRoom({ acts: t.acts }, async (w) => {
+    await w.f.walks.next("retry", "gate:retry:5-checkpoint:1");
     await onStep(w, "feature#/retry/steps", async (p) => { await p.until("document.querySelector('main table')"); assert.ok(await p.run(`return !!document.querySelector('main table a[href$="step#/${unit}/retry"]');`)); await p.go(`feature#/retry/trace/${encodeURIComponent(`step/${unit}`)}`, "document.querySelector('.tl')"); await p.has("What it did, word for word");
+      // a word that came too late goes along to the gate, with what stands there already
+      await p.go(`step#/${unit}/retry`, "document.querySelector('.told')"); await p.has("Not read: the step ended before"); await p.run("document.querySelector('[data-key=\"along:0\"]').click();"); await p.until("location.pathname.endsWith('/gate')"); assert.equal(await p.run("return JSON.parse(sessionStorage.getItem('kiln_text:gate:gate:retry:6-review:1'));"), "say it in the documents");
       const file = coursePath(w.hostDir, "default", "retry", unit); rmSync(file); await p.go(`step#/${unit}/retry`, "document.querySelector('.standing')"); await p.has("Its times in the trace"); assert.match(await p.text(), /The words of this step were kept until|Nothing was written down/); await p.looks("step-gone"); await p.go("step#/9999", "document.querySelector('main .card')"); await p.has("no such step"); });
   }, ends(async (w) => {
-    unit = await w.step(/T001$/); await t.note(ask(50), { k: "text", n: 50, add: "The shop waits longer before each try" }); await onStep(w, "", async (p) => { await p.has("Watch it"); const s = await p.text(); assert.match(s, /It has used 50 of its 60 replies\. At 60 it stops/); assert.match(s, /… The shop waits longer before each try/); await p.looks("now-watch"); await p.run("[...document.querySelectorAll('main a')].find((a) => a.textContent === 'Watch it').click();"); await p.has("Used so far"); }); t.over();
+    unit = await w.step(/T001$/); await t.note(ask(50), { k: "text", n: 50, add: "The shop waits longer before each try" }); await onStep(w, "", async (p) => { await p.has("Watch it"); const s = await p.text(); assert.match(s, /It has used 50 of its 60 replies\. At 60 it stops/); assert.match(s, /… The shop waits longer before each try/); await p.looks("now-watch"); await p.run("[...document.querySelectorAll('main a')].find((a) => a.textContent === 'Watch it').click();"); await p.has("Used so far");
+      // the money is raised before it is used up: first beside the step, then on Now (the page is told of a sum that nobody has spent)
+      await p.run("const get = window.kiln.get; window.kiln.get = (...a) => get(...a).then((x) => { if (x.limits && x.limits.money && x.limits.money.most === 5) Object.assign(x.limits.money, { used: 4.1, near: true }); return x; });"); await p.has("! Money of the feature"); await p.has("Nothing has stopped"); await p.looks("step-money"); await p.press("raise"); await p.until("!document.querySelector('[data-key=raise]')"); assert.equal((await w.f.spend("retry"))!.limitUsd, 7.5);
+      const now = w.g.now.bind(w.g); w.g.now = async () => { const n = (await now()) as any; n.features[0].limit.spentUsd = 6.4; return n; }; await p.go("", "document.querySelector('[data-key=\"raise:retry\"]')"); await p.has("Its money is nearly used"); await p.run("const i = document.querySelector('[data-key=\"limit:retry\"]'); i.value = '9';"); await p.press("raise:retry"); for (let i = 0; (await w.f.spend("retry"))!.limitUsd !== 9; i++) { assert.ok(i < 100); await new Promise((r) => setTimeout(r, 20)); }
+    }); await w.f.steer(unit, "say it in the documents", ME); t.over();
   }, t));
 });
 test("a gate leads to the steps that made what it shows", { skip, timeout: 60_000 }, () => gateRoom(FOUND, (x) => onStep(x, `gate#/${encodeURIComponent(x.gateId)}`, async (p) => {

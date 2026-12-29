@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { changedBetween, type CourseLine } from "#contracts/course.ts";
 import { before, Discretion, listened, told, wordsOf } from "#workers/listening.ts";
-import { LEFT_OUT, Sieve, sieved } from "#record/config/sieve.ts";
+import { LEFT_OUT, Sieve, sieved, sievedLines } from "#record/config/sieve.ts";
 import { inPieces, replyOf } from "./support/pieces.ts";
 
 // made up, and put together here, so that no scanner takes this file for a leak
@@ -20,6 +20,16 @@ test("no part of a key comes out, wherever it is cut", () => {
 });
 test("a password behind its name does not come out either", () => { for (const n of [1, 4, 100]) assert.ok(!run("user: anna\npassword: hunter2\nend", n).includes("hunt")); });
 test("a text without any space goes on after a while", () => { const s = new Sieve(), out = cut("x".repeat(3000), 50).map((p) => s.add(p)).join(""); assert.ok(out.length > 2000); assert.equal(out + s.end(), "x".repeat(3000)); });
+test("a private key does not come out, in pieces of any size, nor a part of it in changed lines", () => {
+  const body = [..."abcdef"].map((c, i) => (`${c}Q7+/z${i}`.repeat(12)).slice(0, 64)), pem = ["-----BEGIN RSA PRIVATE KEY-----", ...body, "Ab3=", "-----END RSA PRIVATE KEY-----"].join("\n"), text = `before it\n${pem}\nafter it, with words`;
+  const out = sieved(text).text; assert.ok(!/Q7|Ab3|PRIVATE/.test(out)); assert.match(out, /^before it\n/); assert.match(out, /\nafter it, with words$/); for (const n of [1, 3, 17, 64, 500]) { const got = run(text, n); assert.ok(!/Q7|Ab3|KEY-/.test(got), String(n)); assert.equal(got.replace("-----BEGIN RSA PRIVATE ", ""), out, String(n)); }
+  assert.deepEqual(sievedLines(["one", body[2]!, "two"]), ["one", LEFT_OUT, "two"]); // a change in the middle of a key
+  const says = "It begins with -----BEGIN PRIVATE KEY----- as always.\nThen the words go on here."; assert.match(sieved(says).text, /Then the words go on here\.$/); assert.match(run(says, 5), /Then the words go on here\.$/);
+});
+test("a password that is given its value with a sign or in quotes does not come out, and a reference does", () => {
+  for (const l of ["DB_PASSWORD=correcthorse", "export STRIPE_API_KEY=abcd1234efgh", 'const token = "a1b2c3d4e5f6";', '{ "client_secret": "a1b2c3d4e5" }']) { assert.equal(sieved(l).text, LEFT_OUT, l); for (const n of [1, 4]) assert.ok(!/horse|1234efgh|c3d4/.test(run(l, n)), l); }
+  for (const l of ["const token = readToken(file);", "API_KEY=$KEY", 'key: "env:API_KEY"', "The token is asked for again.", "tokens = 32000", "b".repeat(64)]) assert.equal(sieved(l).text, l);
+});
 test("only the line with the key is taken out of a whole text", () => assert.deepEqual(sieved(`a\nkey ${KEY}\nb`), { text: `a\n${LEFT_OUT}\nb`, left: true }));
 
 const hear = async (said: Parameters<typeof inPieces>[0], o: Parameters<typeof inPieces>[1] & { quiet?: boolean; workspace?: string } = {}): Promise<{ lines: CourseLine[]; reply: Awaited<ReturnType<typeof listened>> }> => { const lines: CourseLine[] = []; const reply = await listened(inPieces(said, o), { n: 3, note: (l) => lines.push(l), quiet: o.quiet === true, workspace: o.workspace ?? tmpdir() }); return { lines, reply }; };

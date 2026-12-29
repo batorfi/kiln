@@ -52,23 +52,23 @@ description: "Task list for a live view into each step (r69)"
 - [x] T023 [US2] [US3] Limits, words and stopping (design w5). The text of a word that was not read goes into the draft of the gate that waits.
 - [x] T024 [US5] Going through a finished step, its tries, one kind of line, the way back to the gate (design w6).
 - [x] T025 [US6] What is not shown, and a lost connection (design w7).
-- [ ] T026 [US1] The ways to it: Now with the last words and "Watch it" (design w1), the gate, the record, the trace (FR-002). Raising the money there and on Now before it is reached (FR-011).
+- [x] T026 [US1] The ways to it: Now with the last words and "Watch it" (design w1), the gate, the record, the trace (FR-002). Raising the money there and on Now before it is reached (FR-011).
 - [x] T027 At 390 pixels, in dark, with the keyboard, with less motion, and what a screen reader hears (SC-010, FR-022).
 
 ## Phase 6: Keeping (part E, US5, US6)
 
 - [x] T028 [US5] Tests, then `server/src/insight/course-settings.ts`: days for each factory, 0 deletes at the end of the step, what is too old is gone also before anybody took it away (FR-017).
 - [x] T029 [US5] `kiln watch keep` and the settings page (design w8), asked twice when text goes.
-- [ ] T030 [US6] The course stands in no trace that is sent, no team space, no diagnostic file and no copy that KILN makes (FR-018).
+- [x] T030 [US6] The course stands in no trace that is sent, no team space, no diagnostic file and no copy that KILN makes (FR-018).
 
 ## Phase 7: The end (part F)
 
-- [ ] T031 A whole feature in `cli/tests/watch-walk.test.ts` (SC-001, SC-003).
-- [ ] T032 Killed at any moment, `durable/tests/course-kill.proof.test.ts` (SC-009).
-- [ ] T033 Measured with `cli/tests/tools/watch-times.ts` (SC-002, SC-004).
-- [ ] T034 A review for security: marked sentences and a made-up key in every place (SC-005), text that looks like a page, paths in names.
+- [x] T031 A whole feature in `cli/tests/watch-walk.test.ts` (SC-001, SC-003).
+- [x] T032 Killed at any moment, `server/tests/course-kill.proof.test.ts` (SC-009).
+- [x] T033 Measured with `cli/tests/tools/watch-times.ts` (SC-002, SC-004).
+- [x] T034 A review for security: marked sentences and a made-up key in every place (SC-005), text that looks like a page, paths in names.
 - [ ] T035 The whole suite and the crash tests against `main`.
-- [ ] T036 The README and `notes.md` with what was found.
+- [x] T036 The README and `notes.md` with what was found.
 - [ ] T037 After a yes: one small feature with real models.
 - [ ] T038 With people: SC-008.
 
