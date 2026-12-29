@@ -13,7 +13,7 @@ import { completeIndex, nameInIndex } from "#knowledge/index-lines.ts";
 import { commitUnitWork, ensureVault, inTurn, removeVaultFile, whoWrites, willReplace, writeVaultFile } from "#knowledge/vault.ts";
 
 const writer = fileURLToPath(new URL("support/writer.mts", import.meta.url)), packages = fileURLToPath(new URL("../..", import.meta.url));
-const withBase = async (run: (v: string) => Promise<void>): Promise<void> => { const dir = mkdtempSync(join(tmpdir(), "turns-")), v = join(dir, "base"); try { await run(v); } finally { rmSync(dir, { recursive: true, force: true }); } };
+const withBase = async (run: (v: string) => Promise<void>): Promise<void> => { const dir = mkdtempSync(join(tmpdir(), "turns-")), v = join(dir, "base"); try { await run(v); } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 25 }); } };
 const say = (v: string, ...a: string[]): string => execFileSync("git", a, { cwd: v, encoding: "utf8" }).trim();
 const text = (v: string, p: string): string => readFileSync(join(v, p), "utf8");
 const at = (v: string): string => join(v, ".git", "kiln-turn");

@@ -65,8 +65,11 @@ window.kilnScreen = function (own) {
   function place(children, keep) { view.replaceChildren.apply(view, children.flat(Infinity).filter(Boolean)); var h1 = view.querySelector("h1"); if (h1) { document.title = "KILN — " + h1.textContent; if (!keep) { h1.focus({ preventScroll: true }); window.scrollTo(0, 0); } } }
   /** What is under a hand stays there when a part is built again. */
   /** Something is being asked or done here at this moment. A page that renews itself now would take the question away under the hand. */
-  var held = function (host) { return !!host.querySelector('.standing[role="group"], [aria-busy="true"]'); }, missed = false;
-  function refresh(host, children) { if (held(host)) missed = true; else renew(host, children); }
+  var held = function (host) { return !!host.querySelector('.standing[role="group"], [aria-busy="true"]'); }, missed = false, /* a page is renewing itself, and nobody asked for it */ itself = false;
+  /** The hand is in a field or a list of this part. */
+  var writesIn = function (host) { var a = document.activeElement; return !!a && host.contains(a) && /^(TEXTAREA|SELECT|INPUT)$/.test(a.tagName); };
+  // the hand may have come while the answer was on its way, so it is looked at once more here
+  function refresh(host, children) { if (held(host) || (itself && writesIn(host))) missed = true; else renew(host, children); }
   function renew(host, children) {
     var chosen = Array.from(host.querySelectorAll("select[data-key], input[type=checkbox][data-key]"), function (e) { return [e.getAttribute("data-key"), e.type === "checkbox" ? e.checked : e.value]; });
     var had = document.activeElement, key = had && host.contains(had) ? had.getAttribute("data-key") : null, inside = had && host.contains(had), open = Array.from(host.querySelectorAll("details[open]"), function (d) { return d.getAttribute("data-key"); });
@@ -165,8 +168,8 @@ window.kilnScreen = function (own) {
   }
   /** Reads again a moment after something happened, and not while somebody writes on the page. */
   function live(read) {
-    var due = null, wanted = false, busy = false, writes = function () { var a = document.activeElement; return a && view.contains(a) && /^(TEXTAREA|SELECT|INPUT)$/.test(a.tagName); };
-    function go() { due = null; if (busy || writes()) { wanted = true; return; } if (held(view)) { soon(); return; } wanted = missed = false; busy = true; Promise.resolve(read()).catch(function () { /* the frame says when KILN is away */ }).then(function () { busy = false; if (wanted || missed) soon(); }); }
+    var due = null, wanted = false, busy = false, writes = function () { return writesIn(view); };
+    function go() { due = null; if (busy || writes()) { wanted = true; return; } if (held(view)) { soon(); return; } wanted = missed = false; busy = itself = true; Promise.resolve(read()).catch(function () { /* the frame says when KILN is away */ }).then(function () { busy = itself = false; if (wanted || missed) soon(); }); }
     function soon() { if (!due) due = setTimeout(go, 400); }
     view.addEventListener("focusout", function () { setTimeout(function () { if (wanted && !writes()) soon(); }, 0); });
     return soon;
