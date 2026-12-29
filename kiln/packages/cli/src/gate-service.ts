@@ -33,6 +33,8 @@ import { prepareFactorySettings } from "#record/config/factory-settings.ts";
 import { readConfig, readTeamConfig, readWorkshopConfig, type ParsedConfig } from "#record/config/read.ts";
 import { roleFor, rosterEntries } from "#record/config/roster.ts";
 import { gateName, inWords, whoIs } from "#server/in-words.ts";
+import { CopyError } from "#server/copies-port.ts";
+import { listOf, notOnMain, putOnMain } from "./to-main.ts";
 import { featureRecord, featuresOf, type FeatureRecord } from "#server/records.ts";
 import type { Route } from "#server/http.ts";
 import { inPlain } from "#bench/spike/command.ts";
@@ -125,8 +127,9 @@ export class GateService {
     if (ofCode) parts.find((p) => p.n === 2)!.blocks.push({ kind: "say", text: ofCode.fixes });
     const drawn = code && def.key === "6a-ui-review" ? k.record?.gates.findLast((g) => g.gateKey === "2a-experience" && g.move === "approved")?.gateId : undefined, approved = drawn ? (await this.read<GateDocumentDocData>("kiln.gate-document", drawn))?.drawings?.map((x) => ({ gateId: drawn, name: x.name, digest: x.digest })) : undefined;
     const seen = b.evidence as { meets?: Meets | null; underWay?: { known: boolean; features: UnderWay[] } | null }, meets = def.key === "gate0" ? null : meetView(seen.meets, def.key, (who) => whoIs(who, me)); // r66
+    const later = begins ? await notOnMain({ repo: this.d.repoPath, store: this.d.storeDir }) : null, needed = begins?.missing.some((m) => /not yet committed on/.test(m)) === true, toMain = later && (needed || later.documents.length > 0) ? { ...later, what: listOf(later), needed } : null;
     return {
-      ...(meets ? { meets } : {}), ...(def.key === "gate0" && seen.underWay !== undefined ? { underWay: underWayView(seen.underWay) } : {}),
+      ...(toMain ? { toMain } : {}), ...(meets ? { meets } : {}), ...(def.key === "gate0" && seen.underWay !== undefined ? { underWay: underWayView(seen.underWay) } : {}),
       ...(merge ? { merge: { ...merge, ...(merge.conflicts.length > 0 ? await this.placeOf(feature) : {}) } } : {}), ...(approved?.length ? { approved } : {}), ...(safe ? { safe, ...(await this.progress(feature)) } : {}), ...(code && def.key === "6a-ui-review" ? await this.placeOf(feature) : {}), ...(code ? { code: { ...code, spots: await this.spots(ws, code.files.map((f) => f.path)) } } : {}),
       state: "open", gateId, gateKey: def.key, gate: def.name, document: paper?.files !== undefined, canHandOver: def.key === "3-spec", feature, name: k.name, round: (b.orientation as any).round, since: b.headline.waitingSince, briefRef: b.briefRef, stateVersion: b.stateVersion, roadmap: def.key === "gate0", question: def.key === "gate0" ? (whole ? (begins?.next ? beginsAsk(begins.next.name) : `Is the roadmap of ${k.name} right?`) : `May ${k.name} begin?`) : about ? about.asks : ofCode ? ofCode.asks : `Is ${k.name} good enough to go on?`, parts, ...(folder ? { folder } : {}),
       moves: options.available.filter((m) => (m.kind !== "approve" || !stops) && !(begins && /-rows?$/.test(m.kind))).map((m) => ({ kind: m.kind, name: MOVES[m.kind] ?? m.kind, note: m.note === "required", leads: leadsTo(def, m.kind, next, whole, begins), ...(merge && m.kind === "approve" ? { leads: merge.does } : {}), ...(m.kind === "reject" && def.key !== "gate0" ? { targets: this.targets(def, g, k.flow) } : {}) })),
@@ -341,6 +344,10 @@ export class GateService {
         const ref = id === undefined ? undefined : refIn((await this.d.f.brief(gateId!))?.evidence.meets as Meets | null | undefined, id); if (id !== undefined && !ref) throw new Fault(409, "that feature does not stand at this gate any more", { stale: true }); if (a.act === "no-warning" && typeof a.on !== "boolean") throw new Fault(400, "say whether it needs a warning");
         const what: MeetAct = a.act === "wait" ? { do: "wait", for: ref! } : a.act === "wait-end" ? { do: "end-wait" } : a.act === "pair-again" ? { do: "again", ...(ref ? { other: ref } : {}) } : { do: "quiet", path: this.text(a, "path", 300, true)!, on: a.on as boolean };
         const r = await this.d.f.meetAct(gateId, key, this.d.me(), what); if (r.status === "refused") throw r.detail ? new Fault(r.reason === "stale" ? 409 : r.reason === "not-authorized" ? 403 : r.reason === "store-error" ? 500 : 422, r.detail, r.reason === "stale" ? { stale: true } : {}) : refusedAs(r); return { done: a.act };
+      }
+      case "to-main": {
+        only(a, ["gateId", "key", "seen"]); const { def } = await this.openGate(a); keyOf(a); if (def.key !== "gate0") throw new Fault(422, "this belongs to the Roadmap gate"); if (typeof a.seen !== "string") throw new Fault(400, "look first at what would be put there");
+        try { const r = await putOnMain({ repo: this.d.repoPath, store: this.d.storeDir, configDir: this.d.configDir, by: this.d.me(), seen: a.seen }); return { done: "to-main", name: r.name, commit: r.commit.slice(0, 8), files: r.files }; } catch (e) { if (e instanceof CopyError) throw new Fault(/look again/i.test(e.message) ? 409 : /only somebody/.test(e.message) ? 403 : 422, e.message.replace(/\.$/, ""), /look again/i.test(e.message) ? { stale: true } : {}); throw e; }
       }
       case "merge": return this.merge(a);
       case "to-colleague": {

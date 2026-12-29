@@ -12,6 +12,8 @@ Made from KILN's own list. Not written by hand: `node cli/tests/tools/gen-skills
 | `kiln workshop list` | the factories of this workshop | reads |
 | `kiln workshop register` | takes the factory --name into the workshop | **prepared**, the person confirms |
 | `kiln workshop retire` | takes the factory --factory-id out of the workshop. Its files stay | **prepared**, the person confirms |
+| `kiln factory spec-kit` | what setup made and the main branch does not have yet | reads |
+| `kiln factory spec-kit --to-main` | puts Spec Kit and the approved constitution on the main branch of this project, as one commit. Nothing is sent to a code host | **prepared**, the person confirms |
 | `kiln factory set-profile` | the factory … works with the profile …: which models it may use, and where they run | **prepared**, the person confirms |
 | `kiln flow list` | which gates a feature passes | reads |
 | `kiln skeleton init` | writes the first feature of a new product | **prepared**, the person confirms |
@@ -52,6 +54,8 @@ kiln init --from-space <name> [--step first_factory] [--home <folder>] [--host-d
 kiln brief draft|approve|show  ·  kiln constitution|charter|design-system draft|approve|amend  ·  kiln decision propose|approve-list|list|decide|show  ·  kiln skeleton init|verify  (a new product — run any with no arguments for its own usage)
 kiln skeleton init --store <dir> --config-dir <dir> --by <person> [--out <walk-input.json>]
 kiln skeleton verify --store <dir> --host-dir <dir> [--factory-id <id>] [--feature <name>] [--json]
+kiln factory spec-kit [--in <factory>|--store <dir>]    what setup made and the main branch does not have yet
+kiln factory spec-kit --to-main [--yes]    puts it there, as one commit. Nothing is sent to a code host
 kiln workshop start [--host-dir <path>] [--repo-root <path>] [--budget-bytes <n>] [--port <n>] [--config-dir <path>] [--web-port <n>]
     serves all factories of this workshop at one address, which stays the same. --port is the one of the model server
 kiln workshop register --store <path> --name <name> [--host-dir <path>]
