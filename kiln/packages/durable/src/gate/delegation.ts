@@ -130,9 +130,14 @@ export async function tryAutoApprove(s: Services, feature: string, gateId: GateI
     // collides with an earlier round's own auto-approve attempt.
     const outcome = await submitMove(s, gateId, `delegation:${gateId}`, {
       kind: "approve", decidedBy: `delegation:${feature}`, briefRef, stateVersion: version,
-    });
-    if (outcome.status !== "refused" || outcome.reason !== "not-ready") return; // committed, repeated, or a real refusal — nothing more for the tail to do either way
-    if (Date.now() > deadline) return; // gave up: the gate simply waits for a person, same as any gate the tail never reached
+    }, doc.armedBy);
+    if (outcome.status !== "refused" || outcome.reason === "stale" || outcome.reason === "lost-race" || outcome.reason === "unknown-gate") return; // committed, repeated, or somebody was first
+    // the gate waits for a person, and the record says why: in the rehearsal of 2026-12-29 nobody could see that KILN had refused itself
+    if (outcome.reason !== "not-ready" || Date.now() > deadline) {
+      const why = (outcome.detail ?? outcome.reason).slice(0, 300);
+      await s.store.commit((tx) => appendEvent(tx, { type: "delegation.held-back", subject: feature, at: s.now(), actor: "factory", cause: gateId, data: { gate: gateKey, why } }));
+      return;
+    }
     await new Promise((r) => setTimeout(r, POLL_MS));
   }
 }

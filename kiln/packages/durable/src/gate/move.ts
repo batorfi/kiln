@@ -84,14 +84,15 @@ function judgeExtras(g: GateDocData, move: Move, wrote: boolean, configDir: stri
   return null;
 }
 
-export async function submitMove(s: Services, gateId: GateId, key: Key, move: Move): Promise<Outcome> {
+/** `inNameOf`: only KILN's own delegation gives it (`delegation.ts`), never a caller from outside. Then this person must be a Decider, and not the delegation, which is on no roster. */
+export async function submitMove(s: Services, gateId: GateId, key: Key, move: Move, inNameOf?: string): Promise<Outcome> {
   await s.hooks.at("move.received");
-  const out = await decide(s, gateId, key, move);
+  const out = await decide(s, gateId, key, move, inNameOf);
   await s.hooks.at("move.ack-sent"); // the outcome is determined and is being handed back to the caller
   return out;
 }
 
-async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promise<Outcome> {
+async function decide(s: Services, gateId: GateId, key: Key, move: Move, inNameOf?: string): Promise<Outcome> {
   if (!s.ready) return refused("not-ready", { detail: "the owner has not finished starting; retry the same key" });
   try {
     if (typeof key !== "string" || key.trim() === "" || key.length > KEY_MAX) return refused("invalid-move", { detail: "the key is a non-empty string of at most 200 characters" });
@@ -106,13 +107,14 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move): Promis
     // already follows. Once `workshop.yaml` exists, whoever decides a move must hold the Decider role on its
     // own roster (or the synthetic single-owner shape `rosterEntries` derives when no real roster is set).
     const workshop = readWorkshopConfig(s.configDir);
-    if (workshop && !roleFor(rosterEntries(workshop), move.decidedBy, "Decider")) {
+    const decider = inNameOf ?? move.decidedBy;
+    if (workshop && !roleFor(rosterEntries(workshop), decider, "Decider")) {
       // r39 (TEAM-5, FR-023/FR-024/FR-026, research.md R4): not on THIS workshop's own roster is not yet a
       // refusal — an active cross-workshop `delegated-decider`/`hand-over` grant to `move.decidedBy`, covering
       // this gate or its own feature, is treated as equivalent to a roster entry for the span it covers.
       const feature = featureOfGateId(gateId);
-      const grant = feature ? await s.team?.activeGrantFor(move.decidedBy, feature, gateId) : null;
-      if (!grant) return refused("not-authorized", { detail: `"${move.decidedBy}" does not hold the Decider role on this workshop's own roster` });
+      const grant = feature ? await s.team?.activeGrantFor(decider, feature, gateId) : null;
+      if (!grant) return refused("not-authorized", { detail: `"${decider}" does not hold the Decider role on this workshop's own roster` });
     }
     if (typeof move.briefRef !== "string" || move.briefRef === "") return refused("invalid-move", { detail: "the move names no brief: a decision is made on a brief that was shown" });
     // r20 (FR-008, data-model.md §3): a decision is made on facts that were shown, not merely a brief that was opened with — checked right alongside briefRef, the other "which version was this
