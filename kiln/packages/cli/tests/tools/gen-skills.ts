@@ -32,7 +32,7 @@ export const KINDS: Record<Kind, string> = { reads: "reads", own: "writes the pe
 const plainly = (w: What): string => w.does.replace(/\[[^\]]*\]/g, "").replace(/\{\d\}/g, "…").replace(/\{(--[a-z-]+)\}/g, "$1").replace(/\|/g, "\\|").trim();
 export function commandsOf(skill: Skill, lines = usage()): string {
   const mine = Object.entries(COMMANDS).filter(([, c]) => c.skill === skill), names = mine.map(([n]) => n), its = lines.filter((l) => l.names.some((n) => names.includes(n))), files = new Set(its.map((l) => l.file)), all = lines.filter((l) => l.names.length === 0 && files.has(l.file) && !GENERAL.has(l.file));
-  const rows = mine.flatMap(([n, c]) => [`| \`kiln ${n}\` | ${plainly(c)} | ${KINDS[c.kind]} |`, ...Object.entries(c.when ?? {}).map(([k, w]) => `| \`kiln ${n} ${k}\` | ${plainly(w)} | ${KINDS[w.kind]} |`)]);
+  const rows = mine.flatMap(([n, c]) => [`| \`kiln ${n}\` | ${plainly(c)} | ${KINDS[c.kind]} |`, ...(c.bare ? [`| \`kiln ${n}\` without a name | ${plainly(c.bare)} | ${KINDS[c.bare.kind]} |`] : []), ...Object.entries(c.when ?? {}).map(([k, w]) => `| \`kiln ${n} ${k}\` | ${plainly(w)} | ${KINDS[w.kind]} |`)]);
   return [`# All commands of /kiln:${skill}`, "", "Made from KILN's own list. Not written by hand: `node cli/tests/tools/gen-skills.ts`.", "", "| Command | What it does | Which kind |", "|---|---|---|", ...rows, "", "## How each is written", "", "```text", ...new Set(its.map((l) => l.text)), "```", ...(all.length > 0 ? ["", "For all of a group:", "", "```text", ...new Set(all.map((l) => l.text)), "```"] : []), ""].join("\n");
 }
 export const fileOf = (skill: Skill): string => join(OUT, skill, "commands.md");

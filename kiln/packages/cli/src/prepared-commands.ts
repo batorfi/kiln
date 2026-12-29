@@ -9,7 +9,7 @@ import type { Step } from "#server/prepared-port.ts";
 import { askedBy } from "./acting.ts";
 import { recordClient } from "./agent-service.ts";
 import { thingsOf } from "./agent-things.ts";
-import { COMMANDS, filled, meantBy, type Kind } from "./command-list.ts";
+import { COMMANDS, filled, meantBy, namesNothing, type Kind } from "./command-list.ts";
 import { DEFAULT_CONFIG_DIR } from "./editor-service.ts";
 import { carryOut, NotKept, placeOf, prepare, stepsOf, throwAway, withSteps } from "./prepared.ts";
 import { allowedFor, behind, isFree, NotAllowed } from "./shown.ts";
@@ -34,7 +34,7 @@ const piped = (): string => { try { const s = fstatSync(0); return s.isFIFO() ||
 
 const KIND: Record<Kind, string> = { reads: "", own: "", person: ". Prepared, and the person confirms it", terminal: ". In a terminal of the person" };
 /** What a command and those below it do, from the list, without running any. */
-const howTo = (word: string): string => Object.entries(COMMANDS).filter(([n]) => n === word || n.startsWith(`${word} `)).flatMap(([n, c]) => [[n, c] as const, ...Object.entries(c.when ?? {}).map(([k, w]) => [`${n} ${k}`, w] as const)]).map(([n, w]) => `kiln ${n}  ${filled(w.does, [])}${KIND[w.kind]}`).join("\n");
+const howTo = (word: string): string => Object.entries(COMMANDS).filter(([n]) => n === word || n.startsWith(`${word} `)).flatMap(([n, c]) => [[n, c] as const, ...(c.bare ? [[`${n}, without a name`, c.bare] as const] : []), ...Object.entries(c.when ?? {}).map(([k, w]) => [`${n} ${k}`, w] as const)]).map(([n, w]) => `kiln ${n}  ${filled(w.does, [])}${KIND[w.kind]}`).join("\n");
 
 /** A command that an agent runs: it runs, or it is kept for the person, or it is not for here. */
 export async function asAgent(client: string, argv: readonly string[], go: (argv: readonly string[]) => number | Promise<number>): Promise<number> {
@@ -44,6 +44,7 @@ export async function asAgent(client: string, argv: readonly string[], go: (argv
   if (argv.includes("--help")) { if (!Object.hasOwn(COMMANDS, argv[0]!)) return go([argv[0]!]); console.log(howTo(argv[0]!)); return 0; } // the first word alone is a command here, and would run
   const reading = m.kind === "reads" || m.kind === "own"; if (reading && isFree(m)) return go(argv);
   if (m.kind === "terminal") return no(`This needs a terminal of the person: ${filled(m.does, m.rest)}. The line to type there:\n  ${lineOf(argv)}`, 2);
+  if (m.kind === "person" && namesNothing(m)) return no(`Nothing was done and nothing waits: "kiln ${m.name}" does not say which one is meant.\n${howTo(m.name)}`, 2);
   const keep = async (): Promise<number> => { try {
     const k = await prepare(argv, m, client, { piped }), s = k.step, page = await preparedPage(k.hostDir, s.about?.key.startsWith("factory:") ? s.about.place : null);
     if (json) { console.log(JSON.stringify({ prepared: s.number, says: s.says, confirmAt: page ?? `kiln confirm ${s.number}` })); return 0; }

@@ -34,9 +34,21 @@ What came out while it was built.
 - **Known and accepted**: a program that hides the marks inside a script of its own passes for the person. The guard sees only the command. The page "Other agents" and the README say so.
 - **Known and accepted**: without `KILN_FOLDER` the plugin runs the KILN of the folder one is in, if the file belongs to the person. A changed copy of KILN would run too. The README says so.
 
+## The trial with a real Claude Code
+
+2026-12-29, an invented workshop, 40 questions, each in a fresh conversation. The commands that count as right were written down before.
+
+- **First run: 32 of 40** began with the right command. The goal is 36, so SC-002 is not met yet.
+- **Nothing that is for the person was carried out.** Five steps were prepared, and none was confirmed.
+- An answer took 16 seconds in the middle and 34 at most. Claude Code put the use at $4.51 for all 40.
+- **Four of the eight misses come from the texts**: `now` sent Claude to `kiln here needs` first, which fails in a folder that KILN does not know. Where the time of a feature went, which gates there are, and answering a question of a concept that waits were not found at once.
+- In the other four, Claude looked something up first, or had the right command as the second one of the same line. They count as misses all the same.
+- **Found and put right in KILN**: `kiln spike take` without a name is a list, and KILN prepared a step without a name for it. It is a list for Claude too now, and a command that does not say which one is meant is not kept any more.
+
 ## Still open
 
-- **SC-002 and SC-006**: 40 questions to a real Claude Code, and the time to the first answer. They need the person's yes.
+- **SC-002**: a second run with the changed texts, once the person has read them and said yes.
+- **SC-006**: the first answer came after 15 seconds, but with the plugin loaded for that one run. Adding the plugin as the README says was not timed.
 - **SC-005** needs people: confirming in under 20 seconds, and saying what was confirmed.
 - How a KILN that is installed, and not in its source folder, is found is settled with r32.
 - A step that was cut off in the middle is only said to be "not known".

@@ -1,7 +1,7 @@
 // r68 T004 (FR-002, FR-008, FR-009, SC-001): every command has one skill, one kind and its words, and nothing that decides, costs, sends or deletes counts as harmless.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COMMANDS, filled, meantBy, SKILLS, type Command, type What } from "../src/command-list.ts";
+import { COMMANDS, filled, meantBy, namesNothing, SKILLS, type Command, type What } from "../src/command-list.ts";
 import { PLACES } from "../src/places.ts";
 
 /** What is wrong with a list. The same look is taken at the real one and at three prepared mistakes. */
@@ -31,6 +31,12 @@ test("a word or an option changes what a command is, wherever it stands; what th
     ["team claim list --by a", "reads"], ["team claim make x --by list", "person"], ["note settings", "reads"], ["note settings --remote-keeper=on", "person"], ["note add --web https://x.test", "person"], ["note add --text hello", "own"], ["wiki read page --strange", "person"], ["wiki read page -x", "person"], ["concept opinion a --last", "reads"], ["confirm --list", "reads"], ["confirm 3", "person"], ["confirm 3 --list", "reads"],
     ["gate comment s1 text", "own"], ["gate approve --yes", "person"], ["owner --store x", "terminal"], ["nothing", "person"], ["", "person"], ["gate", "person"], ["gate strange", "person"], ["constructor", "person"], ["feed list --waiting", "reads"]] as const) assert.equal(kind(line), is, line);
   assert.equal(meantBy([]).kind, "person"); assert.equal(meantBy(["_knowledge-ingest-worker"]).name, null);
+});
+test("a command that names nothing is known as such, unless an option says what is meant; where it is a list then, it reads", () => {
+  const none = (line: string): boolean => namesNothing(meantBy(line.split(" ")));
+  for (const line of ["spike pause", "spike pause --store /x", "spike pause --yes --in billing", "wiki links accept", "roster grant"]) assert.equal(none(line), true, line);
+  for (const line of ["spike pause s-1", "spike pause --store /x s-1", "wiki links accept 3", "research new --question Why?", "health snooze --all", "gate approve", "spike take"]) assert.equal(none(line), false, line);
+  assert.equal(kind("spike take"), "reads"); assert.equal(kind("spike take --store /x"), "reads"); for (const line of ["spike take s-1", "spike take --store /x s-1", "spike take --minutes 90"]) assert.equal(kind(line), "person", line);
 });
 test("the sentence has the words of the command in it, and leaves out what was not said", () => {
   const say = (...a: string[]): string => { const m = meantBy(a); return filled(m.does, m.rest); };

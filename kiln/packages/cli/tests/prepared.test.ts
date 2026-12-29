@@ -42,6 +42,7 @@ test("a gate: Claude writes the answers, prepares the approval and cannot confir
 }));
 test("what cannot be kept: a gate that does not wait, a factory that does not run, words that look like a key, a file that is not there", () => atGate(async (x) => {
   const at = ["--store", x.store], no = async (say: RegExp, ...a: string[]): Promise<void> => { const r = await x.claude(...a); assert.notEqual(r.code, 0, r.stdout); assert.match(r.stderr, say); };
+  await no(/does not say which one is meant/, "spike", "pause", ...at, "--yes"); assert.doesNotMatch((await x.claude("spike", "take", ...at)).stdout, /Nothing is done yet/);
   await no(/does not wait/, "gate", "approve", ...at, "--gate", "gate:retry:2-experience:1"); await no(/looks like a key/, "gate", "revise", ...at, "--note", `use ${"sk-"}${"abcdefghij0123456789"}`); await no(/cannot be read/, "gate", "move", ...at, "--gate", G, "--kind", "approve", "--admit", "nowhere.json");
   const p = number(await x.claude("gate", "revise", ...at, "--note", "Say why.")); assert.equal((await x.person("confirm", String(p), "--drop")).code, 0); assert.match((await x.person("confirm", String(p))).stderr, /thrown away/); assert.match((await x.person("confirm", "--list", "--all")).stdout, /thrown away/);
   await x.f.close(); await no(/does not run/, "gate", "approve", ...at, "--gate", G);

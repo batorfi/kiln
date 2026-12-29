@@ -9,6 +9,7 @@ export interface Command extends What {
   skill: Skill;
   /** The options that do not change what it is, beside those that every command may have. With any other one it is for the person. */ with?: string;
   /** With this word or option it is something else. */ when?: Record<string, What>;
+  /** Without a word or an option that says which one, it is this: a list of what there is. */ bare?: What;
   /** The options that name a file. Its content is kept with a prepared step. */ files?: string;
   /** It reads what is piped into it. */ piped?: true;
 }
@@ -96,7 +97,7 @@ export const COMMANDS: Record<string, Command> = {
     "spike list": { ...reads("the spikes"), with: "all" }, "spike show": reads("one spike, or one of its commands"), "spike commands": reads("what was run in a spike"), "spike report": reads("the report of a spike, every number looked up again"), "spike branches": reads("branches that spikes left"), "spike measure": { ...own("writes down a measurement: {2}"), with: "unit from" },
     "spike start": yours("begins a spike: {1}. It gets a copy of the project"), "spike ask": yours("an agent works on: {2}", model), "spike steer": yours("tells the agent of {1}: {2}"), "spike run": yours("runs a command in the copy of the spike {1}"), "spike allow": alone("allows the command {1}, after you have read it"), "spike refuse": yours("refuses the command {1}"), "spike clear": yours("says that the output of {1} holds no secret"),
     "spike extend": yours("the spike {1} gets {--minutes} more minutes"), "spike pause": yours("pauses the spike {1}"), "spike resume": yours("the spike {1} goes on"), "spike stop": yours("stops the spike {1}"), "spike conclude": yours("ends the spike {1} with the answer {--answer}. The keeper drafts the report", model), "spike abandon": yours("gives up the spike {1}"),
-    "spike hand-on": yours("hands the spike {1} to {--to}", { sends: "its branch, to the repository of the team" }), "spike take": yours("goes on with the spike {1} of a colleague"), "spike forget": yours("forgets the spike {1}", { deletes: "its folder, its branch and its measurements" }),
+    "spike hand-on": yours("hands the spike {1} to {--to}", { sends: "its branch, to the repository of the team" }), "spike take": { ...yours("goes on with the spike {1} of a colleague"), bare: reads("the spikes that colleagues handed to you") }, "spike forget": yours("forgets the spike {1}", { deletes: "its folder, its branch and its measurements" }),
   }),
   ...of("explore", {
     "explore list": reads("the spaces in which code is explored"), "explore status": reads("how far a space is read"), "explore map": reads("the modules of the code, or one of them"), "explore entries": reads("what enters the program: requests, jobs, events, commands"), "explore hotspots": reads("where the code changes most and is most tangled"), "explore questions": reads("your questions about the code, with the answers"),
@@ -146,7 +147,14 @@ export function meantBy(argv: readonly string[], list: Record<string, Command> =
   }
   const fine = new Set([...EVERYWHERE.split(" "), ...(entry.with ?? "").split(" "), ...Object.keys(entry.when ?? {}).filter((k) => k.startsWith("--")).map((k) => k.slice(2))]), other = options.find((o) => !fine.has(o)) ?? looked.find((a) => /^-[a-z]/i.test(a));
   if ((is.kind === "reads" || is.kind === "own") && other !== undefined) is = { kind: "person", does: `${is.does}, with an option that KILN's list does not name: ${other.replace(/^-*/, "--")}` };
-  return { ...is, name, skill: entry.skill, entry, rest };
+  const m = { ...is, name, skill: entry.skill, entry, rest }; return entry.bare && is === entry && namesNothing(m) ? { ...m, costs: undefined, sends: undefined, deletes: undefined, ...entry.bare } : m;
+}
+/** Whether the words name nothing where its sentence needs a name, such as `kiln spike pause` alone. An option that says what is meant is enough. */
+export function namesNothing(m: Meant): boolean {
+  const need = [...m.does.replace(/\[[^\]]*\]/g, "").matchAll(/\{(\d+)\}/g)].map((x) => Number(x[1])); if (need.length === 0) return false;
+  const where = new Set([...EVERYWHERE.split(" "), "yes"]); let words = 0;
+  for (let i = 0; i < m.rest.length; i++) { const o = optionOf(m.rest[i]!); if (m.rest[i] === "--") return false; if (o === null) { words++; continue; } if (!where.has(o)) return false; if (!m.rest[i]!.includes("=") && !NO_VALUE.has(o) && m.rest[i + 1] !== undefined && !m.rest[i + 1]!.startsWith("--")) i++; }
+  return words < Math.min(...need);
 }
 const NO_VALUE = new Set(["json", "yes", "all", "undo", "wait", "off", "again", "end", "last", "confirm", "edit", "take", "skip", "enough", "local", "look", "remove", "anyway", "with-brief", "no-factory", "write-now", "this-factory-only", "measured-only", "no-model", "outputs", "allow-remote", "background"]);
 /** The words and options as a person reads them in `does`. */

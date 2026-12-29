@@ -25,6 +25,7 @@ Made from KILN's own list. Not written by hand: `node cli/tests/tools/gen-skills
 | `kiln spike abandon` | gives up the spike … | **prepared**, the person confirms |
 | `kiln spike hand-on` | hands the spike … to --to | **prepared**, the person confirms |
 | `kiln spike take` | goes on with the spike … of a colleague | **prepared**, the person confirms |
+| `kiln spike take` without a name | the spikes that colleagues handed to you | reads |
 | `kiln spike forget` | forgets the spike … | **prepared**, the person confirms |
 
 ## How each is written
