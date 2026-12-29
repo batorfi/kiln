@@ -6,4 +6,6 @@ export const delegationEntries: CatalogEntry[] = [
   // r21 (GATE-4, data-model.md §1, contracts/delegation.md): the SAME shape whether a judge's objection or a
   // person's own disarm ends it — distinguished only by `reason`, never a second, independently-shaped event.
   entry("delegation.ended", obj({ reason: oneOfStr("objection", "disarmed"), by: nonEmpty })),
+  // KILN could not approve a gate under a delegation that still stands: the gate waits for a person
+  entry("delegation.held-back", obj({ gate: nonEmpty, why: nonEmpty })),
 ];

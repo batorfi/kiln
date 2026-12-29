@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { featuresOf } from "#server/records.ts";
-import { diffOf, isTest, runView } from "../src/code-view.ts";
+import { diffOf, isTest, runView, unproven } from "../src/code-view.ts";
 import { begun, ME, next } from "../../durable/tests/walk/support-child/building.ts";
 
 test("a feature that stands still needs a person, once, until it goes on or is ended", () => begun(async (f, dir) => {
@@ -27,4 +27,12 @@ test("the lines of one file, for any name, and for what is no text", async () =>
 test("a command's end in words, and what is a test", () => {
   const r = (o: object) => runView({ kind: "check", text: "t", commit: "c", exit: 1, ms: 100_000, output: "\x1b[31mred\x1b[0m\tx", cut: false, ...o } as never, ["t"]); assert.deepEqual([r({}).how, r({}).output, r({}).before], ["failed, with exit code 1, after 2 minutes", "red    x", true]); assert.match(r({ exit: null, ended: "time" }).how, /took too long/); assert.equal(r({ exit: 0 }).before, undefined);
   assert.deepEqual(["tests/a.ts", "src/a.test.ts", "a/test_b.py", "x_test.go", "PayTests.cs", "src/latest.ts", "contest/a.ts"].map(isTest), [true, true, true, true, true, false, false]);
+});
+test("a command that may not start its own server is told from one that is wrong, and nothing is called proven that failed", () => {
+  const of = (output: string, o: object = {}) => runView({ kind: "check", text: "npm test", commit: "c", exit: 1, ms: 3000, output, cut: false, refused: true, ...o } as never, ["npm test"]), server = (s: string): boolean => of(s).server === true;
+  for (const s of ["Error: listen EPERM: operation not permitted 127.0.0.1\n    at Server.setupListenHandle", "listen EPERM: operation not permitted 0.0.0.0:3000", "listen tcp 127.0.0.1:0: bind: operation not permitted", "    self.socket.bind(self.server_address)\nPermissionError: [Errno 1] Operation not permitted"]) assert.equal(server(s), true, s);
+  for (const s of ["listen EPERM: operation not permitted /tmp/a.sock", "listen unix /tmp/a: bind: operation not permitted", "connect EPERM 93.184.216.34:443", "EPERM: operation not permitted, open '/etc/x'", "getaddrinfo ENOTFOUND example.org", "expected 3, got 4"]) assert.equal(server(s), false, s);
+  assert.equal(of("listen EPERM 127.0.0.1", { refused: undefined }).server, undefined); assert.equal(of("listen EPERM 127.0.0.1", { exit: 0 }).server, undefined);
+  const good = of("", { exit: 0, text: "make" }), red = of("x"), now = of("x", { text: "make" }), packages = of("", { exit: 0, kind: "packages" });
+  assert.equal(unproven(null), null); assert.equal(unproven([]), null); assert.equal(unproven([good, red]), null); assert.match(unproven([packages, red])!, /“npm test” failed before the build began, and it still fails/); assert.equal(unproven([red, now]), "“npm test”, “make” fail.");
 });

@@ -34,6 +34,7 @@ function says(e: Event, o: { me?: string; flow?: FlowDefinition; /** The step ha
     case "walk.left-lane": return "The feature went back to the roadmap.";
     case "walk.not-admitted": return "The feature was not admitted.";
     case "delegation.armed": return `${who(d.by)} handed over the rest of the feature.`;
+    case "delegation.held-back": return `KILN could not approve ${gate(d.gate)} under the hand-over: ${String(d.why)}. It waits for a person.`;
     case "delegation.ended": return d.reason === "objection" ? `The hand-over ended, because of an objection at ${gate(d.by)}.` : `${who(d.by)} ended the hand-over.`;
     case "tool-approval.requested": return "A command of a step waits for a yes.";
     case "tool-approval.decided": return `${who(d.decidedBy)} ${d.decision === "allow" ? "allowed" : "refused"} a command of a step.`;

@@ -75,5 +75,6 @@ export async function factoryCommand(sub: string | undefined, args: string[]): P
     const [name, profile, ...rest] = args;
     return setFactorySettings(name, rest, { profile });
   }
-  return usage(`unknown "factory" action "${String(sub)}" (expected: set-profile)`);
+  if (sub === "spec-kit") return import("./to-main.ts").then((m) => m.specKitCommand(args));
+  return usage(`unknown "factory" action "${String(sub)}" (expected: set-profile, spec-kit)`);
 }

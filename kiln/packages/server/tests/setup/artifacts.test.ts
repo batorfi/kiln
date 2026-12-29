@@ -45,6 +45,11 @@ test("hasInterface is true for a conventional UI directory, and true for a .tsx 
   }
 });
 
+test("a plain page of HTML is an interface too, but not one that documents the product or that a test made", () => {
+  const has = (...path: string[]): boolean => { const w = world(); try { mkdirSync(join(w.dir, ...path.slice(0, -1)), { recursive: true }); writeFileSync(join(w.dir, ...path), "<!doctype html>\n"); return hasInterface(w.dir); } finally { w.cleanup(); } };
+  assert.equal(has("web", "index.html"), true); assert.equal(has("index.html"), true); for (const d of ["docs", "coverage", "tests"]) assert.equal(has(d, "index.html"), false, d);
+});
+
 test("discoverCharterSignals names only the conventional directories it actually found, never an invented one", () => {
   const w = world();
   try {

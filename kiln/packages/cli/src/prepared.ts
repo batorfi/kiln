@@ -34,11 +34,11 @@ const valueOf = (rest: readonly string[], o: string): string | undefined => { co
 export interface Place { hostDir: string; configDir: string; store: string | null; about: StepAbout | null }
 /** Which workshop these words mean, and which factory or space of it. */
 export async function placeOf(rest: readonly string[], cwd: string): Promise<Place> {
-  const at = (o: string): string | undefined => { const v = valueOf(rest, o); return v === undefined ? undefined : resolve(cwd, v); }, store = at("store") ?? null, home = store === null ? undefined : factoryHome(store); let hostDir = at("host-dir") ?? (home ? join(home.configDir, "workshop") : undefined), configDir = at("config-dir") ?? home?.configDir;
-  if (store !== null && hostDir === undefined) { // a factory that `kiln init` did not make says it itself while it runs
+  const at = (o: string): string | undefined => { const v = valueOf(rest, o); return v === undefined ? undefined : resolve(cwd, v); }, store = at("store") ?? null, home = store === null ? undefined : factoryHome(store); let hostDir = at("host-dir"), configDir = at("config-dir") ?? home?.configDir;
+  if (store !== null && hostDir === undefined) { // a factory says itself, while it runs, which workshop it belongs to. Where `kiln init` wrote it down is only where it began
     const c = existsSync(store) ? await connect(channelSocketPath(store), { timeoutMs: 2000 }).catch(() => null) : null;
     if (c) try { const a = await c.bench.about(); if (!("refused" in a)) { hostDir = a.hostDir; configDir ??= a.configDir; } } catch { /* it does not say */ } finally { c.close(); }
-    if (hostDir === undefined && !(await thingsOf(DEFAULT_HOST_STORE_PATH, configDir ?? DEFAULT_CONFIG_DIR)).some((t) => t.store === store)) throw new NotKept("KILN cannot tell to which workshop this factory belongs while it does not run. --host-dir names the workshop", 2);
+    if (hostDir === undefined && !(await thingsOf(DEFAULT_HOST_STORE_PATH, configDir ?? DEFAULT_CONFIG_DIR)).some((t) => t.store === store)) { if (!home) throw new NotKept("KILN cannot tell to which workshop this factory belongs while it does not run. --host-dir names the workshop", 2); hostDir = join(home.configDir, "workshop"); }
   }
   hostDir ??= DEFAULT_HOST_STORE_PATH; configDir ??= DEFAULT_CONFIG_DIR;
   const all = existsSync(hostDir) ? await thingsOf(hostDir, configDir) : [], said = valueOf(rest, "in"), t = store !== null ? all.find((x) => x.store === store) : said !== undefined ? named(all, said) : all.filter((x) => x.kind === "factory").length === 1 ? all.find((x) => x.kind === "factory") : undefined;

@@ -216,6 +216,12 @@ export class RemoteJudgeUnreachableError extends Error {
 export function heldBackFor(message: string): number | null { if (!/^402\b/.test(message) || !/in_flight_budget_exhausted/.test(message)) return null; const s = Number(/"retry-after"\s*:\s*"?(\d{1,5})/i.exec(message)?.[1] ?? 30); return Math.min(Math.max(s, 5), 180) * 1000; }
 /** r63: a person reads this where the feature stands still. A writer is no judge, and a lack of credit is no broken connection. */
 export function whyNotAsked(o: { model: string; provider: string; vendor: string }, message: string): string {
+  // from the rehearsal of 2026-12-29: the key has a limit of its own, which is neither the credit nor the limit of the feature. Only its figures and its day are taken from the provider's text
+  if (/^40[23]\b/.test(message) && /key[^.]{0,40}limit exceeded|limit[^.]{0,20}\bkey\b/i.test(message)) {
+    const used = /\$(\d+(?:\.\d+)?) of \$(\d+(?:\.\d+)?) used/.exec(message), day = /resets (\d{4}-\d\d-\d\d)/.exec(message);
+    return `your key for ${o.provider} has reached the limit that was set for the key there${used ? `: $${used[1]} of $${used[2]} are used` : ""}. So "${o.model}" was not asked, and it cost nothing. Raise the limit of the key at ${o.provider}, then let it go on${day ? `. The limit begins again on ${day[1]}` : ""}`;
+  }
+  if (/^401\b/.test(message)) return `${o.provider} does not accept the key that KILN has for it, so "${o.model}" was not asked, and it cost nothing. Set the key again and start KILN anew`;
   if (/^402\b/.test(message)) return `the credit at ${o.provider} does not cover the most that this request to "${o.model}" can cost, so it was not sent on and cost nothing. Add credit there, or go on with another model. (${message})`;
   return `the model "${o.model}" (${o.provider}/${o.vendor}) is unreachable: ${message}`;
 }
@@ -272,6 +278,9 @@ interface RemoteBinding {
  * validated by `checkModel` but not yet dispatched to automatically; a flagged limitation, not a silent gap. */
 /** r63: in tokens, thinking included. A step that writes needs room for a file; the library's own 64,000 would hold back more than a dollar for one request to the strongest model. */
 const LONGEST_PAID_REPLY = 32_000;
+/** Said once to a model whose reply was cut there. Most of such a reply is thinking: in the rehearsal of 2026-12-29 32,000 tokens held no plan of 600 words. */
+const CUT_SHORT = "Your last reply was longer than one reply may be. It was cut off, and nothing of it was kept. Think briefly now. If you write files, write one file in this reply and the others in the replies after it.";
+export class ReplyTooLongError extends Error { override name = "ReplyTooLongError"; }
 /** Nothing was sent. The step waits for a person and asks again. */
 export class SpendStoppedError extends Error { override name = "SpendStoppedError"; }
 export class PriceUnknownError extends Error { override name = "PriceUnknownError"; }
@@ -1076,7 +1085,13 @@ export function createWorkers(config: WorkersConfig): { runTurn(input: TurnInput
       const steer = await input.steerNext?.();
       if (steer) messages.push({ role: "user", content: steer, timestamp: Date.now() });
       const requestId = requestIdFor(input.unit, input.checkpoint.done, round);
-      const reply = await callModel(input, timeoutMs, bound.systemPrompt, requestId, messages, piTools, bound.tier);
+      let reply = await callModel(input, timeoutMs, bound.systemPrompt, requestId, messages, piTools, bound.tier);
+      // A reply that was cut is no answer: half a file or half a verdict in it must not count. Whoever names a longest reply deals with it, and a model on this machine has no such limit
+      const cut = (r: AssistantMessage): boolean => r.stopReason === "length" && input.longestReply === undefined && runsElsewhere(input.model);
+      if (cut(reply)) {
+        reply = await callModel({ ...input, thinksLittle: true }, timeoutMs, bound.systemPrompt, `${requestId}:shorter`, [...messages, { role: "user", content: CUT_SHORT, timestamp: Date.now() }], piTools, bound.tier);
+        if (cut(reply)) throw new ReplyTooLongError(`the reply of "${input.model}" was cut off twice at the longest that KILN pays for (${LONGEST_PAID_REPLY.toLocaleString("en")} tokens, thinking included), and nothing of it was kept. Try once more with a hint to write less, or go on with another model`);
+      }
       const calls = reply.content.filter(isToolCall);
       if (calls.length === 0) {
         const text = reply.content.filter((c) => "text" in c).map((c) => (c as { text: string }).text).join("");

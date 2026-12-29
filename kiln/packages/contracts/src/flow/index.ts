@@ -10,6 +10,7 @@ export * from "./engine.ts";
 export { applicability, atFlowRefinement, atUiSlot } from "./applies.ts";
 export { validateFlow, BUILTIN_ORDER, CONDITIONAL } from "./validate.ts";
 export { compileGlob, firstMatch, globProblem, matchGlob } from "./glob.ts";
+export { pageAmong } from "./pages.ts";
 export type * from "./types.ts";
 
 export const flows: { readonly v1: FlowDefinition; readonly v2: FlowDefinition } = { v1, v2 };

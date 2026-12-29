@@ -209,7 +209,7 @@ test("the keeper gets the approved document, the page that exists and what chang
   }); }));
 
 test("a failure that only says that there was no credit, or that a model was slow, is no learning; a fault of the work is", () => {
-  for (const r of ["the credit at openrouter does not cover the most that this request can cost", "is unreachable: 402: {}", "generation exceeded its tier's timeout (120000 ms)", "429 too many requests"]) assert.ok(passes(r), r);
+  for (const r of ["the credit at openrouter does not cover the most that this request can cost", "is unreachable: 402: {}", "generation exceeded its tier's timeout (120000 ms)", "the model had not finished its reply after 8 minutes, the longest that KILN waits for one", "your key for openrouter has reached the limit that was set for the key there", "openrouter does not accept the key that KILN has for it", "429 too many requests"]) assert.ok(passes(r), r);
   for (const r of ["is unreachable: 400: Invalid parameter: messages.[37].tool_call_id", "the task changed a file that is not its own", "egress.blocked: secret-shaped content"]) assert.ok(!passes(r), r);
 });
 

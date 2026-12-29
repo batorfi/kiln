@@ -37,5 +37,7 @@ async function kill(after: number, withGit: boolean): Promise<"nothing" | "all">
 for (const withGit of [false, true]) test(`a writer is killed at 30 moments of its turn${withGit ? ", and its git with it" : ""}`, async () => {
   const came: string[] = [], moments = Array.from({ length: 30 }, (_, i) => i * 6);
   for (let i = 0; i < moments.length; i += 6) came.push(...(await Promise.all(moments.slice(i, i + 6).map((ms) => kill(ms, withGit)))));
+  // on a busy machine 174 ms are over before the commit: then later moments are tried too, until one is after it (found 2026-12-29)
+  for (let ms = 300; !came.includes("all") && ms < 10_000; ms *= 2) came.push(await kill(ms, withGit));
   assert.ok(came.includes("nothing"), "some before the commit"); assert.ok(came.includes("all"), "and some after it");
 });

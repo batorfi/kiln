@@ -1,0 +1,20 @@
+{
+ "$id": "kiln:event:delegation.held-back/1",
+ "additionalProperties": false,
+ "properties": {
+  "gate": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "why": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "gate",
+  "why"
+ ],
+ "title": "delegation.held-back (version 1)",
+ "type": "object"
+}

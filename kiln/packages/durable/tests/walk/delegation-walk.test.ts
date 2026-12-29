@@ -6,9 +6,10 @@
 // produces the structured verdict `walk.ts`'s `work()` now captures (research.md R1).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { writeRoster, writeWorkshopConfig } from "#record/config/read.ts";
 import { openFactory, type Factory } from "#durable/factory.ts";
 import type { LaneApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
 import type { WalkInput } from "#durable/walk/input.ts";
@@ -55,9 +56,13 @@ function fakeJudgeWorkers(judgeRole: string, verdicts: ("approve" | "objection")
   };
 }
 
-async function withFactory(verdicts: ("approve" | "objection")[], run: (f: Factory, feature: string) => Promise<void>): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), "k21-delegation-walk-"));
-  const f = await openFactory({ store: join(dir, "s"), lane: fakeLane(), workers: fakeJudgeWorkers("code-reviewer", verdicts) });
+async function withFactory(verdicts: ("approve" | "objection")[], run: (f: Factory, feature: string, configDir: string) => Promise<void>, workshop = false): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), "k21-delegation-walk-")), configDir = join(dir, "config");
+  if (workshop) { // as `kiln init` leaves it: the owner without "human@"
+    cpSync(new URL("../../../../fixtures/kiln.config-valid", import.meta.url).pathname, configDir, { recursive: true });
+    writeWorkshopConfig(configDir, { name: "w", owner: "a", roles: ["decider"], keyId: "k1", publicKey: "pk", privateKeyPath: "/pk" });
+  }
+  const f = await openFactory({ store: join(dir, "s"), ...(workshop ? { configDir } : {}), lane: fakeLane(), workers: fakeJudgeWorkers("code-reviewer", verdicts) });
   const walk: WalkInput = {
     flow: "v2",
     facts: { paths: ["src/lib/a.ts"], labels: [], journeys: [] },
@@ -72,7 +77,7 @@ async function withFactory(verdicts: ("approve" | "objection")[], run: (f: Facto
   try {
     await f.ready;
     await f.walks.admit("k1", "f", walk);
-    await run(f, "f");
+    await run(f, "f", configDir);
   } finally {
     await f.close().catch(() => {});
     rmSync(dir, { recursive: true, force: true });
@@ -131,3 +136,28 @@ test("Verification's judge objects: the tail stops there, and Documentation/Merg
   const atDocs = await f.walks.next(feature, atVerify.openGate!.gateId);
   assert.equal(atDocs.openGate!.gateKey, "8-docs", "the walk stopped exactly at Documentation, waiting for a person — had the tail wrongly resumed, this would already be 9-pr or beyond");
 }));
+
+/** Up to the Specification gate and through it as `human@a`, who hands over the rest. In a workshop only a Decider decides, so not the script of `walkTo`. */
+async function handOver(f: Factory): Promise<WalkView> {
+  let v = await f.walks.next("f");
+  for (;;) {
+    const g = v.openGate!, shown = await f.brief(g.gateId), r = await f.gates.submit(g.gateId, `by-a:${g.gateId}`, { kind: "approve", decidedBy: "human@a", briefRef: g.briefRef, stateVersion: shown!.stateVersion, ...(g.gateKey === "gate0" ? { admit: {} } : {}) });
+    assert.notEqual(r.status, "refused", JSON.stringify(r));
+    if (g.gateKey === "3-spec") { assert.equal((await f.armDelegation("f", g.gateId, "arm1", "human@a", false)).status, "applied"); return v; }
+    v = await f.walks.next("f", g.gateId);
+  }
+}
+test("in a workshop of kiln init the tail crosses the clean gates in the name of the Decider who handed over", () => withFactory(["approve", "approve"], async (f) => {
+  const at3 = await handOver(f), next = await advanceTo(f, "f", await f.walks.next("f", at3.openGate!.gateId), "9-pr");
+  assert.equal(next.openGate!.gateKey, "9-pr");
+  assert.deepEqual(next.history.filter((h) => h.type === "gate.settled" && (h.data as { decidedBy?: string }).decidedBy === "delegation:f").length, 5);
+}, true));
+test("whoever is no Decider any more approves nothing by delegation, the record says why, and nobody may call themselves a delegation", () => withFactory([], async (f, _feature, configDir) => {
+  const at3 = await handOver(f); // the plan may be approved already: what counts is the first gate that opens after the roster has changed
+  writeRoster(configDir, [{ person: "b", roles: ["decider"] }]);
+  let v = await f.walks.next("f", at3.openGate!.gateId), held; const until = Date.now() + 20_000;
+  while (!(held = (v = (await f.walks.state("f"))!).history.find((h) => h.type === "delegation.held-back")) && Date.now() < until) await new Promise((r) => setTimeout(r, 30));
+  const g = v.openGate!; assert.equal((held?.data as { gate?: string }).gate, g.gateKey); assert.match(String((held!.data as { why?: string }).why), /human@a" does not hold the Decider role/);
+  const shown = await f.brief(g.gateId), out = await f.gates.submit(g.gateId, "posing", { kind: "approve", decidedBy: "delegation:f", briefRef: g.briefRef, stateVersion: shown!.stateVersion });
+  assert.equal((out as Refusal).reason, "not-authorized");
+}, true));

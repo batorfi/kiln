@@ -8,8 +8,8 @@ import { dirname, join } from "node:path";
 export class CopyError extends Error { override name = "CopyError"; }
 // no hooks: they may lie in the project, and a step may just have changed them
 const QUIET = ["-c", "core.hooksPath=/dev/null", "-c", "core.quotePath=false", "-c", "core.fsmonitor=false", "-c", "color.ui=false", "-c", "submodule.recurse=false"];
-export function gitIn(cwd: string, args: string[], ms = 120_000): Promise<string> {
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k))), GIT_TERMINAL_PROMPT: "0", GIT_NO_REPLACE_OBJECTS: "1", GIT_GRAFT_FILE: "/dev/null", LC_ALL: "C" };
+export function gitIn(cwd: string, args: string[], ms = 120_000, /** Only for an index beside the project. */ besides: { GIT_INDEX_FILE?: string } = {}): Promise<string> {
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k))), GIT_TERMINAL_PROMPT: "0", GIT_NO_REPLACE_OBJECTS: "1", GIT_GRAFT_FILE: "/dev/null", LC_ALL: "C", ...besides };
   return new Promise((yes, no) => { execFile("git", [...QUIET, ...args], { cwd, env, maxBuffer: 256 * 1024 * 1024, encoding: "utf8", timeout: ms }, (e, out, err) => (e ? no(new CopyError(`git ${args[0]} failed: ${(err || e.message).trim().slice(0, 500)}`)) : yes(out))); });
 }
 const orNull = (p: Promise<string>): Promise<string | null> => p.then((x) => x.trim() || null, () => null);

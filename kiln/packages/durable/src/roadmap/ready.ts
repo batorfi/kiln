@@ -20,13 +20,15 @@ export async function rowStates(s: Pick<Services, "store">): Promise<RowState[]>
 export async function beginsNow(s: Services): Promise<Begins | null> {
   if (!s.work) return null;
   const [all, start] = await Promise.all([rowStates(s), s.work.start()]), name = (r: RowState): string => r.row.short || r.id, waiting = all.filter((r) => r.out !== "begun"), place = (r: RowState): number => waiting.indexOf(r) + 1, called = (id: string): string => { const r = all.find((x) => x.id === id); return r ? name(r) : id; };
-  const ready = waiting.filter(isReady).map((r): CanBegin => ({ id: r.id, name: name(r), n: place(r), ...(r.row.why ? { why: r.row.why } : {}), ...(r.row.readinessNote ? { note: r.row.readinessNote } : {}), serves: r.row.serves ?? [], needs: (r.row.deps ?? []).map(called), ...(r.row.pinned ? { pinned: true } : {}) })), next = ready[0] ?? null;
+  const ready = waiting.filter(isReady).map((r): CanBegin => ({ id: r.id, name: name(r), n: place(r), ...(r.row.why ? { why: r.row.why } : {}), ...(r.row.readinessNote ? { note: r.row.readinessNote } : {}), serves: r.row.serves ?? [], needs: (r.row.deps ?? []).map(called), ...(r.row.pinned ? { pinned: true } : {}), ...(asksPages(r.row, start) ? { asksPages: true as const } : {}) })), next = ready[0] ?? null;
   return {
     next, ready,
     then: waiting.filter((r) => r.id !== next?.id).map((r) => ({ id: r.id, name: name(r), n: place(r), waitsFor: r.waitsFor.map(called), ...(r.out === "name" ? { why: "its short name cannot be the name of a branch" } : {}) })),
     limitUsd: LIMIT_USD, missing: start.missing, who: start.who ?? [], leaves: start.leaves ?? [], main: start.main?.name ?? null,
   };
 }
+/** Without files the flow would leave out the gates about an interface, and nobody would have said so. */
+export const asksPages = (row: RoadmapRowDocData | undefined, start: { pages?: boolean }): boolean => start.pages === true && !row?.territory?.length;
 export const isReady = (r: RowState): boolean => r.out === undefined && r.waitsFor.length === 0;
 /** Why this row cannot begin, in words. Null: it can. */
 export function whyNotReady(all: readonly RowState[], id: string): string | null {

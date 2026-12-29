@@ -6,7 +6,7 @@
 // deterministic key — so a kill between the move and the next opening is repaired by the same key coming back as a `repeat`. THE ROW NEVER WRITES A MOVE RECORD and has no path that completes a
 // gate: `decide` ends only because the gate task ended. The people's moves are r13's gate contract, unchanged.
 import { beginSafePoint, SAFE_POINT } from "./commands.ts";
-import { applicability, cap as capOf, flowOf, targetsOf, triage as triageOf, triageProposal } from "#contracts/flow/index.ts";
+import { applicability, cap as capOf, flowOf, pageAmong, targetsOf, triage as triageOf, triageProposal } from "#contracts/flow/index.ts";
 import type { Applicability, FlowDefinition } from "#contracts/flow/types.ts";
 import type { GateKey } from "#contracts/moves.ts";
 import { customFlowOf } from "../gate/flow.ts";
@@ -655,6 +655,14 @@ export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { p
     if (copy?.place) { const known = new Set([...theirs, ...((await s.store.snapshot<GateAnswersDocData>("kiln.gate-answers", gateId))?.files ?? [])].map((f) => f.digest)), back = (await s.work.read(copy as FeatureCopy, theirs.map((f) => f.path))).filter((f) => known.has(f.digest)).map((f) => f.path); if (back.length > 0) await s.work.putBack(copy as FeatureCopy, back); if (run.signal.aborted) return; }
   }
   const copyNow = gate === MERGE && s.work?.host && s.work.since && !kept ? ((await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature)) as FeatureCopy) : null, at = copyNow?.place ? (await s.work!.since!(copyNow, null)).head : undefined;
+  // the promise of design g01g: UI review was left out at the beginning, and comes in when the code changed a page. A walk that KILN builds itself looks at the files; any other was told
+  let built = walk.built;
+  const could = rec?.move.kind === "approve" && walk.work && s.work?.since && w.build ? flow.gates.slice(flow.gates.findIndex((g) => g.key === gate) + 1).find((g) => g.appliesWhen?.diff?.includes("ui_files_changed") && w.pinned.applicability[g.key]?.applies === false) : undefined;
+  if (could) {
+    const copy = (await s.store.snapshot<FeatureWorkDocData>("kiln.feature-work", feature)) as FeatureCopy | undefined;
+    if (copy?.place) try { built = { ...built, ui_files_changed: pageAmong((await s.work!.since!(copy, copy.base)).files.filter((f) => !f.startsWith(`${copy.documents}/`)), could.appliesWhen!.paths) !== undefined }; } catch (e) { if (run.signal.aborted) return; return notMade(s, task, gate, `the changed files could not be read: ${(e as Error).message}`, run, { w, todo: [], gateId }); }
+    if (run.signal.aborted) return;
+  }
   await run.commit(async (tx) => {
     if (kept) {
       const fw = await tx.doc<FeatureWorkDocData>("kiln.feature-work", feature, {}); fw.commits = { ...plain(fw.commits ?? {}), [gateId]: kept.commit };
@@ -665,7 +673,7 @@ export async function decide(s: Services, task: Task<Extract<WalkCheckpoint, { p
     let out: Applied | null = null;
     if (rec) {
       // what the stored move means for the walk — a pure function of (flow data, state, the record): a restarted row recomputes exactly what a killed one was about to do
-      out = applyMove(flow, w, { gate, round, gateId, kind: rec.move.kind, note: rec.move.note, target: rec.move.target, decidedBy: rec.move.decidedBy, key: rec.key }, walk.built, feature);
+      out = applyMove(flow, w, { gate, round, gateId, kind: rec.move.kind, note: rec.move.note, target: rec.move.target, decidedBy: rec.move.decidedBy, key: rec.key }, built, feature);
     }
     // r63 T039 (FR-036): the approval sends it and merges nothing, so the walk goes on
     const sends = walk.work !== undefined && s.work?.host !== undefined && rec?.move.kind === "approve" && out?.end?.outcome === "merged"; if (sends) { out = { ...out!, outbox: out!.outbox.filter((e) => e.type !== "walk.completed") }; delete out.end; }

@@ -199,11 +199,11 @@ export interface FeatureBinding { model: string; roleVersion?: number }
 export interface FeatureStart {
   roles: Record<string, FeatureBinding>; missing: string[];
   /** For the person who approves: who works with which model, and which kinds of text may leave this machine. */
-  who?: { role: string; name: string; model: string | null; where: string | null }[]; leaves?: string[]; main?: { name: string; commit: string } | null; specKit?: string | null;
+  who?: { role: string; name: string; model: string | null; where: string | null }[]; leaves?: string[]; main?: { name: string; commit: string } | null; specKit?: string | null; /** The project has pages that people see. */ pages?: boolean;
 }
 /** r63 (FR-002): what the brief of the factory's own Roadmap gate says about the approval. */
 /** A feature that could begin now. `n`: its place among those that have not begun. */
-export interface CanBegin { id: string; name: string; n: number; why?: string; note?: string; serves: string[]; needs: string[]; pinned?: boolean }
+export interface CanBegin { id: string; name: string; n: number; why?: string; note?: string; serves: string[]; needs: string[]; pinned?: boolean; /** The roadmap names no files for it and the project has pages, so the person says whether it changes what people see. */ asksPages?: true }
 export interface Begins { /** The first one that is ready. */ next: CanBegin | null; /** Every one that is ready, in the order of the roadmap. A person may begin any of them. */ ready: CanBegin[]; then: { id: string; name: string; n: number; waitsFor: string[]; why?: string }[]; limitUsd: number; missing: string[]; who: NonNullable<FeatureStart["who"]>; leaves: string[]; main: string | null }
 export interface FeatureCopy { /** Where it is on this machine. Never in an event. */ place: string; branch: string; base: string; baseName: string; /** `specs/<number>-<name>`. */ documents: string }
 export interface FeatureMaterial {
