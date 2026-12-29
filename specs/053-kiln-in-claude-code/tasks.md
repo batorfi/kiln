@@ -71,7 +71,7 @@ description: "Task list for KILN in Claude Code (r68)"
 - [x] T030 The review for security on the whole branch. What is found is put right first.
 - [ ] T031 The whole suite, the crash tests, `npm run check`, and `quickstart.md` step by step.
 - [ ] T032 **After a yes of the person**: 40 questions to a real Claude Code on an invented workshop (SC-002), and the time from nothing to the first answer (SC-006). Texts of skills that lead astray are changed and shown again.
-- [ ] T033 `specs/053-kiln-in-claude-code/notes.md`: what came out differently, the numbers, and what stays open, such as SC-005, which needs people.
+- [x] T033 `specs/053-kiln-in-claude-code/notes.md`: what came out differently, the numbers, and what stays open, such as SC-005, which needs people.
 
 ## Order
 

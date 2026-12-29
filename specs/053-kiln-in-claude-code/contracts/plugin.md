@@ -28,7 +28,7 @@ With `--json` a prepared step is `{ "prepared": number, "says": text, "confirmAt
 | Address | What |
 |---|---|
 | `GET /prepared` | the steps that wait, for all factories or one gate |
-| `POST /prepared/act` | `confirm`, `drop`. The number and the fingerprint that the person saw |
+| `POST /prepared/act` | `confirm`, `drop`. The number. A kept step never changes, and its state is looked at once more |
 
 A step of a gate stands on the gate's page above everything else. The others stand on a page of their own under "Needs you", which shows one line with their number. They are not counted in the number beside "Needs you".
 
