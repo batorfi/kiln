@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-29
 
-**Status**: draft, for review by human@batorfi, with the designs in [`design/`](./design/README.md)
+**Status**: approved by human@batorfi on 2026-12-29, with the designs in [`design/`](./design/README.md)
 
 **Input**: Roadmap row r32, "Cut the kiln-v1 release": an installer, documents for newcomers, a demo factory, a release manifest and a version tag. Put on hold by human@batorfi on 2026-12-26 and brought back on 2026-12-29. All rows that it waits for are done. Added by human@batorfi on 2026-12-29, while this was written: "make sure kiln can be updated from github".
 

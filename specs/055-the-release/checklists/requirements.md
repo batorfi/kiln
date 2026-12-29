@@ -32,5 +32,5 @@
 ## Notes
 
 - Checked on 2026-12-29 against the draft. It names GitHub, Node and Spec Kit, because the person has to get them or was asked for by name ("updated from github"). How KILN does it is left to the plan.
-- For the person to decide with the specification: GitHub with one line, Macs with Apple silicon only, a demo made anew, and FR-015 (the account is looked at before a feature begins).
+- Approved by the person on 2026-12-29 with the specification: GitHub with one line, Macs with Apple silicon only, a demo made anew, and FR-015 (the account is looked at before a feature begins).
 - SC-001 needs somebody who did not build KILN.
