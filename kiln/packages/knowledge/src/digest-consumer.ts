@@ -205,7 +205,7 @@ export function makeDigestConsumer(f: Factory, storeDir: string, vaultPath: stri
 }
 
 /** A failure that says nothing about the project or about KILN: no credit, a limit, a slow or absent model. It stays in the factory log. */
-export const passes = (reason: string): boolean => /\bcredits?\b|\b(402|408|429|5\d\d)\b|time[d]?[ -]?out|rate.?limit|overloaded|ECONN|ENOTFOUND|fetch failed/i.test(reason);
+export const passes = (reason: string): boolean => /\bcredits?\b|\bhad not finished its reply\b|\breached the limit that was set for the key\b|\bdoes not accept the key\b|\b(402|408|429|5\d\d)\b|time[d]?[ -]?out|rate.?limit|overloaded|ECONN|ENOTFOUND|fetch failed/i.test(reason);
 
 /** research.md R6: the SAME mechanism, filtering a different, already-committed event set — a failed fix
  * round, a unit outcome of "failed"/"aborted", or (once one exists) a judge's own structured verdict event.

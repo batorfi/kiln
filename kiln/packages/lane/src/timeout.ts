@@ -12,7 +12,7 @@
 export class GenerationTimeoutError extends Error {
   override name = "GenerationTimeoutError";
   constructor(ms: number) {
-    super(`generation exceeded its tier's timeout (${ms} ms)`);
+    super(`the model had not finished its reply after ${ms < 60_000 ? `${ms / 1000} seconds` : `${Math.round(ms / 6000) / 10} minutes`}, the longest that KILN waits for one. Nothing of it was kept, and the provider may charge for it`);
   }
 }
 

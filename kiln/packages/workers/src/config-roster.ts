@@ -39,8 +39,9 @@ export class ConfigInvalidError extends Error {
 
 /** `agents/*.md` names no per-role timeout field this row (data-model.md §8) — r16's existing tier-keyed shape
  * is kept rather than inventing a new one. A role resolves to exactly one of these four by its tiers.yaml tier. */
-/** r63 T048: one reply of a writer can be a whole document. A model elsewhere was cut off at two minutes while it still wrote, and what it had written was paid for. */
-export const REMOTE_WRITER_MS = 300_000;
+/** r63 T048: one reply of a writer can be a whole document. A model elsewhere was cut off at two minutes while it still wrote, and what it had written was paid for.
+ * In the rehearsal of 2026-12-29 the longest reply that KILN pays for took 272 seconds, and the next one ran into five minutes: the length of a reply ends it, and not the clock. */
+export const REMOTE_WRITER_MS = 480_000;
 export const TIER_TIMEOUTS: Record<Tier, number> = {
   strongest: 180_000,
   standard: 120_000,

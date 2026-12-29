@@ -17,7 +17,7 @@ import type { Readiness } from "#lane/residency.ts";
 import { GenerationTimeoutError } from "#lane/timeout.ts";
 import type { LaneApi } from "#durable/types.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
-import { checkEgress, buildInterruptionNotice, createWorkers, EgressBlockedError, heldBackFor, RemoteJudgeModelMismatchError, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
+import { checkEgress, buildInterruptionNotice, createWorkers, EgressBlockedError, heldBackFor, ReplyTooLongError, whyNotAsked, RemoteJudgeModelMismatchError, RemoteJudgeUnreachableError, requestIdFor, type TurnInput, type TurnResult, type UnitResult } from "#workers/conversation.ts";
 import { loadConfigRoster, TierPolicyError, UnknownRoleError } from "#workers/config-roster.ts";
 import { PRIVATE_PROVIDER_ID } from "#workers/provider.ts";
 import { v2 } from "#contracts/flow/v2.ts";
@@ -655,6 +655,21 @@ test("a router that holds back money for requests in flight is waited for as lon
     const go = async (bad: number): Promise<{ waits: number[]; asked: number; error: Error | null }> => { let asked = 0, error: Error | null = null; const waits: number[] = [], workers = createWorkers({ kilnProvider: passthroughKilnProvider, pause: async (ms) => { waits.push(ms); }, complete: async () => (++asked <= bad ? failed : { ...textReply("fine"), content: [{ type: "text", text: "fine" }] }) as never }); await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges" }, workspace)).catch((e) => { error = e; }); return { waits, asked, error }; };
     const once = await go(1); assert.deepEqual(once.waits, [120_000]); assert.ok(once.asked >= 2); assert.doesNotMatch(String(once.error), /402/); const never = await go(99); assert.deepEqual(never.waits, [120_000, 120_000, 120_000]); assert.equal(never.asked, 4); assert.ok(never.error instanceof RemoteJudgeUnreachableError); assert.match(never.error.message, /in-flight/);
     assert.deepEqual([heldBackFor("402: no credit"), heldBackFor('429: {"reason":"in_flight_budget_exhausted"}'), heldBackFor('402: {"reason":"in_flight_budget_exhausted"}')], [null, null, 30_000]);
+  }));
+
+test("a limit of the key itself, and a key that is not accepted, are said in words and without the text of the provider", () => {
+  const o = { model: "m", provider: "openrouter", vendor: "v/m" }, limit = whyNotAsked(o, '403: {"message":"API key budget limit exceeded (monthly limit). Contact your org admin. $20.14 of $20.00 used; resets 2027-01-01T00:00:00.000Z. Limit: API key guardrail — manage at https://example.invalid/keys/abc"}');
+  assert.equal(limit, 'your key for openrouter has reached the limit that was set for the key there: $20.14 of $20.00 are used. So "m" was not asked, and it cost nothing. Raise the limit of the key at openrouter, then let it go on. The limit begins again on 2027-01-01');
+  assert.match(whyNotAsked(o, "403: Key limit exceeded (total limit)"), /has reached the limit that was set for the key there\. So/); assert.match(whyNotAsked(o, "401: No auth credentials found"), /does not accept the key/);
+  assert.match(whyNotAsked(o, "402: no credit"), /^the credit at openrouter does not cover/); assert.match(whyNotAsked(o, "403: the input was flagged"), /is unreachable: 403: the input was flagged/);
+});
+test("a reply that was cut at its longest is no answer: it is asked for once more, shorter, and after a second cut the step says so", () =>
+  withWorkspace(async (workspace) => {
+    const go = async (cuts: number, x: Partial<TurnInput> = {}): Promise<{ asked: string[]; got: TurnResult | Error }> => { const asked: string[] = []; const workers = createWorkers({ kilnProvider: passthroughKilnProvider, complete: async (_m, c) => { asked.push(JSON.stringify(c.messages.at(-1))); return textReply("whole", { model: "claude-opus-5-5", provider: "anthropic", ...(asked.length <= cuts ? { content: [{ type: "text", text: "ha" }], stopReason: "length" as const } : {}) }); } });
+      return { got: await workers.runTurn(baseInput({ role: "architecture-critic", model: "judge-remote-strongest", factoryId: "judges", ...x }, workspace)).catch((e: Error) => e), asked }; };
+    const once = await go(1); assert.equal(once.asked.length, 2); assert.match(once.asked[1]!, /cut off, and nothing of it was kept/); assert.deepEqual((once.got as { result: UnitResult }).result.results, ["whole"]);
+    const twice = await go(9); assert.equal(twice.asked.length, 2); assert.ok(twice.got instanceof ReplyTooLongError); assert.match(twice.got.message, /cut off twice .*32,000 tokens/);
+    assert.equal((await go(9, { longestReply: 100 })).asked.length, 1); assert.equal((await go(9, { role: "worker", model: "gemma4:4b" })).asked.length, 1);
   }));
 
 test("a path outside the workspace is refused to the model, which goes on with its step", () =>

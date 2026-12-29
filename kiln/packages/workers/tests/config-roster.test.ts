@@ -155,6 +155,6 @@ test("r43 T043, T055: a researcher's reply, and a module's description, gets the
   }
 });
 
-test("r63 T048: a writer on a model elsewhere gets five minutes for a reply, which can be a whole document; on this machine it keeps the time of its tier", () => {
-  assert.equal(bindConversationRole("worker", roster, false).timeoutMs, 300_000); assert.equal(bindConversationRole("worker", roster, true).timeoutMs, 120_000); assert.equal(bindConversationRole("code-reviewer", roster, false).timeoutMs, 180_000);
+test("r63 T048: a writer on a model elsewhere gets eight minutes for a reply, which can be a whole document; on this machine it keeps the time of its tier", () => {
+  assert.equal(bindConversationRole("worker", roster, false).timeoutMs, 480_000); assert.equal(bindConversationRole("worker", roster, true).timeoutMs, 120_000); assert.equal(bindConversationRole("code-reviewer", roster, false).timeoutMs, 180_000);
 });
