@@ -13,6 +13,8 @@ One invented feature, "Retry a failed card payment", goes through all twelve gat
 | `g01c-planned-order` | where a proposed feature would stand and what it needs; approved on 2026-12-27 | - |
 | `g01d-move-and-drop` | moving, dropping and putting back a planned feature; approved on 2026-12-27 | - |
 | `g01e-which-one-begins` | choosing which ready feature begins; approved on 2026-12-27 | - |
+| `g01f-spec-kit-on-main` | from the rehearsal: what setup made is brought onto main; proposed on 2026-12-29 | - |
+| `g01g-does-it-show` | from the rehearsal: whether a feature changes what people see; proposed on 2026-12-29 | - |
 | `g02-concept` | premises, proven or not, and one question | 2 |
 | `g03-architecture` | the structure, alternatives, critic and designer side by side | 3 |
 | `g04-experience` | the drawn screens, with a comment on a place | 2, 3 |
@@ -20,6 +22,8 @@ One invented feature, "Retry a failed card payment", goes through all twelve gat
 | `g05b-specification-round-2` | the answers, and what changed | 2 |
 | `g06-work-plan` | tasks to move and split, files not to touch | 2, 4 |
 | `g07-implementation` | the safe point, the commands to allow, a split | 4 |
+| `g07b-shut-in` | from the rehearsal: tests that start a server of their own; proposed on 2026-12-29 | - |
+| `h-smaller-places` | from the rehearsal: a delegation that could not approve, nothing proven by a command, why it stands still; proposed on 2026-12-29 | - |
 | `3-building` | task by task, with commits | 4 |
 | `3-task-stopped` | a task that did not pass, and four ways on | 4 |
 | `g08-code-review` | changes by requirement, findings at their line | 5 |

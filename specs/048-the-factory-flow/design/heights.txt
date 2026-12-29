@@ -29,3 +29,7 @@ g01c-planned-order 1240
 g01d-move-and-drop 1160
 g01e-which-one-begins 1200
 g13-links 1780
+g07b-shut-in 2050
+g01f-spec-kit-on-main 1800
+g01g-does-it-show 1840
+h-smaller-places 900
