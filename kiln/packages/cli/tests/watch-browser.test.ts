@@ -6,9 +6,10 @@ import { dirname, join } from "node:path";
 import { coursePath } from "#server/insight/course.ts";
 import type { CourseLine, NoteCourse } from "#contracts/course.ts";
 import type { Acts } from "../../durable/tests/walk/support-child/feature-owner.ts";
-import { CHROME } from "./support/chrome.ts";
+import { AUDIT, CHROME, withChrome } from "./support/chrome.ts";
 import { FOUND, gateRoom } from "./support/gate-room.ts";
 import { onStep } from "./support/on-step.ts";
+import { shot } from "./support/shot.ts";
 import { watchRoom, type Watched } from "./support/watch-room.ts";
 import { atDoor, workshop } from "./support/workshop-room.ts";
 

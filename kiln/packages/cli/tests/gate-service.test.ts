@@ -28,7 +28,7 @@ async function shop(run: (x: X) => Promise<void>): Promise<void> {
     x.g = new GateService({ f: x.f, storeDir: store, hostDir, configDir, repoPath: "/the/repo", me: () => ME });
   };
   x.at = async (feature, key, by = ME) => { const d = await drive(x.f, feature, (g) => (g.gateKey === key ? undefined : { decidedBy: by, ...(g.gateKey === "gate0" ? { admit: {} } : {}) })); return x.g.gate(d.last.openGate!.gateId); };
-  try { await x.open(); await run(x); } finally { await x.f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true }); }
+  try { await x.open(); await run(x); } finally { await x.f.close().catch(() => {}); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); }
 }
 const decide = (x: X, v: any, more: object): Promise<any> => x.g.decide({ act: "move", gateId: v.gateId, key: x.n(), briefRef: v.briefRef, stateVersion: v.stateVersion, ...more });
 const moves = async (store: string): Promise<any[]> => (await showRecord(store)).filter((e) => e.type === "gate.settled").map((e) => ({ gate: e.subject, ...(e.data as object) }));
