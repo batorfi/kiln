@@ -1,6 +1,6 @@
 # Screens for r69: a live view into each step
 
-For review by human@batorfi, with the [specification](../spec.md). Ten drawings with KILN's own stylesheet. Names and numbers are invented. `./render.sh` makes the pictures again.
+Approved by human@batorfi on 2026-12-29, with the [specification](../spec.md). Ten drawings with KILN's own stylesheet. Names and numbers are invented. `./render.sh` makes the pictures again.
 
 | Screen | What it shows | Requirements |
 |---|---|---|

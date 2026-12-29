@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-29
 
-**Status**: draft, for review by human@batorfi, with the designs in [`design/`](./design/README.md)
+**Status**: approved by human@batorfi on 2026-12-29, with the designs in [`design/`](./design/README.md)
 
 **Input**: Roadmap row r69, "A live view into each step", asked for by human@batorfi on 2026-12-29 during the first real feature: "it would be nice to peek into what is going on insite each gate's internal activitis like a live view", and "make it part of the release". It depends on r36 and r63, which are done. The release r32 waits for it.
 
@@ -215,4 +215,4 @@ The researcher reads a restricted page on this machine. The view says "read a re
 - **Only steps of a feature.** Questions to the knowledge base, research on the bench, spikes and the first roadmap have pages of their own. They may follow.
 - **No new model, service or program** is needed, and nothing leaves the machine that does not leave it today.
 - **A trial with a real model** shows whether the accounts of thinking help. It is asked for before it is made, with its cost.
-- **For the product requirements** this is new. Proposed: "OBS-7 (Should): **A live view into each step.** A person watches what a running step reads, writes, changes and runs, is warned before a limit, says a word to it and sees when it was read, or stops it. Judges can be watched, and their words are read after they have decided. It asks nothing of a model. The text stays on this machine for as long as a person has set."
+- **For the product requirements** this is new. Approved with this specification: "OBS-7 (Should): **A live view into each step.** A person watches what a running step reads, writes, changes and runs, is warned before a limit, says a word to it and sees when it was read, or stops it. Judges can be watched, and their words are read after they have decided. It asks nothing of a model. The text stays on this machine for as long as a person has set."

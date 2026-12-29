@@ -32,4 +32,4 @@
 ## Notes
 
 - "What is there today" names pages and limits of KILN, because the three gaps cannot be told without them.
-- For the person to decide with the specification: a judge's words wait until it has decided (FR-015), a judge can be stopped (User Story 4), 14 days (FR-017), and OBS-7.
+- Approved by the person on 2026-12-29 with the specification: a judge's words wait until it has decided (FR-015), a judge can be stopped (User Story 4), 14 days (FR-017), and OBS-7.
