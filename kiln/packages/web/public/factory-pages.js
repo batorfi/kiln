@@ -53,7 +53,7 @@
       var body = [n ? d.features.map(function (x) { return one(x, n === 1); }) : card("What comes next", [h("p", {}, "A feature begins when you approve it at the Roadmap gate."), h("p", {}, a(to("roadmap"), "Look at the roadmap"), " · ", a("/needs", "What waits for you"))]),
         d.over.length ? card("Finished before", [h("ul", { cls: "plain-list" }, d.over.map(function (o) { return h("li", {}, a(featureAt(o.feature), o.name), h("p", { cls: "meta" }, o.now + (o.ended ? " · " + kit.clock(o.ended) : ""))); })), h("p", {}, a("/records#factory=" + encodeURIComponent(kiln.factory), "All " + d.all + " features"))]) : null];
       if (!begun) { begun = true; top.append.apply(top, head); host.append.apply(host, body.flat().filter(Boolean)); kit.place([top, told, host, calm, prefs]); notify(prefs); focus(calm); } else { kit.refresh(top, head); kit.refresh(host, body); document.title = "KILN — " + title; }
-      if (built) built.watch(d.features, function () { return read(); });
+      if (built) built.watch(d.features, soon); // not `read`: nothing is taken from under a hand that chooses or writes
     }
     var read = function () { return kiln.get("/now").then(draw).then(function () { focus(calm); }); }; soon = kit.live(read); again = read; kiln.again(read);
     read().then(function () { kiln.follow("/events", { snapshot: soon, message: function (e) { if (e.notifyWorthy) told.replaceChildren(h("div", { cls: "standing", role: "status" }, h("p", {}, h("strong", {}, "A gate came to you."), " ", a(gateAt(e.subject), "Open the brief")))); soon(); } }); }, failed("Now"));
