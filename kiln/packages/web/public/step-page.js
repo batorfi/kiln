@@ -9,12 +9,14 @@
   var replies = function (n) { return many(n, "reply", "replies"); };
 
   // ── how one thing looks ──
-  /** A text that a model wrote. Of its marks only titles are shown, so nothing in it can look like a part of KILN. */
-  function written(text, live) { return h("div", { cls: "written" + (live ? " written--live" : "") }, text.trim().split(/\n\s*\n/).map(function (p) { var t = /^#{1,6}\s+([^\n]+)\n?([\s\S]*)$/.exec(p.trim()); return t ? [h("p", { cls: "written__title" }, t[1]), t[2].trim() ? h("p", {}, t[2].trim()) : null] : h("p", {}, p); })); }
+  /** Names and strong words inside a line. */
+  function marked(t) { return t.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/).map(function (x) { return /^`[^`]+`$/.test(x) ? code(x.slice(1, -1)) : /^\*\*[^*]+\*\*$/.test(x) ? h("strong", {}, x.slice(2, -2)) : x; }); }
+  /** A text that a model wrote. Of its marks only titles, names and strong words are shown, so nothing in it can look like a part of KILN. */
+  function written(text, live) { return h("div", { cls: "written" + (live ? " written--live" : "") }, text.trim().split(/\n\s*\n/).map(function (p) { var t = /^#{1,6}\s+([^\n]+)\n?([\s\S]*)$/.exec(p.trim()) || /^\*\*([^*\n]+)\*\*[ \t]*(?:\n([\s\S]*))?$/.exec(p.trim()); return t ? [h("p", { cls: "written__title" }, marked(t[1])), (t[2] || "").trim() ? h("p", {}, marked(t[2].trim())) : null] : h("p", {}, marked(p)); })); }
   function lines(rows, label) { return h("pre", { cls: "lines", tabindex: "0", "aria-label": label }, rows.map(function (r) { return h("span", { cls: r.is }, (r.is === "new" ? "+ " : r.is === "gone" ? "- " : "  ") + r.text); })); }
   var plain = function (text, label) { return h("pre", { cls: "lines", tabindex: "0", "aria-label": label }, text.replace(/\n+$/, "").split("\n").map(function (t) { return h("span", {}, t); })); };
   var more = function (words, what, open, cls) { return h("details", { open: Boolean(open), cls: cls }, h("summary", {}, words), what); };
-  var thinks = function (text) { return [h("p", { cls: "thought" }, text), h("p", { cls: "meta" }, "The model’s own account. KILN has not checked it.")]; };
+  var thinks = function (text) { return [h("div", { cls: "thought" }, Array.from(written(text).childNodes)), h("p", { cls: "meta" }, "The model’s own account. KILN has not checked it.")]; };
   /** An entry of the course: its sign, one sentence, what more there is to see, and its kind for the choice above. */
   function entry(o) { return { at: o.at, kind: o.kind || null, say: o.say, el: h("li", { cls: o.look ? "course__" + o.look : null }, h("span", { cls: "course__sign", "aria-hidden": "true" }, o.sign), h("div", { cls: "course__what" }, o.what), h("time", {}), h("div", { cls: "course__more" }, o.more || null)) }; }
   var withoutKey = function (l, text) { return l.left && text.indexOf(LEFT) < 0 ? h("p", { cls: "meta" }, "Something in it is not shown here, because it looks like a key.") : null; };
@@ -65,7 +67,7 @@
     function now() {
       var n = v.works ? v.now : null, box = null; if (!n) { if (live) { live.remove(); live = null; liveIs = ""; } return; }
       var what, below = null, is = n.does, close = Date.now() - n.since > 5000;
-      if (n.does === "waits") { what = h("strong", {}, "Waits"); below = h("p", {}, n.for === "person" ? ["for your yes to a command. ", a(to(""), "Look at it")] : n.for === "money" ? "The money of the feature is used up. You can raise the limit beside this." : n.for === "host" ? "for the host of its model, which is busy. KILN asks again by itself." : "for its turn: another step uses the model."); }
+      if (n.does === "waits") { what = h("strong", {}, "Waits"); below = h("p", {}, n.for === "person" ? ["for your yes to a command. ", a(to(""), "Look at it")] : n.for === "money" ? "The money of the feature is used up. You can raise the limit beside this." : n.for === "host" ? "for the host of its model, which is busy. KILN asks again by itself" + (n.again > Date.now() ? ", in " + span(n.again - Date.now()) : "") + "." : "for its turn: another step uses the model."); }
       else if (n.does === "judges") { what = h("strong", {}, "Judges"); below = h("p", { cls: "meta" }, "Its words are shown once it has decided. Until then nobody reads them, so that nobody leans on it."); }
       else if (n.does === "runs") { var t = output.replace(/\n+$/, "").split("\n").slice(-14).join("\n"); is += n.path + t; what = [h("strong", {}, "KILN runs "), code(n.path || ""), " ", meta("shut in: only this copy, and no network that you did not allow")]; below = t ? plain(t, "Its output just now") : null; }
       else if (restricted || v.quiet) { is += n.words; what = [h("strong", {}, n.does === "thinks" ? "Thinks" : "Writes"), n.path ? [" ", code(n.path)] : null, n.words ? [" ", meta(many(n.words, "word") + " so far")] : null]; below = h("p", { cls: "meta" }, "It has read something restricted, so its words are not shown live. You read the document at the gate."); }
@@ -106,7 +108,7 @@
     function used() {
       var l = v.limits; part(side.used, "used", v.works ? [l.replies, l.time && [Math.floor(l.time.used / 1000), l.time.near], l.tokens, l.money] : null, function () {
         if (!v.works || !(l.replies || l.money)) return null; return card("Used so far", [l.replies ? bar("Replies", l.replies, l.replies.used + " of " + l.replies.most) : null, l.time ? bar("Time of this reply", l.time, span(l.time.used) + " of " + span(l.time.most)) : null, l.tokens && l.tokens.used ? bar("Length of this reply", l.tokens, "about " + l.tokens.used.toLocaleString() + " of " + l.tokens.most.toLocaleString() + " tokens") : null, l.money ? bar("Money of the feature", l.money, kit.usd(l.money.used) + " of " + kit.usd(l.money.most)) : null,
-          note(l.replies && l.replies.near ? "At " + l.replies.most + " replies it stops, and you are asked how it goes on. " + (v.judge ? "" : "It was told how many are left. ") : l.time && l.time.near ? "When the time is over, the reply is broken off. " : "", "Watching costs nothing. No model is asked for it.")]);
+          note(l.replies && l.replies.near ? "At " + l.replies.most + " replies it stops, and you are asked how it goes on. " + (v.judge ? "" : "It was told how many are left. ") : l.time && l.time.near ? "When the time is over, the reply is broken off. " : "", (l.money && l.money.open >= 0.01 ? "Of the money " + kit.usd(l.money.open) + " are held back for the reply under way: that is the most it can cost. " : "") + "Watching costs nothing. No model is asked for it.")]);
       });
       var m = v.limits.money, near = m && (m.near || m.stopped) && v.running !== false; part(side.money, "money", near ? m.most : null, function () {
         if (!near) return null; var key = kit.newKey(), box = h("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", "data-key": "limit", value: (Math.ceil(m.most * 150) / 100).toFixed(2) });
@@ -159,7 +161,7 @@
     function head() {
       var g = v.gate, look = v.works ? v.now && v.now.does === "waits" ? ["wait", "●", "Waits"] : ["info", "ⓘ", v.judge ? "KILN judges" : v.now && v.now.does === "runs" ? "KILN runs it" : g && g.key === "5-checkpoint" ? "KILN builds" : "KILN works"] : v.state === "done" ? ["neutral", "–", "Finished"] : v.stoppedBy ? ["danger", "!", "Stopped"] : v.state === "failed" ? ["danger", "!", "It failed"] : ["neutral", "–", "Not working"];
       var when = v.began ? v.works || !v.ended ? "since " + kit.when(v.began) : new Date(v.began).toLocaleDateString([], { day: "numeric", month: "long" }) + ", " + hour(v.began) + " to " + hour(v.ended) : null;
-      part(top, "top", [v.what, g, look, when, v.model, v.place, of.called()], function () { var x = kit.header([a("/", "Factories"), of.factory(), a(of.featureAt(v.feature), v.featureName)], big(v.what), [g ? "For the " + g.name + " gate" + (g.round ? ", round " + g.round : "") : null, when, [v.kiln ? "KILN itself" : v.model, v.place].filter(Boolean).join(", ")].filter(Boolean).join(" · "), [kit.pill(look[0], look[1], look[2]), of.feed()]); x.querySelector("h1").setAttribute("data-key", "title"); return x; });
+      part(top, "top", [v.what, g, look, when, v.model, v.place, of.called()], function () { var x = kit.header([a("/", "Factories"), of.factory(), a(of.featureAt(v.feature), v.featureName)], big(v.what), [g ? "For the " + g.name + " gate" + (g.round ? ", round " + g.round : "") : null, when, [v.kiln ? "KILN itself" : v.role ? big(v.role) : null, v.kiln ? null : v.model, v.place].filter(Boolean).join(", ")].filter(Boolean).join(" · "), [kit.pill(look[0], look[1], look[2]), of.feed()]); x.querySelector("h1").setAttribute("data-key", "title"); return x; });
       title.textContent = v.works ? "What it does" : "What it did"; document.title = "KILN — " + big(v.what);
     }
     function lost() {

@@ -34,6 +34,12 @@ test("a command that KILN runs for a task stands in the course of that task, whi
     const all = await x.units(), v = (await x.view(all.find((u) => u.label === "workers:6-review:T002")!.unit))!; assert.equal(v.works, false); assert.equal(v.now, null); assert.ok(v.course.lines.some((l) => l.k === "ran" && l.exit === 0)); assert.deepEqual(v.course.lines.map((l) => l.k).filter((k) => k !== "wait" && k !== "said"), ["begin", "end", "run", "ran"]);
   }, async (x) => { const unit = await until(async () => { const u = await x.working(); return u.length === 1 && n === 3 ? u[0] : null; }), v = await until(async () => { const y = await x.view(unit); return y?.now?.does === "runs" ? y : null; }); assert.equal(v.state, "done"); assert.deepEqual([v.works, v.canStop, v.canSay], [true, true, false]); assert.equal(v.now!.path, "npm test"); go(); });
 });
+test("a step whose model's host is busy says when it asks again", async () => {
+  let seen = false; await shop({ hangs: (r, n) => r === "worker" && n === 1 && !seen }, async () => {}, async (x, f) => {
+    const unit = await until(async () => (await x.units()).find((u) => u.label === "workers:6-review:T001" && u.state === "runs")?.unit), had = await until(async () => { const y = await x.view(unit); return y?.now ? y : null; }), at = had.now!.since + 1000;
+    makeCourses(x.hostDir, { now: () => at }).note({ factory: "shop", feature: "retry", unit }, { k: "wait", for: "host", ms: 120_000 }); const n = (await x.view(unit))!.now!; assert.deepEqual([n.does, n.for, n.since, n.again], ["waits", "host", at, at + 120_000]); seen = true; await f.stopUnit(unit, ME);
+  });
+});
 test("a judge: that it judges, and none of its words before it has decided; all of them after", async () => {
   let judge = 0, free: () => void = () => {}; const wait = new Promise<void>((r) => (free = r));
   await shop({ hangs: (r) => r === "code-reviewer" && judge++ === 0 }, async (x) => { const all = (await x.units()).filter((u) => u.label.startsWith("judge:6-review") || u.label.startsWith("review:6-review")); const v = (await x.view(all.at(-1)!.unit))!; assert.equal(v.judge, true); assert.equal(JSON.stringify(v).includes("half a thought"), false, "it was stopped, so it never decided"); assert.equal(v.course.held, true); free(); await wait; }, async (x, f) => {

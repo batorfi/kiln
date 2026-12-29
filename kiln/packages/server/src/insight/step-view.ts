@@ -20,7 +20,7 @@ const used = (n: number, most: number): Used => ({ used: n, most, near: most > 0
 interface Sum {
   begun: number | null; label: string | null; role: string | null; model: string | null; judge: boolean; decided: boolean; end: { at: number; how: string } | null;
   ask: { at: number; n: number; most: number; ms: number; tokens: number | null } | null; replies: number; letters: number; quiet: boolean;
-  waits: { for: string; at: number } | null; read: Set<string>; reads: number; searches: number; changes: Set<string>; found: Set<string>; runs: { text: string; at: number } | null; ran: { text: string; exit: number | null; at: number } | null;
+  waits: { for: string; at: number; ms?: number } | null; read: Set<string>; reads: number; searches: number; changes: Set<string>; found: Set<string>; runs: { text: string; at: number } | null; ran: { text: string; exit: number | null; at: number } | null;
   /** What it writes just now: into which file, and the last words of it. */ says: { does: "thinks" | "writes" | "says"; path: string | null; tail: string; words: number; at: number } | null; last: number;
 }
 const fresh = (): Sum => ({ begun: null, label: null, role: null, model: null, judge: false, decided: false, end: null, ask: null, replies: 0, letters: 0, quiet: false, waits: null, read: new Set(), reads: 0, searches: 0, changes: new Set(), found: new Set(), runs: null, ran: null, says: null, last: 0 });
@@ -29,7 +29,7 @@ function add(s: Sum, l: Kept): void {
   s.last = l.at; const says = (does: "thinks" | "writes" | "says", path: string | null, text: string, words = wordsIn(text)): void => { s.waits = null; const same = s.says?.does === does && s.says.path === path; s.says = { does, path, tail: ((same ? s.says!.tail : "") + text).slice(-TAIL), words: (same ? s.says!.words : 0) + words, at: same ? s.says!.at : l.at }; };
   switch (l.k) {
     case "begin": Object.assign(s, { label: l.label, role: l.role, model: l.model, judge: l.judge, end: null, waits: null, says: null, runs: null }); s.begun ??= l.at; break;
-    case "wait": s.waits = { for: l.for, at: l.at }; s.says = null; break;
+    case "wait": s.waits = { for: l.for, at: l.at, ...(l.ms ? { ms: l.ms } : {}) }; s.says = null; break;
     case "ask": s.ask = { at: l.at, n: l.n, most: l.most, ms: l.ms, tokens: l.tokens }; s.letters = 0; s.waits = null; s.says = null; break;
     case "think": case "text": s.letters += l.add.length; says(l.k === "think" ? "thinks" : "says", null, l.add); break;
     case "file": s.letters += l.add.length; says("writes", l.path, l.add); break;
@@ -66,7 +66,7 @@ export interface StepView {
   role: string | null; /** "kiln": KILN itself, and no model. */ kiln: boolean; model: string | null; place: string | null; judge: boolean; decided: boolean;
   state: StepLine["state"]; reason: string | null; stoppedBy: string | null; began: number | null; ended: number | null; again: number; given: { kind: string; name: string; version?: number }[];
   tries: { unit: number; state: StepLine["state"]; reason: string | null; now: boolean }[]; limits: Limits; words: Word[]; canSay: boolean; canStop: boolean;
-  /** What it does just now, for a line. Never a judge's words. */ now: { does: string; path: string | null; since: number; tail: string; words: number; for?: string } | null;
+  /** What it does just now, for a line. Never a judge's words. */ now: { does: string; path: string | null; since: number; tail: string; words: number; for?: string; /** When it asks again. */ again?: number } | null;
   numbers: { replies: number; read: number; searches: number; changed: number; notOpened: string[]; usd: number; usdAll: number };
   /** It has read something restricted, so its words are not shown while it works. */ quiet: boolean; /** What a judge found, once it has decided. */ findings: string[];
   /** Something works for it just now: the step, or a command that KILN runs for it. */ works: boolean;
@@ -95,7 +95,7 @@ export async function stepView(q: StepAsked): Promise<StepView | null> {
     replies: sum?.ask ? used(runs ? sum.ask.n : Math.max(sum.replies, sum.ask.n), sum.ask.most) : null, time: asks ? { ...used(now - asks.at, asks.ms), since: asks.at } : null, tokens: asks?.tokens ? used(Math.round(sum!.letters / 4), asks.tokens) : null,
     money: spend?.limitUsd === undefined ? null : { ...used(Math.round(spent * 1e6) / 1e6, spend.limitUsd), open: Math.round(open * 1e6) / 1e6, stopped: Boolean(spend.stopped) },
   };
-  const says = sum?.says, closed = judge && !decided, doing: StepView["now"] = !runs || !sum ? null : sum.runs ? { does: "runs", path: sum.runs.text, since: sum.runs.at, tail: "", words: 0 } : sum.waits ? { does: "waits", for: sum.waits.for, path: null, since: sum.waits.at, tail: "", words: 0 } : closed ? (asks ? { does: "judges", path: null, since: asks.at, tail: "", words: 0 } : null) : says ? { does: says.does, path: says.path, since: says.at, tail: says.tail, words: says.words } : asks ? { does: "thinks", path: null, since: asks.at, tail: "", words: 0 } : null;
+  const says = sum?.says, closed = judge && !decided, doing: StepView["now"] = !runs || !sum ? null : sum.runs ? { does: "runs", path: sum.runs.text, since: sum.runs.at, tail: "", words: 0 } : sum.waits ? { does: "waits", for: sum.waits.for, path: null, since: sum.waits.at, tail: "", words: 0, ...(sum.waits.ms ? { again: sum.waits.at + sum.waits.ms } : {}) } : closed ? (asks ? { does: "judges", path: null, since: asks.at, tail: "", words: 0 } : null) : says ? { does: says.does, path: says.path, since: says.at, tail: says.tail, words: says.words } : asks ? { does: "thinks", path: null, since: asks.at, tail: "", words: 0 } : null;
   const words = (steered?.entries ?? []).map((e, entry): Word => ({ entry, text: e.text, by: whoIs(e.by, q.me), at: e.at, readAt: e.readAt ?? null, reply: e.reply ?? null, state: e.readAt !== undefined ? "read" : ended === null ? "waits" : "not read" }));
   const course: CoursePart = q.brief ? { lines: [], next: 0, more: false, held: closed, state: sum ? "there" : "none", until: null } : courseOf(q.hostDir, { factory: q.factory, feature: q.feature, unit: q.unit, judge, decided, ended, ...(q.after === undefined ? {} : { after: q.after }), now });
   return {

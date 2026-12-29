@@ -49,7 +49,7 @@ export function linesOf(v: StepView, lines: readonly Kept[], o: TextAsked = {}, 
 /** What it does just now, in one line. */
 export function nowLine(v: StepView, now: number): string {
   const n = v.now; if (!n) return v.works ? "● works" : ""; const since = `for ${clocked(now - n.since)}`;
-  if (n.does === "waits") return n.for === "person" ? "… waits for your yes to a command: kiln now" : n.for === "money" ? "… waits: the money of the feature is used up" : n.for === "host" ? `… waits for the model's host   ${since}` : `… waits for its turn at the model   ${since}`;
+  if (n.does === "waits") return n.for === "person" ? "… waits for your yes to a command: kiln now" : n.for === "money" ? "… waits: the money of the feature is used up" : n.for === "host" ? `… waits for the model's host   ${since}${n.again !== undefined && n.again > now ? `, asks again in ${clocked(n.again - now)}` : ""}` : `… waits for its turn at the model   ${since}`;
   return n.does === "judges" ? `● judges    ${since}   its words come once it has decided` : n.does === "runs" ? `● runs      ${named(n.path ?? "", 120)}   ${since}` : n.does === "writes" ? `● writes    ${named(n.path ?? "", 120)}   ${n.words > 0 ? `${many(n.words, "word")}   ` : ""}${since}` : n.does === "says" ? `● says      ${named(n.tail.replace(/\s+/g, " ").slice(-90), 90)}   ${since}` : `● thinks    ${since}`;
 }
 /** What is used of its limits. From four fifths on a "!" stands before it. */
