@@ -30,3 +30,4 @@ body[data-away] .course__now .course__sign::after { animation: none; } @media (p
 @media (max-width: 480px) { .written { padding: var(--space-3); } }
 /* nothing to show of it: what stands beside it comes to the left */ .wide:has(> .stack:first-child > .card[hidden]) > .stack:first-child { display: none; }
 /* the limits, the words and the stop stay in sight beside a long course */ @media (min-width: 1101px) { .beside { position: sticky; top: var(--space-4); max-height: calc(100vh - 2 * var(--space-4)); overflow-y: auto; } }
+/* the sentences of a document are read, not scrolled along */ .lines--prose span { white-space: pre-wrap; width: auto; overflow-wrap: anywhere; padding-left: calc(var(--space-4) + 2ch); text-indent: -2ch; }
