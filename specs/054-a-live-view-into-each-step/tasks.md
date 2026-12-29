@@ -67,7 +67,7 @@ description: "Task list for a live view into each step (r69)"
 - [x] T032 Killed at any moment, `server/tests/course-kill.proof.test.ts` (SC-009).
 - [x] T033 Measured with `cli/tests/tools/watch-times.ts` (SC-002, SC-004).
 - [x] T034 A review for security: marked sentences and a made-up key in every place (SC-005), text that looks like a page, paths in names.
-- [ ] T035 The whole suite and the crash tests against `main`.
+- [x] T035 The whole suite and the crash tests against `main`.
 - [x] T036 The README and `notes.md` with what was found.
 - [ ] T037 After a yes: one small feature with real models.
 - [ ] T038 With people: SC-008.

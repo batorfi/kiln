@@ -37,3 +37,7 @@ What came out while it was built.
 - **Known and accepted**: KILN's scan for keys elsewhere, for example in its settings files, still knows only the forms it knew. It was not changed here.
 - **Known and accepted**: what a command prints is looked through for keys, but KILN cannot know whether a test prints a restricted page.
 - What a step writes is put on the page as text and never as a page. In the terminal, signs that move the cursor are taken out.
+
+## The whole suite and the crash tests
+
+2026-12-29: 2,256 tests. Besides the 13 failures that `main` has too there were four. Two were faults of this row and are put right: the step page did not load the part that opens files, and a test had lost its imports. Two failed under load while a scratch folder was cleared away, and pass alone. All 186 crash tests pass.
