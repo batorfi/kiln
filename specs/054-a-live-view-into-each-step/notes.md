@@ -40,7 +40,9 @@ What came out while it was built.
 
 ## The whole suite and the crash tests
 
-2026-12-29: 2,256 tests. Besides the 13 failures that `main` has too there were four. Two were faults of this row and are put right: the step page did not load the part that opens files, and a test had lost its imports. Two failed under load while a scratch folder was cleared away, and pass alone. All 186 crash tests pass.
+2026-12-29: 3,849 tests, before the trial. Besides the 13 failures that `main` has too there were four. Two were faults of this row and are put right: the step page did not load the part that opens files, and a test had lost its imports. Two failed under load while a scratch folder was cleared away, and pass alone. All 186 crash tests pass.
+
+After the trial and its fixes, again: 3,852 tests, and only failures that `main` has too. All 186 crash tests pass.
 
 ## The trial with real models
 
