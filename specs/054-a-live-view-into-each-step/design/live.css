@@ -1,0 +1,25 @@
+/* r69 design study: the course of a step, and what stands beside it. Every value is a design-system token. */
+.course { list-style: none; margin: 0; padding: 0; }
+.course > li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--space-2) var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--color-border-default); }
+.course > li:first-child { border-top: 0; }
+.course > li > b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--color-surface-sunken); color: var(--color-text-secondary); font: 600 .74rem/1 var(--font-sans); }
+.course > li > time { color: var(--color-text-muted); font-size: .8rem; white-space: nowrap; }
+.course .body { grid-column: 2 / -1; min-width: 0; }
+.course .now > b { background: var(--color-status-info-bg); color: var(--color-status-info-fg); position: relative; }
+.course .now > b::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--color-status-info-fg); border-right-color: transparent; animation: turn 1.6s linear infinite; }
+.course .bad > b { background: var(--color-status-danger-bg); color: var(--color-status-danger-fg); } .course .good > b { background: var(--color-status-ok-bg); color: var(--color-status-ok-fg); }
+.course .me > b { background: var(--color-action-primary); color: var(--color-text-on-accent); } .course .warn > b { background: var(--color-status-wait-bg); color: var(--color-status-wait-fg); }
+.course p { margin: 0; } .course .meta { color: var(--color-text-muted); font-size: .84rem; }
+@media (prefers-reduced-motion: reduce) { .course .now > b::after { animation: none; } }
+.paper { background: var(--color-surface-sunken); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); line-height: 1.6; } .paper h3 { margin: 0 0 var(--space-2); font-size: 1rem; } .paper p + p, .paper p + h3 { margin-top: var(--space-3); }
+.caret { display: inline-block; width: 8px; height: 1.05em; vertical-align: -.18em; background: var(--color-status-info-fg); }
+.lines { margin: 0; font: .8rem/1.6 var(--font-mono); background: var(--color-surface-sunken); border-radius: var(--radius-md); padding: var(--space-3) 0; overflow-x: auto; }
+.lines span { display: block; padding: 0 var(--space-4); white-space: pre; } .lines .new { background: var(--color-status-ok-bg); color: var(--color-status-ok-fg); } .lines .gone { background: var(--color-status-danger-bg); color: var(--color-status-danger-fg); }
+.used { margin: 0 0 var(--space-4); } .used:last-child { margin-bottom: 0; } .used p { display: flex; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-1); font-size: .9rem; } .used p span:last-child { font-variant-numeric: tabular-nums; }
+.used div { height: 8px; border-radius: 4px; background: var(--color-border-default); overflow: hidden; } .used i { display: block; height: 100%; background: var(--color-chart-1); } .used.near i { background: var(--color-status-wait-fg); } .used.near p { color: var(--color-status-wait-fg); font-weight: 600; }
+.w20 { width: 20%; } .w34 { width: 34%; } .w41 { width: 41%; } .w46 { width: 46%; } .w62 { width: 62%; } .w80 { width: 80%; } .w100 { width: 100%; }
+.follow { position: sticky; bottom: var(--space-4); display: flex; justify-content: center; margin-top: var(--space-3); }
+.play { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; } .play input { width: 100%; accent-color: var(--color-action-primary); }
+.state-name { font-weight: 600; margin: 0 0 var(--space-2); } .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); align-items: start; } @media (max-width: 1100px) { .two { grid-template-columns: minmax(0, 1fr); } }
+.think summary { color: var(--color-text-secondary); } .think p { font-style: italic; margin-top: var(--space-2); }
+.standing .row { margin-top: var(--space-3); } .play ~ .row select { font: inherit; padding: var(--space-1) var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface-raised); color: var(--color-text-primary); }
