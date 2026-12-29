@@ -23,6 +23,7 @@ import { KINDS, list, named, rulesOf } from "./policy-words.ts";
 import { privateIn } from "./private-search.ts";
 import { rulesIn } from "./review-port.ts";
 import { installedIn, prepare } from "./spec-kit.ts";
+import { hasInterface } from "#server/setup/artifacts.ts";
 import { listInstalledModels } from "#server/setup/models.ts";
 
 export interface FeatureStartOptions {
@@ -107,7 +108,7 @@ export async function lookAtStart(o: FeatureStartOptions): Promise<StartLook> {
   }
   const proof = await (o.proof ?? proven)().catch((e: Error): Proof => ({ contained: false, got: [e.message] }));
   if (!proof.contained) missing.push(`KILN cannot shut in the commands of a feature on this machine: ${proof.got.join("; ").slice(0, 200)}`);
-  return { roles, missing, who, leaves: [...leaves], main: main && { name: main.name, commit: main.commit }, specKit };
+  return { roles, missing, who, leaves: [...leaves], main: main && { name: main.name, commit: main.commit }, specKit, pages: hasInterface(o.repo) };
 }
 
 /** A file of the copy, never through a link and never from outside. Null: it is not there. */

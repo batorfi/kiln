@@ -238,7 +238,7 @@ npm run kiln -- doctor       # what this machine has, and what is missing
 npm run kiln -- init         # opens setup in the browser; the factory runs until you end it with Ctrl+C
 ```
 
-Setup asks where your models run, makes the factory for a project of yours, and writes a first roadmap with you. It puts the files of Spec Kit on a branch of its own. A feature can begin once they are on the main branch of the project. After that the page **Needs you** says what waits for you, and `npm run kiln -- now` says it in a terminal.
+Setup asks where your models run, makes the factory for a project of yours, and writes a first roadmap with you. It puts the files of Spec Kit on a branch of its own. A feature can begin once they are on the main branch of the project: the first Roadmap gate offers to put them there with one press, and so does `npm run kiln -- factory spec-kit --to-main`. Nothing is sent to a code host by that. After that the page **Needs you** says what waits for you, and `npm run kiln -- now` says it in a terminal.
 
 With models elsewhere a feature costs money. The first real one, a small page with its tests, cost about $7.50. You set the limit of each feature before it begins.
 

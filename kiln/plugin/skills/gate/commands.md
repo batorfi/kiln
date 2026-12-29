@@ -69,7 +69,7 @@ kiln gate approve|reject --looked "SC-004: met"    for a success criterion that 
 kiln gate clarify    KILN looks for what is unclear in a specification, and asks you
 kiln gate look-again    the judge reads the document again, with your own words in it
 kiln gate open  --store <dir> --key <k> --gate <id> --gate-key <g> --flow v1|v2 --brief <file.json> [--by <who>] [--returns-to <target,…>]
-kiln gate move  --store <dir> --gate <id> --key <k> --kind <kind> --by <decider> --brief-ref <hash> --state-version <digest> [--note <text>] [--target <gate|@build|roadmap>] [--admit <file.json>] [--begin <feature>] [--limit <dollars>] [--accept "O1: <why>; O2: <why>"]    (at a factory's Roadmap gate, --begin says which feature begins and --limit the most it may cost)
+kiln gate move  --store <dir> --gate <id> --key <k> --kind <kind> --by <decider> --brief-ref <hash> --state-version <digest> [--note <text>] [--target <gate|@build|roadmap>] [--admit <file.json>] [--begin <feature>] [--shows yes|no] [--limit <dollars>] [--accept "O1: <why>; O2: <why>"]    (at a factory's Roadmap gate, --begin says which feature begins and --limit the most it may cost)
 kiln gate state --store <dir> --gate <id>
 kiln gate brief --store <dir> --gate <id>  (the full ten-part brief, as readable text)
 kiln gate evidence --store <dir> --gate <id> --key <k> --by <actor> --model <model> --workspace <dir>  (request more evidence — additive, costed, policy-bound)

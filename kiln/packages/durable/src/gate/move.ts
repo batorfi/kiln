@@ -17,7 +17,7 @@ import { sentWith } from "./answers.ts";
 import { clarifiedFault, type ClarifyDocData } from "./clarify.ts";
 import { looksAgainst, looksFault } from "../walk/criteria.ts";
 import { acceptsFault, notAccepted, type ObjectionsDocData } from "../walk/objections.ts";
-import { rowStates, whyNotReady } from "../roadmap/ready.ts";
+import { asksPages, rowStates, whyNotReady } from "../roadmap/ready.ts";
 import { stateVersion } from "../walk/full-brief.ts";
 import { readWorkshopConfig, writeFactoryFile } from "#record/config/read.ts";
 import { prepareFactorySettings } from "#record/config/factory-settings.ts";
@@ -138,7 +138,7 @@ async function decide(s: Services, gateId: GateId, key: Key, move: Move, inNameO
     if (cleanClone) return refused("invalid-move", { detail: cleanClone });
     // r63 (FR-001, FR-002): the person says which feature begins, so that it is the one they read; and nothing begins that could not go on
     if (s.work && move.kind === "approve" && !ended?.record && isRoadmapGate(g)) {
-      const row = move.admit?.row, not = row === undefined ? "say which feature begins (admit.row)" : whyNotReady(await rowStates(s), row) ?? ((await s.work.start()).missing.join("; ") || null);
+      const row = move.admit?.row, [rows, start] = await Promise.all([rowStates(s), s.work.start()]), not = row === undefined ? "say which feature begins (admit.row)" : whyNotReady(rows, row) ?? ((start.missing.join("; ") || null) ?? (move.admit!.require === undefined && asksPages(rows.find((r) => r.id === row)?.row, start) ? "say whether it changes what people see (--shows yes, or --shows no). The roadmap names no files for it, and this project has pages" : null));
       if (not) return refused("invalid-move", { detail: `cannot-begin: ${not}` });
     }
     const concepts = await conceptRefusal(s, g, move.kind);

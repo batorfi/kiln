@@ -15,6 +15,7 @@
 // without changing this file's own read/write/approve/commit shape at all.
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
+import { NOT_THE_PRODUCT, PAGE_FILES } from "#contracts/flow/pages.ts";
 
 export interface ConstitutionPrinciple {
   text: string;
@@ -99,10 +100,6 @@ export function settleConstitution(worktreePath: string, origin: "adopted" | "dr
  * module's own read/write/approve/commit shape). */
 export type ArtifactOrigin = "adopted" | "discovered-confirmed" | "drafted";
 
-/** Also a plain page of HTML: the shop of the rehearsal on 2026-12-29 had three plain files in `web/`, and was taken for a product without screens. */
-const FRONTEND_EXTENSIONS = [".tsx", ".jsx", ".vue", ".svelte", ".html"];
-/** Pages in there are written about the product, or made by its tests. */
-const NOT_THE_PRODUCT = new Set(["docs", "doc", "coverage", "test", "tests", "__tests__", "fixtures", "examples"]);
 const FRONTEND_MARKER_DIRS = ["public", "src/components", "components", "app", "pages"];
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".specify"]);
 
@@ -126,7 +123,7 @@ export function hasInterface(repoPath: string): boolean {
       if (e.isDirectory()) {
         if (SKIP_DIRS.has(e.name) || NOT_THE_PRODUCT.has(e.name)) continue;
         if (walk(join(dir, e.name), depth + 1)) return true;
-      } else if (FRONTEND_EXTENSIONS.some((ext) => e.name.endsWith(ext))) {
+      } else if (PAGE_FILES.some((ext) => e.name.endsWith(ext))) {
         return true;
       }
     }

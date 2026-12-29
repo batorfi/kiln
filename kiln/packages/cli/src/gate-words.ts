@@ -176,8 +176,8 @@ export function partsOf(b: any, o: { flow: FlowDefinition; def: GateDefinition; 
 
 const usd = (n: number): string => `$${n.toFixed(2)}`;
 /** The features that could begin now, when there is more than one: each with the question and the parts of the page that are about it. */
-export const choicesOf = (b: Begins, flow: FlowDefinition): { id: string; name: string; n: number; says: string; question: string; parts: Part[] }[] => b.ready.length < 2 || b.missing.length > 0 ? [] : b.ready.map((r, i) => ({
-  id: r.id, name: r.name, n: r.n, question: beginsAsk(r.name), says: [...(i === 0 ? ["the first one that is ready"] : []), r.needs.length > 0 ? `needs ${r.needs.map(t).join(", ")}: done` : "needs nothing", ...(r.serves.length > 0 ? [`serves ${r.serves.map(t).join(", ")}`] : []), ...(r.pinned ? ["pinned"] : [])].join(" · "),
+export const choicesOf = (b: Begins, flow: FlowDefinition): { id: string; name: string; n: number; says: string; question: string; asksPages?: true; parts: Part[] }[] => b.ready.length < 2 || b.missing.length > 0 ? [] : b.ready.map((r, i) => ({
+  id: r.id, name: r.name, n: r.n, question: beginsAsk(r.name), ...(r.asksPages ? { asksPages: true as const } : {}), says: [...(i === 0 ? ["the first one that is ready"] : []), r.needs.length > 0 ? `needs ${r.needs.map(t).join(", ")}: done` : "needs nothing", ...(r.serves.length > 0 ? [`serves ${r.serves.map(t).join(", ")}`] : []), ...(r.pinned ? ["pinned"] : [])].join(" · "),
   parts: beginning(of(b, r), flow).filter((p) => p.n === 2 || p.n === 3),
 }));
 export const beginsAsk = (name: string): string => `Shall KILN build “${name}” next?`;

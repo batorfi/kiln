@@ -436,11 +436,12 @@ export async function gateCommand(sub: string | undefined, args: string[]): Prom
     try { admit = JSON.parse(readFileSync(f.admit, "utf8")); } catch (e) { return usage(`--admit: ${(e as Error).message}`); }
   }
   // r63 (FR-001, FR-050): the two that the Roadmap gate of a factory asks for, without a file
-  if (sub === "move" && (f.begin !== undefined || f.limit !== undefined)) {
-    if (f.kind !== "approve") return usage("--begin and --limit go with --kind approve");
+  if (sub === "move" && (f.begin !== undefined || f.limit !== undefined || f.shows !== undefined)) {
+    if (f.kind !== "approve") return usage("--begin, --shows and --limit go with --kind approve");
     if (admit !== undefined && (typeof admit !== "object" || admit === null || Array.isArray(admit))) return usage("--admit: the file has no settings in it");
     if (f.limit !== undefined && (f.limit.trim() === "" || !Number.isFinite(Number(f.limit)))) return usage("--limit is an amount in dollars");
-    admit = { ...(admit as object | undefined), ...(f.begin !== undefined ? { row: f.begin } : {}), ...(f.limit !== undefined ? { limitUsd: Number(f.limit) } : {}) };
+    if (f.shows !== undefined && !["yes", "no"].includes(f.shows)) return usage("--shows is yes or no");
+    admit = { ...(admit as object | undefined), ...(f.begin !== undefined ? { row: f.begin } : {}), ...(f.shows !== undefined ? { require: f.shows === "yes" ? flowOf(CURRENT_FLOW).gates.filter((g) => g.appliesWhen).map((g) => g.key) : [] } : {}), ...(f.limit !== undefined ? { limitUsd: Number(f.limit) } : {}) };
   }
   let accepts: { n: number; reason: string }[] | undefined;
   if (sub === "move" && f.accept !== undefined) { if (f.kind !== "approve") return usage("--accept goes with --kind approve"); try { accepts = reasonsOf(f.accept.split(/;\s*(?=O\d+\s*:)/)); } catch (e) { return usage(`--accept: ${(e as Error).message}`); } }
