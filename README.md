@@ -4,17 +4,10 @@
 Agents research, design, write, review and verify. Independent judges check the work. <b>People decide at every gate.</b><br>
 Durable, recorded, local by default — one feature at a time, in your own workshop.</p>
 
-> **Status: design final, roadmap admitted, restart starting.** KILN is being rebuilt around a new design: a local **web front door** on
-> **[Pi](https://pi.dev) and Pi Durable**, with gates as durable tasks, an event-based record, a knowledge base per factory,
-> and teams of personal workshops. The concept documents, the PRD and the [constitution](./.specify/memory/constitution.md)
-> (v2.1.0) were **finalized on 2026-10-21** (constitution amended 2026-10-25), with every decision that shapes `kiln-v1` made and
-> [recorded](./docs/concepts/open-decisions.md). The [roadmap](./specs/ROADMAP.md) was **admitted at the Roadmap gate on 2026-10-22**
-> (human@batorfi): 41 rows, r12 next. The implementation starts with r12. Since then, research snapshots of
-> [models](./docs/concepts/model-landscape.md) and [dev machines](./docs/concepts/dev-machines.md) and proposals for
-> [exploring codebases before adoption](./docs/concepts/code-exploration.md),
-> [hybrid deployments](./docs/concepts/hybrid-deployments.md) and [KILN in the Zed editor](./docs/concepts/zed-integration.md)
-> have been added (2026-10-22). What runs today is the
-> **foundation from the first program** (KILN as a Pi extension), which the restart reuses. See
+> **Status: it works from this folder, and is not released yet.** `kiln init` sets up a workshop with a first factory in
+> the browser, and a feature walks all twelve gates to a merged pull request. On 2026-12-29 the first real rehearsal did that
+> from an empty workshop. There is no package to install so far, it is tried on macOS only, and formats can still change.
+> What comes before the release is on the [roadmap](./specs/ROADMAP.md). See [Start KILN](#start-kiln) and
 > [Where things stand](#where-things-stand).
 
 <p align="center"><a href="./docs/concepts/infographic/kiln-at-a-glance.png"><img src="./docs/concepts/infographic/kiln-at-a-glance.png" alt="KILN at a glance — the process, the architecture, the human's role, workshop and team, knowledge, the record, and the main journeys" width="820"></a><br>
@@ -218,16 +211,40 @@ All concept documents live in [`docs/concepts/`](./docs/concepts). Start with th
 | **The design** | **final** (2026-10-21) as concepts: [vision](./docs/concepts/vision.md), [the flow](./docs/concepts/the-flow.md), [the web front door](./docs/concepts/web-front-door.md), [user experience](./docs/concepts/user-experience.md) and companions in [`docs/concepts/`](./docs/concepts); [decisions settled and still open](./docs/concepts/open-decisions.md) |
 | **The product definition** | the [PRD](./docs/prd/kiln-prd.md), **final**: principles, requirements, architecture, what to keep from today's code, milestones |
 | **The law** | the [constitution](./.specify/memory/constitution.md) **v2.1.0**, amended for the restart on 2026-10-21 and for the experience charter on 2026-10-25 — [explained for engineers](./docs/architecture/explainers/kiln-constitution.md) |
-| **The roadmap** | **admitted** at the Roadmap gate on 2026-10-22 by human@batorfi — [the program](./specs/ROADMAP.md) ([what `kiln-v1` delivers](./docs/architecture/explainers/kiln-v1.md)) of 41 feature-sized rows (r12–r52; `kiln-v1` is 26 of them, including the r42 spike, the team space, the explore space and Zed phase 1), `kiln-v1` at r32 — **r12 is the admitted next row** |
+| **The roadmap** | **admitted** at the Roadmap gate on 2026-10-22 by human@batorfi, and changed by decisions since — [the program](./specs/ROADMAP.md) ([what `kiln-v1` delivers](./docs/architecture/explainers/kiln-v1.md)). The release `kiln-v1` is row r32 |
 | **Beyond `kiln-v1`** | [what `kiln-v1.x` adds](./docs/architecture/explainers/kiln-v1x.md); proposals for [exploring codebases before adoption](./docs/concepts/code-exploration.md), [hybrid deployments](./docs/concepts/hybrid-deployments.md) and [KILN in Zed](./docs/concepts/zed-integration.md); research snapshots of [models](./docs/concepts/model-landscape.md), [routers](./docs/concepts/model-routers.md) and [dev machines](./docs/concepts/dev-machines.md) (2026-10) |
-| **The code** | two trees. [`legacy/`](./legacy) is the **first program** (rows r1–r8, KILN as a Pi extension), frozen byte-for-byte and still tested. [`kiln/`](./kiln) is the **restart's codebase**, begun by row r12 (*foundations reset*): the PRD's package layout, the flow and the judge roster as versioned data (v1 the first program's rail, v2 the twelve-gate flow), the record validators, the pure affinity logic, and `kiln check` — which proves the source makes no network call, respects its package boundaries, leaves `legacy/` untouched, that the standard flow's data is valid (r14) and that the event catalog and the first program's replayed walks hold (r15). The durable core and **the record** (every state change an event; the factory-log and the feature archive built from it) are in; the workers and the web front door are later rows |
+| **The code** | two trees. [`legacy/`](./legacy) is the **first program** (rows r1–r8, KILN as a Pi extension), frozen byte-for-byte and still tested. [`kiln/`](./kiln) is the **restart's codebase**, begun by row r12 and in use: the web front door and the `kiln` command, factories that keep their place through a crash, the twelve gates with their judges, the record, the knowledge base, the bench, the explore space, the team space, and the plugins for Zed and Claude Code. `kiln check` proves its rules: no call to the network from where none is allowed, the borders between packages, an untouched `legacy/`, and a valid flow |
 
 The first program's roadmap and decision log are archived in
 [`specs/archive/`](./specs/archive/ROADMAP-2026-09-kiln-on-pi.md).
 
-## Try the foundation
+## Start KILN
 
-The new KILN is not built yet. You can run and inspect the foundation the restart builds on: the new codebase's tests and checks, and the first program it keeps.
+**You need**
+
+- **macOS.** Linux has the parts that shut in a feature's commands, and nobody has tried the whole there yet.
+- **[Git](https://git-scm.com/downloads)** and **Node.js `^22.19.0 || >=24.1.0`**.
+- **[Spec Kit](https://github.com/github/spec-kit)**: `uv tool install specify-cli`. A factory writes its specifications with it.
+- **Models**: [Ollama](https://ollama.com/download) for models on this machine, or a key for OpenRouter in `OPENROUTER_API_KEY`, or both.
+- *For pull requests:* the [GitHub program](https://cli.github.com), signed in.
+
+**Then**
+
+```bash
+git clone https://github.com/batorfi/kiln.git
+cd kiln/kiln
+npm ci                       # once
+npm run kiln -- doctor       # what this machine has, and what is missing
+npm run kiln -- init         # opens setup in the browser; the factory runs until you end it with Ctrl+C
+```
+
+Setup asks where your models run, makes the factory for a project of yours, and writes a first roadmap with you. It puts the files of Spec Kit on a branch of its own. A feature can begin once they are on the main branch of the project. After that the page **Needs you** says what waits for you, and `npm run kiln -- now` says it in a terminal.
+
+With models elsewhere a feature costs money. The first real one, a small page with its tests, cost about $7.50. You set the limit of each feature before it begins.
+
+## Work on KILN itself
+
+The tests and checks of the codebase, and the first program it keeps.
 
 **Requirements**
 
