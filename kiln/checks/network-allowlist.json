@@ -187,6 +187,11 @@
       "path": "packages/bench/src/spike/contained.ts",
       "reason": "r63 (FR-034): shuts the network for commands that run code of a model. `node:net` and `node:child_process` are there to try to get out itself: servers of its own on this machine, and one address that is reserved for documentation, tried from inside the containment.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/cli/src/settled.ts",
+      "reason": "r32 (FR-005, FR-007): `chmod` for the folder of a version, so that nobody writes into it, and `ps`, to see whether a version still runs before it is removed. Two programs of the system, without a shell and with paths of KILN's own folder. No URL in the file.",
+      "loopbackOnly": true
     }
   ]
 }

@@ -45,5 +45,5 @@ test("every place is a page that is built, whose script asks for that path and d
 });
 test("every page that has an address is built, and only three kinds of command have no place", () => {
   assert.deepEqual([...Object.entries(WORKSHOP_PAGES), ...Object.entries(FACTORY_PAGES)].filter(([, p]) => !p.file).map(([at]) => at), []);
-  assert.deepEqual([...new Set(Object.values(PLACES).flatMap((p) => ("none" in p ? [p.none] : [])))].sort(), ["for scripts", "repairs the record", "starts KILN"]);
+  assert.deepEqual([...new Set(Object.values(PLACES).flatMap((p) => ("none" in p ? [p.none] : [])))].sort(), ["for scripts", "removes KILN", "repairs the record", "starts KILN"]);
 });

@@ -29,9 +29,9 @@ description: "Task list for the release of KILN (r32)"
 
 **Goal**: one line, and `kiln` works. **Independent test**: `kiln/release/tests/install.test.ts`.
 
-- [ ] T007 [US1] Tests, then `kiln/release/install.sh` and `launcher.sh`: what it says, what is missing, the checksum, another system, a `kiln` of somebody else, a terminal that does not know the folder (FR-001 to FR-004, FR-006).
-- [ ] T008 [US1] Broken off at each step, and run again (FR-005, SC-005).
-- [ ] T009 [US1] `kiln uninstall` in `cli/src/update-commands.ts` (FR-007).
+- [x] T007 [US1] Tests, then `kiln/release/install.sh` and `launcher.sh`: what it says, what is missing, the checksum, another system, a `kiln` of somebody else, a terminal that does not know the folder (FR-001 to FR-004, FR-006).
+- [x] T008 [US1] Broken off at each step, and run again (FR-005, SC-005).
+- [x] T009 [US1] `kiln uninstall` in `cli/src/update-commands.ts` (FR-007).
 
 ## Phase 4: A new version (part D, US4)
 

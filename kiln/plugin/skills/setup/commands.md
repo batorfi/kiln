@@ -8,6 +8,7 @@ Made from KILN's own list. Not written by hand: `node cli/tests/tools/gen-skills
 | `kiln init` | sets KILN up | in a terminal of the person |
 | `kiln owner` | starts one factory, and runs until it is ended | in a terminal of the person |
 | `kiln workshop start` | starts the workshop with all its factories, and runs until it is ended | in a terminal of the person |
+| `kiln uninstall` | removes the program KILN. The settings, factories and knowledge stay | **prepared**, the person confirms |
 | `kiln mcp` | answers another agent, by the permission of that agent | reads |
 | `kiln workshop list` | the factories of this workshop | reads |
 | `kiln workshop register` | takes the factory --name into the workshop | **prepared**, the person confirms |
@@ -56,6 +57,7 @@ kiln skeleton init --store <dir> --config-dir <dir> --by <person> [--out <walk-i
 kiln skeleton verify --store <dir> --host-dir <dir> [--factory-id <id>] [--feature <name>] [--json]
 kiln factory spec-kit [--in <factory>|--store <dir>]    what setup made and the main branch does not have yet
 kiln factory spec-kit --to-main [--yes]    puts it there, as one commit. Nothing is sent to a code host
+kiln uninstall [--yes]    removes the program. Your settings, factories and knowledge stay
 kiln workshop start [--host-dir <path>] [--repo-root <path>] [--budget-bytes <n>] [--port <n>] [--config-dir <path>] [--web-port <n>]
     serves all factories of this workshop at one address, which stays the same. --port is the one of the model server
 kiln workshop register --store <path> --name <name> [--host-dir <path>]

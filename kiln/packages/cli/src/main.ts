@@ -108,6 +108,7 @@ function run(argv: readonly string[]): number | Promise<number> {
   // r28 (SETUP-1/2): `kiln doctor` and `kiln init` — a machine's own measurement never needs durable; `init`'s
   // own browser/`--no-browser` path does, loaded dynamically for the same reason owner/gate/feature are above.
   if (command === "doctor") return import("./doctor-commands.ts").then((m) => m.doctorCommand(rest));
+  if (command === "uninstall") return import("./update-commands.ts").then((m) => m.uninstallCommand(rest)); // r32
   if (command === "init") return import("./init-commands.ts").then((m) => m.initCommand(rest));
   // r28 (US3, FR-061): the knowledge step's own detached ingest worker — never invoked directly by a person,
   // spawned only by `init-commands.ts`'s own `startKnowledgeIngest` (see `knowledge-ingest.ts`'s header).
