@@ -41,3 +41,37 @@ What came out while it was built.
 ## The whole suite and the crash tests
 
 2026-12-29: 2,256 tests. Besides the 13 failures that `main` has too there were four. Two were faults of this row and are put right: the step page did not load the part that opens files, and a test had lost its imports. Two failed under load while a scratch folder was cleared away, and pass alone. All 186 crash tests pass.
+
+## The trial with real models
+
+2026-12-29: one small invented feature, "Try a card payment again when the bank was only out of reach", in a scratch workshop, from the Roadmap gate to the Merge gate. It was not merged. A script approved the gates, there and nowhere else. A browser kept the step pages open and took 74 pictures.
+
+**Cost: $1.14 of at most $3.** Of it $1.05 for the feature, as its page said, and $0.09 for the knowledge keeper, which works for the whole factory.
+
+| Model | Roles | Cost |
+|---|---|---|
+| Gemini 4 Neon, at first | researcher, concept writer, architecture designer, knowledge keeper | $1.10 |
+| DeepSeek V4.1 Flash | all judges, and all writers and the worker from the Specification gate on | $0.04 |
+
+The credit at OpenRouter was nearly used up. It did not cover the most that a request to Claude Opus could cost, and later also Gemini. KILN stopped each time, said why, and went on with DeepSeek once told to. So no judge ran on Claude in this trial.
+
+**Seen to work**
+
+- What a model thinks, reads, changes and writes comes as it happens, with Gemini and with DeepSeek.
+- A word to the worker, "Name each new test so that it begins with the word retry", was read before its next reply. Four of the five new tests begin so.
+- The words of a judge were held back until it had decided.
+- No course, picture text or store held anything in the form of a key.
+
+**Found and put right**
+
+- The account of the thinking showed its Markdown signs. It is set like text now.
+- That account grew without end. While a model thinks, its newest part is shown, and the limits, the words and the stop stay in sight.
+- When the host of a model was busy, the page did not say when KILN asks again.
+- Money that is held back for the reply under way counted as spent, and nothing said so.
+- The step that answers a judge was called "Works on: answer:2-architecture:1". It is "Answers the judge: Architecture" now.
+- Changed sentences of a document were cut off at the edge. They wrap.
+- **A fault that is on `main` since r66**: at its start a factory should put lost entries back into the list of its knowledge base. It never did, because an import was missing. It does now, with a test, and only for a base that the factory was given.
+
+**Not seen**
+
+- A worker near the end of its replies. A task used at most 8 of its 60, and the repair after Verification 19. Only tests with played models show it.

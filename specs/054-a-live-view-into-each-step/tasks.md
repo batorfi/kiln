@@ -69,7 +69,7 @@ description: "Task list for a live view into each step (r69)"
 - [x] T034 A review for security: marked sentences and a made-up key in every place (SC-005), text that looks like a page, paths in names.
 - [x] T035 The whole suite and the crash tests against `main`.
 - [x] T036 The README and `notes.md` with what was found.
-- [ ] T037 After a yes: one small feature with real models.
+- [x] T037 After a yes: one small feature with real models. $1.14, see notes.md.
 - [ ] T038 With people: SC-008.
 
 ## Order
