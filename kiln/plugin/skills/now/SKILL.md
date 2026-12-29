@@ -17,7 +17,7 @@ description: 'What needs the person in KILN and what each factory does now. Use 
 
 ## In this order
 
-1. In a project folder start with `kiln here needs`. Elsewhere start with `kiln now`.
+1. Start with `kiln now`. It works in every folder. `kiln here needs` is only for a folder that KILN knows as a project, when they ask about just this one.
 2. Name what waits longest first, with the factory, the feature, the gate and since when.
 3. Say what you would look at first and why, in one sentence. Do not say how they should decide.
 4. To read a gate with them, go on with /kiln:gate. If something stands still or is broken, with /kiln:health.
@@ -26,6 +26,7 @@ description: 'What needs the person in KILN and what each factory does now. Use 
 
 ## Rules for every command
 
+- **One command at a time.** Run `kiln …` by itself, with the store written out. No variable, no `cd` before it and nothing joined with `;` or `&&`: the person is asked again for each such line.
 - **Which factory.** `kiln factories --json` gives each factory's name and its `store`. Commands take `--in <name>` or `--store <store>`; `commands.md` says which. With more than one factory and no hint, ask which one is meant.
 - **The person decides.** What decides, costs, sends, deletes or gives a right is not carried out when you run it. KILN keeps it and says "Nothing is done yet. This waits for you". Run such a command only when the person asked for exactly this step, and one step at a time. Then say what waits, what it costs and what leaves the machine, as KILN says it, and that they confirm it in KILN on the page Prepared steps, or with `kiln confirm <number>` in a terminal of their own. Never say that it is done.
 - **Never look for a way around.** Do not hide that you run a command, do not open KILN's files or its web address yourself, and do not run a refused command in another form.

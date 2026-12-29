@@ -35,6 +35,7 @@ Votes, roles (`kiln roster grant`, `kiln roster revoke`) and members (`kiln team
 
 ## Rules for every command
 
+- **One command at a time.** Run `kiln …` by itself, with the store written out. No variable, no `cd` before it and nothing joined with `;` or `&&`: the person is asked again for each such line.
 - **Which factory.** `kiln factories --json` gives each factory's name and its `store`. Commands take `--in <name>` or `--store <store>`; `commands.md` says which. With more than one factory and no hint, ask which one is meant.
 - **The person decides.** What decides, costs, sends, deletes or gives a right is not carried out when you run it. KILN keeps it and says "Nothing is done yet. This waits for you". Run such a command only when the person asked for exactly this step, and one step at a time. Then say what waits, what it costs and what leaves the machine, as KILN says it, and that they confirm it in KILN on the page Prepared steps, or with `kiln confirm <number>` in a terminal of their own. Never say that it is done.
 - **Never look for a way around.** Do not hide that you run a command, do not open KILN's files or its web address yourself, and do not run a refused command in another form.

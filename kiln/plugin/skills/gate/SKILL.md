@@ -1,6 +1,6 @@
 ---
 name: gate
-description: Read, understand and answer a KILN gate, and follow a feature. Use it when the person wants to read a specification, a work plan or another document that waits, comment on it, answer its questions, approve it, send it back, or know why a feature stands still.
+description: 'Read, understand and answer a KILN gate, and follow a feature through its gates. Use it to read a concept, a specification, a work plan or another document that waits, to comment on it, answer its open questions, approve it or send it back, and for "where did the time go for this feature" or "which gates are there".'
 ---
 
 # A gate and its feature
@@ -13,6 +13,7 @@ description: Read, understand and answer a KILN gate, and follow a feature. Use 
 | Which commands does KILN run here | `kiln gate commands` |
 | What do other features have to do with it | `kiln gate read together` |
 | Where did the time go | `kiln feature journey <feature>` |
+| Which gates does a feature pass | `kiln flow list --store <store>` |
 | What did the agents do, step by step | `kiln feature trace <feature>` |
 
 ## Reading a gate together
@@ -47,6 +48,7 @@ If the gate changes after that, the prepared step does not count any more. Read 
 
 ## Rules for every command
 
+- **One command at a time.** Run `kiln …` by itself, with the store written out. No variable, no `cd` before it and nothing joined with `;` or `&&`: the person is asked again for each such line.
 - **Which factory.** `kiln factories --json` gives each factory's name and its `store`. Commands take `--in <name>` or `--store <store>`; `commands.md` says which. With more than one factory and no hint, ask which one is meant.
 - **The person decides.** What decides, costs, sends, deletes or gives a right is not carried out when you run it. KILN keeps it and says "Nothing is done yet. This waits for you". Run such a command only when the person asked for exactly this step, and one step at a time. Then say what waits, what it costs and what leaves the machine, as KILN says it, and that they confirm it in KILN on the page Prepared steps, or with `kiln confirm <number>` in a terminal of their own. Never say that it is done.
 - **Never look for a way around.** Do not hide that you run a command, do not open KILN's files or its web address yourself, and do not run a refused command in another form.
