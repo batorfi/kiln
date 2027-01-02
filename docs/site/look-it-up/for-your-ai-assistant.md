@@ -6,7 +6,7 @@ parent: Look it up
 nav_order: 7
 tags: [user, assistants]
 minutes: 3
-status: draft
+status: stable
 sources:
   - id: okf
     title: Open Knowledge Format, version 0.2

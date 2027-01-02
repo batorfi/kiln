@@ -30,7 +30,7 @@ The first version of KILN that others can install. It is for Macs with Apple sil
 - A team can begin in an empty repository that all of you reach, such as a private one on GitHub: `kiln team init --remote <address>`
 
 ### Checked
-- Whole suite: 3,892 of 3,905 tests passed. The 13 others compare our source with older rules of ours, and failed before this version too
+- Whole suite: 3,920 of 3,933 tests passed. The 13 others compare our source with older rules of ours, and failed before this version too
 - Crash tests: 190 passed. KILN is killed at every step, and goes on where it was
 
 ### Known to be wrong
