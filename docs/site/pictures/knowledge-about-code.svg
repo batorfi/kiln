@@ -9,7 +9,7 @@
 <rect x="0" y="168" width="200" height="50" rx="8" class="box"/><text x="100" y="190" class="c h">Code review, Verification</text><text x="100" y="208" class="c m">what was really built</text>
 <path d="M200 193H248" class="l" marker-end="url(#a)"/>
 <rect x="250" y="168" width="200" height="50" rx="8" class="kiln"/><text x="350" y="190" class="c h">Overview, guide, reasons</text><text x="350" y="208" class="c m">how it works</text>
-<rect x="510" y="84" width="182" height="50" rx="8" class="box"/><text x="601" y="106" class="c h">You, a research</text><text x="601" y="124" class="c m">other assistants</text>
+<rect x="510" y="84" width="182" height="50" rx="8" class="box"/><text x="601" y="106" class="c h">You, the next feature</text><text x="601" y="124" class="c m">other assistants</text>
 <path d="M450 25H601V82" class="l" marker-end="url(#a)"/>
 <path d="M450 109H508" class="l" marker-end="url(#a)"/>
 <path d="M450 193H601V136" class="l" marker-end="url(#a)"/>

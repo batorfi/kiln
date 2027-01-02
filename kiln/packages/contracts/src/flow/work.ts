@@ -23,6 +23,8 @@ export interface GateStep {
   mostTaskWords?: number;
   /** It is told where the rules of the project stand: the constitution, the experience charter and the design system. */
   rules?: true;
+  /** It is given the pages of the knowledge base that have most to do with the feature. */
+  knows?: true;
   /** Its questions stand in the document of the step before, so that nobody is asked twice. */
   asksBefore?: string;
   /** Of a judge of the code: it is shown what the feature changed in tests that were there before. */
@@ -34,7 +36,7 @@ export interface GateStep {
 const step = (place: GateStep["place"], role: string, does: string, documents: string[] = [], command?: SpecCommand): GateStep => ({ place, role, does, documents, ...(command ? { command } : {}) });
 
 const WORK: Partial<Record<GateKey, readonly GateStep[]>> = {
-  "1-concept": [{ ...step("before", "feature-researcher", "gathers what is known", ["known.md"]), mostWords: 400 }, { ...step("author", "concept-writer", "writes the concept", ["concept.md"]), mostWords: 600 }],
+  "1-concept": [{ ...step("before", "feature-researcher", "gathers what is known", ["known.md"]), mostWords: 400, knows: true }, { ...step("author", "concept-writer", "writes the concept", ["concept.md"]), mostWords: 600 }],
   "2-architecture": [{ ...step("author", "architecture-designer", "designs the structure", ["design.md"]), mostWords: 700, rules: true }, { ...step("judge", "architecture-critic", "looks for weak points in the structure"), mostNote: 80 }],
   "2a-experience": [{ ...step("author", "ux-designer", "draws the screens", ["experience.md"]), drawings: "mockups", mostWords: 800, rules: true }, { ...step("judge", "design-critic", "looks for weak points in the screens"), mostNote: 80 }],
   "3-spec": [{ ...step("author", "spec-writer", "writes the requirements", ["spec.md"], "specify"), mostWords: 1000, rules: true }],

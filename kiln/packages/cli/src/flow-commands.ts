@@ -15,10 +15,10 @@ export function flowsText(d: FlowsSeen, one?: string): string {
   const out: string[] = [];
   for (const f of d.flows.filter((x) => one === undefined || x.name === one)) {
     out.push(`${named(f.name)}   ${f.file === null ? "KILN’s own" : named(f.file, 200)}, ${usedBy(f, d.asked)}`);
-    if (f.trouble) out.push(`  ! ${f.trouble.unread ? "Cannot be used" : "Not right"}. ${named(f.trouble.why, 600)}.`, f.trouble.unread ? "    No feature can begin with a flow of these files until this is put right." : "    Put it right before a feature begins with it: kiln check flow refuses it."); else if (f.held) out.push("  ! Cannot be used now: another file is broken.");
+    if (f.trouble) out.push(`  ! ${f.trouble.unread ? "Cannot be used" : "Not right"}. ${named(f.trouble.why, 600)}.`, f.trouble.unread ? "    No feature can begin with a flow of these files until this is put right." : "    Put it right first: KILN begins no feature with it as it is."); else if (f.held) out.push("  ! Cannot be used now: another file is broken.");
     if (one === undefined) { if (f.gates.length) out.push(`  ${f.gates.map((g) => `${named(g.name, 60)}${g.small ? ` (${named(g.small, 160)})` : ""}`).join(" → ")}`); }
     else for (const g of f.gates) out.push("", `  ${named(g.name, 60)}${g.look === "added" ? " (added)" : ""}`, ...(g.question ? [`    ${named(g.question, 400)}`] : []), `    Applies: ${named(g.when, 400)}`, `    Judge: ${g.judge ? named(g.judge, 60) : "none"}`, `    A person may: ${g.may.map((m) => named(m, 40)).join(", ")}`, ...(g.cases ? [`    So far: ${cases(g.cases)}`] : []));
-    if (f.noSkip) out.push("  Nothing can be skipped in this flow."); out.push("");
+    out.push("");
   }
   for (const g of d.gates) out.push(`! ${named(g.file, 200)} cannot be read: ${named(g.why, 400)}.`); for (const g of d.gone) out.push(`${g.features} ${g.features === 1 ? "feature" : "features"} began with “${named(g.name)}”, whose file is not there any more. A feature keeps the flow it began with.`); if (d.left.length) out.push(`Not counted, because the record cannot be read: ${d.left.map((x) => named(x)).join(", ")}.`);
   if (d.asked === 0) out.push("KILN knows no factory with these settings, so it counted no features. --store names a record."); out.push(`Flows are files in ${named(resolve(d.folder, "flows"), 400)}. To change one, edit its file.`); return plain(out.join("\n"));

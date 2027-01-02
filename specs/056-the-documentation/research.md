@@ -55,3 +55,11 @@ The pictures of KILN's screens on the pages of parts 2 and 3 come with the scrip
 ## R10. Sources for the "why" pages
 
 Only what was opened and read is cited. Each source is given with what it measured and what its authors say it does not show. Found so far: on judging one's own work, two studies that agree and one that qualifies them; on speed, one study with a slowdown and its follow-up, which its authors call unreliable.
+
+## R11. Two changes to KILN that came out of the writing
+
+Writing the pages showed two things that were not as one would expect. The person decided both on 2027-01-02, for 0.1.1.
+
+**Knowledge at the start of a feature.** No agent at a gate was given anything from the knowledge base. Now KILN gives the feature researcher up to four fitting pages, at most 12,000 signs together, found by words and without a model. What is restricted stays here when the model runs elsewhere. The record names the pages and holds no text of them. The later agents get `known.md`, as before. **Instead of**: pages for every agent, which would cost more at each step and could contradict the approved documents.
+
+**The list of flows.** It said that Concept and Architecture "can be skipped". For a feature that begins at the Roadmap gate nobody is asked, so it no longer says so, neither in the terminal nor on the page Flows. And it no longer names `kiln check flow`, which an installed KILN refuses.

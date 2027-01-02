@@ -65,7 +65,7 @@ The idea isn't ours. Andrej Karpathy described it in April 2026 as a wiki that a
 
 ## Who reads it
 
-You, a research, and other assistants that you allow to ask. The agents at the gates work with the approved documents and the project itself, and [don't look into the knowledge base by themselves yet](../the-key-concepts/knowledge.md#who-reads-it).
+You, a research, and other assistants that you allow to ask. At the start of each feature, KILN also looks for pages that fit, and gives up to four of them to the agent that gathers what is known. What it takes from them stands in `known.md`, and [every later agent gets that](../the-key-concepts/knowledge.md#who-reads-it).
 
 ## What it isn't
 

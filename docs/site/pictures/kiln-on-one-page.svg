@@ -18,6 +18,6 @@
 <text x="303" y="216" class="c m">sent back</text>
 <rect x="36" y="244" width="302" height="44" rx="8" class="box"/><text x="187" y="271" class="c h">Knowledge: what is true about the project</text>
 <rect x="354" y="244" width="302" height="44" rx="8" class="box"/><text x="505" y="271" class="c h">Record: who decided what, and why</text>
-<text x="187" y="308" class="c m">you ask it, and each feature adds to it</text>
+<text x="187" y="308" class="c m">each feature begins with it, and adds to it</text>
 <text x="505" y="308" class="c m">written with every step</text>
 </svg>

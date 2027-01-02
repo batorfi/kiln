@@ -58,6 +58,12 @@ Look at two things.
 
 "Nothing is known about this" is a good answer. It tells you what is missing.
 
+## What a feature is given
+
+When a feature begins, KILN searches by itself, with the words of its title and its line on the roadmap. The agent that writes `known.md` gets up to four pages, or the part of each that fits best. It is told that the code counts more than a page.
+
+So a good title helps twice: on the page, and on the roadmap. A page about "Holidays" is found for a feature that speaks of holidays, and not for one that speaks of "days off". Restricted pages are left out if the model of this agent runs elsewhere.
+
 ## Keep an answer
 
 If you needed the answer, somebody else will too.

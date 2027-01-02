@@ -14,7 +14,7 @@ status: draft
 
 KILN knows your code in two ways. It can **read** what is there and draw a map. And it writes down **how each feature came to be** while it is built. The second one is something that no program can find out afterwards.
 
-![Three ways lead to pages. The code as it is, read at one commit, gives a map and pages about the modules. Each decided gate adds to the story of the feature, which says why it is as it is. Code review and Verification lead to an overview, a guide and the reasons. All of them are read by you, by a research and by other assistants.](../pictures/knowledge-about-code.svg)
+![Three ways lead to pages. The code as it is, read at one commit, gives a map and pages about the modules. Each decided gate adds to the story of the feature, which says why it is as it is. Code review and Verification lead to an overview, a guide and the reasons. All of them are read by you, by the next feature and by other assistants.](../pictures/knowledge-about-code.svg)
 
 ## From the code that is there
 

@@ -5,9 +5,9 @@ import type { ToldAnswers } from "../gate/answers.ts";
 import type { ToldObjections } from "./objections.ts";
 import type { GateStep } from "#contracts/flow/work.ts";
 import { sha256Hex } from "../canonical.ts";
-import type { FeatureMaterial, JudgeFinding, OldTest, RoadmapRowDocData } from "../types.ts";
+import type { FeatureMaterial, JudgeFinding, KnownPage, OldTest, RoadmapRowDocData } from "../types.ts";
 
-export interface Given { kind: "feature" | "document" | "note" | "findings" | "command"; /** Of a document only the file's own name: the folder has the title of the feature in it. */ name: string; version?: number; digest: string }
+export interface Given { kind: "feature" | "document" | "note" | "findings" | "command" | "page"; /** Of a document only the file's own name: the folder has the title of the feature in it. */ name: string; version?: number; digest: string }
 export interface Told { text: string; given: Given[] }
 export interface ToldBy {
   title: string;
@@ -44,6 +44,8 @@ export interface ToldBy {
   prove?: { ids: string[]; commands: string[] };
   /** Where the rules of the project stand. */
   rules?: string[];
+  /** From the knowledge base, for the step that gathers what is known. */
+  known?: KnownPage[];
   /** For a judge of the code: what the feature changed in tests that were there before. */
   oldTests?: OldTest[];
   /** For a judge of the code: what the person said when they sent the work back in earlier rounds, at any gate that judges it. */
@@ -80,6 +82,11 @@ export function tell(t: ToldBy): Told {
   for (const d of there) given.push({ kind: "document", name: fileOf(d.path), version: d.round, digest: d.digest });
   if (there.length > 0) out.push("# Approved documents", "A person has approved these. Read them first, and keep to them. If something in them is wrong, say so and do not change them.", there.map((d) => `- ${d.path} (${d.gate}, approved in round ${d.round})`).join("\n"));
   if (t.rules?.length) { const list = t.rules.map((p) => `- ${p}`).join("\n"); out.push("# The rules of the project", "Read what your part needs of these, and keep to it. If one of them stands in the way, say so and do not change it.", list); given.push({ kind: "note", name: "rules", digest: sha256Hex(list) }); }
+  if (t.known?.length) {
+    out.push("# From the knowledge base", "KILN found these pages by the words of the feature. Some may have nothing to do with it: leave those out. A page can be wrong or old. Where the code says something else, the code counts, and you say that they differ. “decided” and “validated” weigh more than “exploratory”, which nobody has checked. When you use a page, name it as the source, as it is called here.",
+      ...t.known.flatMap((p) => [`${p.name}: ${p.title.replace(/\s+/g, " ").slice(0, 200)} (${p.says})${p.cut ? ", a part of it" : ""}`, between("page", p.text)]));
+    for (const p of t.known) given.push({ kind: "page", name: p.name, digest: sha256Hex(p.text) });
+  }
   const own = t.material.documents.filter((m) => !there.some((d) => d.path === m.path));
   for (const d of own) given.push({ kind: "document", name: fileOf(d.path), digest: d.digest });
   if (own.length > 0) out.push("# Written so far at this gate", "Not approved yet:", own.map((d) => `- ${d.path}`).join("\n"));

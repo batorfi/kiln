@@ -68,7 +68,7 @@ export const DRAWINGS: Record<string, () => string> = {
   "kiln-on-one-page": () => {
     const p = [box(0, 0, 330, 44, "box", "Your project, in git"), box(362, 0, 330, 44, "box", "Models, on your Mac or elsewhere"), '<rect x="0" y="66" width="692" height="286" rx="12" class="frame"/>', words(18, 90, "Your workshop", "h"), '<rect x="18" y="104" width="656" height="232" rx="10" class="kiln" style="fill-opacity:.4"/>', words(36, 128, "A factory, with one feature at a time", "h"),
       box(36, 146, 150, 52, "box", "Agent", "writes"), arrow("M186 172H226"), box(228, 146, 150, 52, "judge", "Judge", "checks"), arrow("M378 172H418"), box(420, 146, 150, 52, "you", "You", "decide"), arrow("M570 172H606"), words(634, 168, "next", "c m"), words(634, 184, "gate", "c m"), arrow("M495 198V222H111V200"), words(303, 216, "sent back", "c m"),
-      box(36, 244, 302, 44, "box", "Knowledge: what is true about the project"), box(354, 244, 302, 44, "box", "Record: who decided what, and why"), words(187, 308, "you ask it, and each feature adds to it", "c m"), words(505, 308, "written with every step", "c m")];
+      box(36, 244, 302, 44, "box", "Knowledge: what is true about the project"), box(354, 244, 302, 44, "box", "Record: who decided what, and why"), words(187, 308, "each feature begins with it, and adds to it", "c m"), words(505, 308, "written with every step", "c m")];
     return drawing(692, 352, "KILN on one page", p);
   },
   "workshop-factory-feature": () => {
@@ -112,7 +112,7 @@ export const DRAWINGS: Record<string, () => string> = {
     [0, 1, "add this document"], [1, 1, "a secret? may it leave?"], [1, 3, "keeps it, word for word"], [1, 2, "make pages from it"], [2, 3, "reads what is there"], [2, 1, "new and changed pages"], [1, 3, "one commit"], [1, 0, "what changed"], [0, 1, "fine, or take it back"]]),
   "knowledge-about-code": () => {
     const p = [box(0, 0, 200, 50, "box", "The code as it is", "read at one commit"), arrow("M200 25H248"), box(250, 0, 200, 50, "kiln", "Map and module pages", "what is where"), box(0, 84, 200, 50, "you", "Each decided gate", "a page is added at once"), arrow("M200 109H248"), box(250, 84, 200, 50, "kiln", "Story of the feature", "why it is as it is"), box(0, 168, 200, 50, "box", "Code review, Verification", "what was really built"), arrow("M200 193H248"), box(250, 168, 200, 50, "kiln", "Overview, guide, reasons", "how it works"),
-      box(510, 84, 182, 50, "box", "You, a research", "other assistants"), arrow("M450 25H601V82"), arrow("M450 109H508"), arrow("M450 193H601V136")]; return drawing(692, 218, "Where knowledge about the code comes from", p);
+      box(510, 84, 182, 50, "box", "You, the next feature", "other assistants"), arrow("M450 25H601V82"), arrow("M450 109H508"), arrow("M450 193H601V136")]; return drawing(692, 218, "Where knowledge about the code comes from", p);
   },
   "whose-knowledge": () => {
     const p: string[] = []; ([["Notebook", "you", "only you", "Thoughts, half sentences, links"], ["Factory", "kiln", "everybody in this factory", "This product: its code, its rules, its reasons"], ["Workshop", "kiln", "all your factories", "What holds for each of them: models, tools, habits"], ["Team", "box", "every member", "What colleagues have chosen to share, signed"]] as const).forEach(([name, kind, who, what], i) => { const y = i * 66; p.push(box(0, y, 210, 46, kind, name, who), words(230, y + 28, what, "m")); if (i < 3) p.push(arrow(`M105 ${y + 46}V${y + 64}`)); });
