@@ -26,8 +26,9 @@ export interface CheckConfigResult extends CheckResult {
 
 /** `kiln init` keeps the workshop's data in the same folder: each factory's store, worktree and knowledge, the workshop's, notes, archives (server/src/setup/registry.ts `layoutFor`). None of it is
  * configuration, and a store must never be opened as a plain file: closing it drops the locks SQLite holds in this process, the next command takes itself for the only user and deletes the shared memory,
- * and the running factory fails with "disk I/O error" (r59 T061, found with a real `kiln init` tree). */
-const NOT_CONFIGURATION = /^(?:factories\/[^/]+\/|(?:workshop|notebook|archive)\/)|\.(?:sqlite|db)(?:-(?:wal|shm|journal))?$/;
+ * and the running factory fails with "disk I/O error" (r59 T061, found with a real `kiln init` tree).
+ * r70: `host/` too, which was forgotten. It holds the bench, the Feed and the copy of the team space, so what a colleague wrote could make this workshop's own settings fail; and `kiln.json`, which only says that this folder is a home. */
+const NOT_CONFIGURATION = /^(?:factories\/[^/]+\/|(?:workshop|notebook|archive|host)\/|kiln\.json$)|\.(?:sqlite|db)(?:-(?:wal|shm|journal))?$/;
 
 /** Every file under `dir`, relative paths — exported (r17 T041) so `cli/src/config-commands.ts`'s `--apply`
  * can scan the same tree `checkSecrets` already scans, without a second walker to drift from this one. */

@@ -1,6 +1,6 @@
 // What the team commands and the shared concept set (concept-team.ts) both need: the workshop's own log of the team (r38: a host-level file, never a factory's store), and the words for a publication that did not arrive.
 import { join } from "node:path";
-import { appendEvent } from "#durable/record/simple-log.ts";
+import { appendEvent, readEvents } from "#durable/record/simple-log.ts";
 import { stepsOf, type ConceptStep } from "#team/concepts.ts";
 import type { PublishResult } from "#team/publish.ts";
 import type { Found } from "#team/subscribe.ts";
@@ -42,6 +42,8 @@ export type TeamEventType =
 export async function record(hostDir: string, type: TeamEventType, subject: string, actor: string, data: unknown): Promise<void> {
   await appendEvent(join(hostDir, EVENTS_LOG_NAME), { type, subject, actor, data });
 }
+/** Whether somebody of this name has founded or joined a team in this workshop before. */
+export const ownNameBefore = (hostDir: string, member: string): boolean => readEvents(join(hostDir, EVENTS_LOG_NAME)).some((e) => e.type === "team.member-joined" && (e.data as { memberId?: unknown }).memberId === member);
 const ownerBefore = (s: TeamState, x: ConceptStep): string => stepsOf(s, x.concept).find((y) => y.step === x.step - 1)?.owner ?? x.by;
 // a file name comes from whoever published it: it must not steer the terminal
 export const conflictText = (files: string[]): string => `changed here and by the team: ${files.map((n) => n.replace(/[\x00-\x1f\x7f]/g, "?")).join(", ")}\nnothing was touched. Say which version goes on: --keep mine or --keep theirs. Yours is saved beside the team space either way.`;

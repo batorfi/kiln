@@ -43,10 +43,11 @@ Tests come first and must fail first. Nothing is pushed before a yes. **[P]**: c
 
 - [x] T018c [US2] A page on writing the constitution, in part 5, asked for on 2027-01-02. Older pages that said too much about who gets the constitution are corrected.
 - [x] T018d Found while writing, and put right (approved by human@batorfi on 2027-01-02 where it changes a rule or a text of an agent): approving the constitution needs the role Decider; the planner is asked to number the journeys of a charter; the texts for Zed and for other agents name the version in use and no number, so that they hold after an update; `kiln wiki search`, `read` and `for-zed` look into the only factory when none is named.
+- [x] T018e Found while writing parts 12 and 13, and put right: whoever went through setup could not found or join a team under their own name; a team can begin in an empty repository at an address (`kiln team init --remote`); what a colleague wrote in the team space no longer counts as settings of this workshop; of two claims only the shared paths are named; `kiln team roadmap show` asks for no name; a factory says when the web opens its setting "only on this machine"; `kiln now` and `kiln needs` find the factories of a workshop that was never started; the help names how one more factory is made.
 - [x] T019 [US2] Part 7 (now 9), five pages.
 - [x] T020 [US2] Part 9, seven pages, Zed in full (FR-029).
-- [ ] T021 [US2] Part 10, seven services.
-- [ ] T022 [US2] Part 11, five pages.
+- [x] T021 [US2] Part 10, seven services.
+- [x] T022 [US2] Part 11, five pages.
 - [ ] T023 The person reads parts 7, 9, 10 and 11.
 
 ## Phase 7: Architecture and reference (part F, US4)

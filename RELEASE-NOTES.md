@@ -27,6 +27,7 @@ The first version of KILN that others can install. It is for Macs with Apple sil
 - A feature begins with what your knowledge base says about it: KILN gives up to four fitting pages to the agent that gathers what is known
 - The constitution, the experience charter and the design system are approved only by somebody with the role Decider
 - Five short documents for the first days
+- A team can begin in an empty repository that all of you reach, such as a private one on GitHub: `kiln team init --remote <address>`
 
 ### Checked
 - Whole suite: 3,892 of 3,905 tests passed. The 13 others compare our source with older rules of ours, and failed before this version too

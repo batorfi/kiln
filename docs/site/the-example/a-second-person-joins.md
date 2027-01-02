@@ -26,7 +26,7 @@ Ben doesn't get a seat in Mara's workshop. He has his own Mac, his own workshop 
 
 They meet in two places. One is the **repository**, as always. The other is the **team space**, a second small repository that says who is working on what. It holds no code, and it decides nothing.
 
-Mara creates it, and Ben joins. They compare a short code by telephone, so that each can be sure that it is really the other one. From then on everything that they share is signed.
+Mara creates it, and Ben joins ([how that is done](../work-as-a-team/begin-a-team-or-join-one.md)). They compare a short code by telephone, so that each can be sure that it is really the other one. From then on everything that they share is signed.
 
 ## Who builds what
 

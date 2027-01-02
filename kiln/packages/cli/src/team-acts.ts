@@ -1,16 +1,16 @@
 // r61 T046 (FR-040, SC-004): what a person does with their team, once. `kiln team` and the page Team space both call these, so both leave the same files and the same events. Taken out of team-commands.ts, step by step.
 // A team space belongs to the workshop and not to a factory, so its events go to the workshop's own log. What cannot be done is a `TeamNo`, in the words of the terminal; `code` lets a page say it in its own.
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { plainKind, readPlainFile, writePlainFile } from "#durable/plain-path.ts";
 import { pageIsRestricted } from "#knowledge/lint.ts";
-import { writeTeamConfig } from "#record/config/read.ts";
+import { readWorkshopConfig, writeTeamConfig } from "#record/config/read.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
 import { acceptedActs, type Acts } from "#team/acts.ts";
 import { isExpired as isClaimExpired, makeClaim, overlapsWith, patternsOverlap, refineClaim, releaseClaim, type Claim } from "#team/claims.ts";
 import { writeSteps } from "#team/concepts.ts";
-import { clone, init, innerRepositories, type Keep } from "#team/git.ts";
-import { defaultPrivateKeyPath, fingerprint, generateKeyPair, readPrivateKey, writePrivateKey } from "#team/keys.ts";
+import { clone, init, innerRepositories, isEmpty, type Keep } from "#team/git.ts";
+import { defaultPrivateKeyPath, fingerprint, generateKeyPair, publicOf, readPrivateKey, writePrivateKey, type KeyPair } from "#team/keys.ts";
 import { publish, type PublishResult } from "#team/publish.ts";
 import { apply, checkQuorum, defaultQuorum, propose, vote, type QuorumOutcome } from "#team/quorum.ts";
 import { contentDigest, ensureSkeleton, isName, readProposal, writeMember, writeRoadmapHead, writeRulesHead, type RoadmapHead, type RulesHead, type TeamRoadmapItem, type TeamRule } from "#team/repository.ts";
@@ -18,7 +18,7 @@ import { isExpired as isRequestExpired, respond, revoke, sendRequest, type Reque
 import { accept, confirm, mayStillPublish, subscribe, type SubscribeResult } from "#team/subscribe.ts";
 import { decidersOf, needTrust, own, publishedState, putBack, shortKey, stateCode, type TeamState, type Trust } from "#team/trust.ts";
 import { checkPage, factoriesOf, takeInAt } from "./concept-team.ts";
-import { innerText, mismatchText, notPublished, record, recordFound } from "./team-record.ts";
+import { innerText, mismatchText, notPublished, ownNameBefore, record, recordFound } from "./team-record.ts";
 
 export class TeamNo extends Error { override name = "TeamNo"; readonly code: string; readonly more: object; constructor(code: string, message: string, more: object = {}) { super(message); this.code = code; this.more = more; } }
 export interface Workshop { hostDir: string; configDir: string; repoPath: string; /** Who acts, for the events. */ by: string }
@@ -30,15 +30,31 @@ const mustName = (id: string): void => { if (!isName(id)) throw new TeamNo("name
 const take = <T extends object>(r: T | { refused: string }, before: string): T => { if ("refused" in r) throw new TeamNo("refused", `${before}: ${r.refused as string}`, { refused: r.refused }); return r as T; };
 
 // ── founding, joining, trusting ──
-/** The shared repository is a bare one: the founder reaches it as everyone who joins later does, by a clone. */
-export async function foundTeam(w: Workshop, member: string, remote: string): Promise<Trust> {
+/** r70: which key somebody signs with who founds or joins under this name. `own`: the one that setup made for the owner of this workshop, in the first team they belong to. Before, it stood in the way, and nobody who had gone through setup could be in a team under their own name. `taken`: any other key that is there already. One that signed in another team is never used again, because what was signed with it there would hold here too. */
+export function keyStands(w: Pick<Workshop, "configDir" | "hostDir">, member: string): "none" | "own" | "taken" {
+  const path = defaultPrivateKeyPath(member); if (!existsSync(path)) return "none";
+  const owner = readWorkshopConfig(w.configDir); if (owner?.keyId !== member || owner.privateKeyPath !== path || ownNameBefore(w.hostDir, member)) return "taken";
+  try { return fingerprint(publicOf(readPrivateKey(path))) === fingerprint(String(owner.publicKey)) ? "own" : "taken"; } catch { return "taken"; }
+}
+/** Asked before anything is made, so that nothing half done stays. */
+function keyFor(w: Workshop, member: string): { pair: KeyPair; keep: () => void } {
+  const path = defaultPrivateKeyPath(member), stands = keyStands(w, member); if (stands === "taken") throw new TeamNo("key-taken", `this machine has a key for "${member}" already, and it belongs to another team or another workshop. Choose another name`);
+  if (stands === "own") { const privateKeyPem = readPrivateKey(path); return { pair: { privateKeyPem, publicKeyPem: publicOf(privateKeyPem) }, keep: () => {} }; }
+  const pair = generateKeyPair(); return { pair, keep: () => writePrivateKey(path, pair.privateKeyPem) };
+}
+/** The shared repository is a bare one: the founder reaches it as everyone who joins later does, by a clone. `there`: it stands at an address already, empty, where all can reach it (r70). Before, a team could only begin in a folder of the founder's own machine. */
+export async function foundTeam(w: Workshop, member: string, remote: string, there = false): Promise<Trust> {
   mustName(member);
-  if (existsSync(remote) && readdirSync(remote).length > 0) throw new TeamNo("not-empty", `team init: ${remote} is not empty: a team is founded in a folder of its own`);
-  await init(remote);
+  if (there && (remote.startsWith("-") || /^[A-Za-z0-9+.-]+::/.test(remote))) throw new TeamNo("address", "team init: this is no address that KILN fetches from");
+  if (there && /:\/\/[^/@]*:[^/@]*@/.test(remote)) throw new TeamNo("address", "team init: leave the password out of the address. Git uses the access that this machine has already");
+  if (there && existsSync(w.repoPath)) throw new TeamNo("not-empty", `team init: a folder of an earlier attempt stands at ${w.repoPath}. Look into it, move it away, and begin again`);
+  if (!there && existsSync(remote) && readdirSync(remote).length > 0) throw new TeamNo("not-empty", `team init: ${remote} is not empty: a team is founded in a folder of its own`);
+  const { pair: { publicKeyPem }, keep } = keyFor(w, member);
+  if (!there) await init(remote);
   await clone(remote, w.repoPath);
+  if (there && !(await isEmpty(w.repoPath))) { rmSync(w.repoPath, { recursive: true, force: true }); throw new TeamNo("not-empty", `team init: the repository at ${remote} is not empty. A team is founded in a repository of its own. If it is a team space already, join it: kiln team join`); }
   ensureSkeleton(w.repoPath);
-  const { publicKeyPem, privateKeyPem } = generateKeyPair();
-  writePrivateKey(defaultPrivateKeyPath(member), privateKeyPem);
+  keep();
   writeMember(w.repoPath, member, { publicKeyPem, joinedAt: new Date().toISOString() });
   // r38 FR-030: the founder's first list of deciders needs no signatures, because nobody could give one yet
   writeRoadmapHead(w.repoPath, { deciders: [member], revoked: [], quorum: defaultQuorum(1), items: [], keys: { [member]: fingerprint(publicKeyPem)! } });
@@ -56,10 +72,10 @@ export async function foundTeam(w: Workshop, member: string, remote: string): Pr
 /** r38 FR-012: it grants nothing. The member's own file goes to the team at once, because nobody could admit somebody they cannot see; nothing else does, and nothing of the team counts here yet. */
 export async function joinTeam(w: Workshop, member: string, remote: string): Promise<{ key: string }> {
   mustName(member);
+  const { pair: { publicKeyPem }, keep } = keyFor(w, member);
   await clone(remote, w.repoPath);
   if (plainKind(w.repoPath, `members/${member}.json`) !== "nothing") throw new TeamNo("name-taken", `team join: the team space already has a member "${member}": join under another name (the copy at ${w.repoPath} can be deleted)`);
-  const { publicKeyPem, privateKeyPem } = generateKeyPair();
-  writePrivateKey(defaultPrivateKeyPath(member), privateKeyPem);
+  keep();
   writeMember(w.repoPath, member, { publicKeyPem, joinedAt: new Date().toISOString() });
   const sent = await publish(w.repoPath, `${member} requests to join the team space`, { only: [`members/${member}.json`] }), failed = notPublished(w.repoPath, sent);
   if (failed) throw new TeamNo("not-published", `team join: ${failed}`, { result: sent });

@@ -57,6 +57,8 @@ That depends on the provider. In the setup you name the hosts that may get your 
 
 ### Change it
 
+What each connected service gets, and how to end it, stands in [Connect other services](../connect-other-services.md).
+
 Under **Models & policy** you choose for each factory where its models run and which kinds of text may leave. With "only on this machine", nothing goes to a model elsewhere. KILN refuses settings that contradict this.
 
 ## When KILN uses the network by itself

@@ -41,7 +41,7 @@ function wrong({ at, text }: Page, titles: string[]): string[] {
 }
 const pages = files(SITE).map((p) => ({ at: relative(SITE, p), text: readFileSync(p, "utf8") })), titles = pages.map((p) => String((parse(/^---\n([\s\S]*?)\n---/.exec(p.text)![1]!) as { title: string }).title));
 
-test("nothing is wrong with any page", () => { assert.ok(pages.length >= 88); assert.deepEqual(pages.flatMap((p) => wrong(p, titles).map((w) => `${p.at}: ${w}`)), []); assert.equal(new Set(titles).size, titles.length, "no two pages have one title"); });
+test("nothing is wrong with any page", () => { assert.ok(pages.length >= 102); assert.deepEqual(pages.flatMap((p) => wrong(p, titles).map((w) => `${p.at}: ${w}`)), []); assert.equal(new Set(titles).size, titles.length, "no two pages have one title"); });
 test("each part has a first page beside its folder, and its pages stand in an order without a gap", () => {
   for (const d of readdirSync(SITE, { withFileTypes: true }).filter((e) => e.isDirectory() && !/^_|^assets$|^pictures$/.test(e.name))) { const at = join(SITE, d.name); assert.ok(existsSync(`${at}.md`), d.name); const order = readdirSync(at).filter((f) => f.endsWith(".md")).map((f) => (parse(/^---\n([\s\S]*?)\n---/.exec(readFileSync(join(at, f), "utf8"))![1]!) as { nav_order: number }).nav_order).sort((a, b) => a - b); assert.deepEqual(order, order.map((_, i) => i + 1), d.name); }
 });

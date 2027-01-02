@@ -44,6 +44,17 @@ export async function screens(out: string, scenes: readonly Scene[], said: (line
 }
 /** What comes to Mara's mind while the factory works. */
 const day = async (r: Room): Promise<void> => { await r.must("feed", "capture", "--text", "A guest asked whether the window table can be booked. We say no so far."); await r.must("feed", "capture", "--text", "https://example.org/opening-hours"); };
+/** Mara has founded a team, Ben has joined it and decides too, each has taken a feature, and Ben asks for a second look. Ben's workshop is two folders beside hers, and its key lies in the same scratch home. */
+const team = async (r: Room): Promise<void> => {
+  const at = join(r.home, "ben"), mara = ["--by", "human@Mara"], ben = ["--by", "human@Ben", "--host-dir", join(at, "host"), "--config-dir", join(at, "config")], space = join(r.home, "kiln/host"), map = join(at, "map.json"); mkdirSync(join(at, "config"), { recursive: true }); mkdirSync(join(at, "host"));
+  const t = (...a: string[]): Promise<string> => r.must("team", ...a), pass = async (from: string[], to: string[]): Promise<void> => { await t("publish", ...from); await t("subscribe", ...to); };
+  await t("init", "--member", "Mara", ...mara); await t("join", join(space, "team-space.git"), "--member", "Ben", ...ben); const code = /confirm (\S+)/.exec(await t("trust", ...ben.slice(2)))![1]!; await t("trust", "confirm", code, ...ben);
+  await t("subscribe", ...mara); await t("members", "admit", "Ben", ...mara); await pass(mara, ben);
+  const head = JSON.parse(readFileSync(join(space, "team-space/roadmap.md"), "utf8").match(/```json\n([\s\S]*?)\n```/)![1]!) as object; writeFileSync(map, JSON.stringify({ ...head, items: [["gift-vouchers", "Gift vouchers"], ["opening-hours", "Opening hours of each shop"], ["waiting-list", "A waiting list for full days"]].map(([id, short]) => ({ id, short, deps: [] })) }));
+  const change = /proposal (\S+) recorded/.exec(await t("roadmap", "propose", "--file", map, ...mara))![1]!; await pass(mara, ben); await t("roadmap", "vote", change, ...ben); await pass(ben, mara);
+  const mine = /claim "([^"]+)"/.exec(await t("claim", "make", "gift-vouchers", ...mara))![1]!, his = /claim "([^"]+)"/.exec(await t("claim", "make", "opening-hours", ...ben))![1]!; await t("claim", "refine", mine, "--paths", "src/vouchers/**,src/pages/book.ts", ...mara); await t("claim", "refine", his, "--paths", "src/shops/**,src/pages/book.ts", ...ben);
+  await t("request", "send", "--kind", "opinion", "--to", "Mara", "--feature", "opening-hours", ...ben); await pass(ben, mara); await t("publish", ...mara);
+};
 const H1 = "document.querySelector('main h1')", says = (w: string): string => `${H1} && /${w}/.test(document.querySelector('main').innerText)`;
 /** Scrolls until the first smallest piece of the page with these words stands `above` points below the upper edge. */
 const to = (w: string, above: number): string => `const e = [...document.querySelectorAll('main *')].filter((x) => x.children.length === 0 && x.getClientRects().length && /${w}/.test(x.textContent))[0]; if (!e) throw new Error('nothing says ${w}'); scrollTo(0, scrollY + e.getBoundingClientRect().top - ${above});`;
@@ -59,6 +70,8 @@ export const SCENES: readonly Scene[] = [
   { play: { ...BOOK, before: { ...BOOK.before, ".specify/memory/constitution.md": CONSTITUTION } }, gate: "gate0", shots: [{ name: "screen-constitution", page: "f/tea-shop/foundations", at: "/constitution", ready: says("No new package") }] },
   { play: BOOK, gate: "3-spec", then: day, shots: [{ name: "screen-needs", page: "needs", ready: says("Open the brief") }, { name: "screen-feed", page: "feed", ready: says("window table") }, { name: "screen-health", page: "health", ready: says("Free disk space") }] },
   { play: BOOK, gate: "3-spec", then: async (r) => { await r.must("agent", "allow", "Zed", "--about", "tea-shop", "--runs", "here", "--yes"); }, shots: [{ name: "screen-other-agents", page: "policy/agents", at: "/", ready: says("model runs on this machine") }] },
+  { play: BOOK, gate: "gate0", then: team, shots: [{ name: "screen-team", page: "team", ready: says("Gift vouchers: you"), height: 1240 }] },
+  { play: BOOK, gate: "gate0", shots: [{ name: "screen-policy", page: "policy", ready: says("Models") }] },
   { gate: "6a-ui-review", shots: [{ name: "screen-ui-review", page: "f/tea-shop/gate", gate: true, ready: says("UI review"), height: 1000 }] },
 ];
 if (import.meta.main) { const only = process.argv[3]; await screens(process.argv[2] ?? OUT, only ? SCENES.filter((s) => s.shots.some((x) => x.name.includes(only))) : SCENES, (l) => console.log(l)); }

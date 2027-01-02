@@ -1,5 +1,4 @@
 // r36 T011 (FR-003, FR-070, design 7): what the pages of time and numbers show, in the terminal. It reads the record like any reader: no owner has to run, and nothing is written.
-import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { answers } from "#durable/channel/client.ts";
 import { channelSocketPath } from "#durable/channel/path.ts";
@@ -65,7 +64,7 @@ export async function insightsCommand(args: string[]): Promise<number> {
   const usage = (why: string): number => { console.error(`${why}\n${INSIGHTS}`); return 2; }, tab = args[0] !== undefined && !args[0].startsWith("--") ? args[0] : undefined, f = flags(tab === undefined ? args : args.slice(1)); if ("error" in f) return usage(String(f.error)); const odd = unknown(f, ["in", "store", "days", "cases", "host-dir", "config-dir"]); if (odd) return usage(odd);
   if (tab !== undefined && !Object.hasOwn(TABS, tab)) return usage(`there is no part "${named(tab)}"`); const days = f.days === undefined ? 90 : /^\d{1,3}$/.test(f.days) ? Number(f.days) : NaN; if (![0, 30, 90, 365].includes(days)) return usage("--days is 30, 90, 365, or 0 for all");
   const hostDir = resolve(f["host-dir"] ?? DEFAULT_HOST_STORE_PATH), configDir = resolve(f["config-dir"] ?? DEFAULT_CONFIG_DIR), one = f.in !== undefined || f.store !== undefined ? recordOf(f) : null; if (typeof one === "string") { console.error(one); return 2; }
-  const all = one ? [{ id: one.own, own: one.own, name: one.name, store: one.store }] : existsSync(hostDir) ? factoriesOf(hostDir, configDir).map((k) => ({ id: k.id, own: k.id, name: k.name, store: k.store })) : []; if (all.length === 0) { console.error("this workshop has no factory. --store names a record"); return 2; }
+  const all = one ? [{ id: one.own, own: one.own, name: one.name, store: one.store }] : factoriesOf(hostDir, configDir).map((k) => ({ id: k.id, own: k.id, name: k.name, store: k.store })); if (all.length === 0) { console.error("this workshop has no factory. --store names a record"); return 2; }
   try {
     const list = await Promise.all(all.map(async (x) => ({ ...x, running: await answers(channelSocketPath(x.store)) }))), me = personHere(hostDir, configDir), i = new Insights({ hostDir, me: () => me, factories: () => list }), q: Ask = { days }, d = (await i.all(q)) as Awaited<ReturnType<Insights["all"]>> & Record<string, any>;
     const time = days === 0 ? "in all this time" : `in the last ${days} days`, out = [`${d.counted.length === 1 ? named(d.counted[0].name) : many(d.counted.length, "factory").replace("factorys", "factories")}, ${time}: ${many(d.begun.all, "feature")} begun, ${d.begun.merged} merged, ${d.begun.givenUp} given up, ${d.begun.open} under way`]; for (const l of d.left) out.push(`${named(l.name)} is left out: ${l.why}`); out.push("");

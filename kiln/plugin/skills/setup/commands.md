@@ -59,6 +59,7 @@ kiln flow list [--flow <name>] [--store <dir>] [--host-dir <dir>] [--config-dir 
 kiln owner --store <dir> [--config-dir <dir>] [--host-dir <dir>] [--factory-id <name>] [--vault-path <dir>]  (for a factory that kiln init made, --store is enough. For another, --vault-path says where its knowledge base is: without it, the one beside KILN itself)
 kiln init [--no-browser] [--step <name>] [--config-dir <path>] [--host-dir <folder>] [--web-port <n>]    opens setup in the browser, and runs the workshop and its first factory until it is ended; --no-browser does setup here
 kiln init --from-space <name> [--step first_factory] [--home <folder>] [--host-dir <folder>]    in the terminal; the factory starts with what an explore space has learned
+kiln init --no-browser --step first_factory --repo-source-kind local-clone --repo-source-path <folder> --factory-name <name> [--speckit-add-approve true]    one more factory, for the project in that folder; with the last one Spec Kit is added to it
     steps: …
 kiln brief draft|approve|show  ·  kiln constitution|charter|design-system draft|approve|amend  ·  kiln decision propose|approve-list|list|decide|show  ·  kiln skeleton init|verify  (a new product — run any with no arguments for its own usage)
 kiln skeleton init --store <dir> --config-dir <dir> --by <person> [--out <walk-input.json>]

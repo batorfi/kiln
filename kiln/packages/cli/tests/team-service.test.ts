@@ -1,9 +1,12 @@
 // r61 T048 to T054 (FR-011, FR-040 to FR-043, SC-004): Team space and People at the real front door, with two workshops and a real git repository between them. One person uses the browser and the other the terminal, both ways round.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { execFileSync } from "node:child_process";
 import { contentDigest, readProposal } from "#team/repository.ts";
+import { defaultPrivateKeyPath, generateKeyPair, publicOf, writePrivateKey } from "#team/keys.ts";
+import { writeWorkshopConfig } from "#record/config/read.ts";
 import { enterFactory, WorkshopStore } from "#server/factory-registry.ts";
 import { both, does, page, refused, sure, teamRoom, type Side } from "./support/team-room.ts";
 
@@ -23,6 +26,20 @@ test("a team is founded and joined in the browser, and nothing of it counts befo
   for (const x of [{ act: "claim", item: "x" }, { act: "publish" }, { act: "propose", what: "signatures", number: 1 }]) await refused(ben, x, 409, /whether you trust/); await refused(ben, { act: "trust", code: "0000" }, 422, /not its code|something else/);
   assert.ok((await ben.team("trust")).includes(b.says.code), "the terminal shows the same code"); await does(ann, { act: "fetch" }); assert.equal((await page(ann)).code, b.says.code, "and so does the page of a colleague who fetched"); await does(ben, { act: "trust", code: b.says.code }); assert.deepEqual([(await page(ben)).state, (await page(ben)).decides], ["in use", false]);
   assert.deepEqual(types(ann, /^team\./).sort(), ["team.member-joined", "team.member-joined", "team.subscribed", "team.trust-confirmed"]); assert.deepEqual(types(ben, /^team\./).sort(), ["team.member-joined", "team.trust-confirmed"]); assert.deepEqual(new Set(ben.log().map((e) => e.actor)), new Set(["human@ben"]));
+}));
+
+/** What setup leaves behind: a key under the name of the owner, and the workshop says which one it is. */
+const afterSetup = (s: Side): string => { const path = defaultPrivateKeyPath(s.name), { publicKeyPem, privateKeyPem } = generateKeyPair(); writePrivateKey(path, privateKeyPem); writeWorkshopConfig(s.configDir, { name: s.name, owner: s.name, roles: ["Decider"], keyId: s.name, publicKey: publicKeyPem, privateKeyPath: path }); return path; };
+test("whoever has gone through setup founds and joins under their own name, and signs with the key they have", () => teamRoom(async (t) => {
+  const { ann, ben } = t, [a, b] = [afterSetup(ann), afterSetup(ben)], [was, wasBen] = [readFileSync(a, "utf8"), readFileSync(b, "utf8")];
+  await refused(ann, { act: "join", name: "anna", address: join(t.dir, "nowhere") }, 422, /Git says/); assert.equal(readFileSync(a, "utf8"), was, "an attempt that fails takes away no key that was there before");
+  const made = await sure(ann, { act: "found", name: "anna", folder: t.remote }); assert.match(made.said.says.join(" "), /the key that setup made for you/); assert.equal(readFileSync(a, "utf8"), was);
+  assert.match(await ben.team("join", t.remote, "--member", "ben"), /joined team space/); assert.equal(readFileSync(b, "utf8"), wasBen); const key = JSON.parse(readFileSync(join(ben.repo, "members", "ben.json"), "utf8")); assert.equal(key.publicKeyPem, publicOf(wasBen), "the team sees the public half of the same key");
+  await does(ben, { act: "trust", code: (await page(ben)).says.code }); await does(ann, { act: "fetch" }); await sure(ann, { act: "propose", what: "admit", member: "ben" }); await sure(ann, { act: "publish" }); await does(ben, { act: "fetch" }); assert.equal((await page(ben)).decides, true, "what the two sign holds");
+}));
+test("a key that is not the owner's, or that signed in another team, is not used, and nothing is made", () => teamRoom(async (t) => {
+  const { ann, ben } = t; writePrivateKey(defaultPrivateKeyPath("carol"), generateKeyPair().privateKeyPem); assert.match(await ann.no("init", "--member", "carol", "--path", ann.repo), /has a key for "carol" already/); await refused(ann, { act: "found", name: "carol", folder: t.remote }, 400, /has a key/); assert.deepEqual([existsSync(ann.repo), existsSync(t.remote), existsSync(`${ann.repo}.git`)], [false, false, false]);
+  afterSetup(ben); await ben.team("init", "--member", "ben"); rmSync(join(ben.configDir, "team.yaml")); rmSync(ben.repo, { recursive: true }); await refused(ben, { act: "found", name: "ben", folder: t.remote }, 400, /another team/); assert.ok(existsSync(defaultPrivateKeyPath("ben")));
 }));
 
 test("two sign, one in the browser and one in the terminal: the signature is for exactly the text that was shown", () => teamRoom(async (t) => {
@@ -56,6 +73,19 @@ test("claims, requests and what is unsent are the same in the browser and in the
   for (const s of [ann, ben]) for (const e of s.log()) assert.equal(e.actor, `human@${s.name}`);
   // the last who can decide together stay as many as they were; a member goes only with both signatures
   const out = await sure(ann, { act: "propose", what: "revoke", member: "ben" }); assert.equal(out.inForce, false); assert.match(out.said.says.join(" "), /Nothing that ben signs/);
+}));
+
+test("a team is founded in an empty repository that all can reach, and in no other", () => teamRoom(async (t) => {
+  const { ann, ben } = t; execFileSync("git", ["init", "-q", "--bare", t.remote]); const address = `file://${t.remote}`;
+  assert.match(await ann.no("init", "--member", "anna", "--remote", "https://anna:pw@example.test/x.git"), /leave the password out/); assert.match(await ann.no("init", "--member", "anna", "--remote", "ext::sh -c id"), /no address/); assert.equal(existsSync(ann.repo), false);
+  assert.match(await ann.team("init", "--member", "anna", "--remote", address), /founded team space/); assert.equal(existsSync(`${ann.repo}.git`), false, "no second one beside it"); await ben.team("join", address, "--member", "ben"); await does(ann, { act: "fetch" }); assert.deepEqual((await page(ann)).people.map((x: any) => x.name), ["anna", "ben"]);
+  rmSync(join(ben.configDir, "team.yaml")); rmSync(ben.repo, { recursive: true }); assert.match(await ben.no("init", "--member", "ben2", "--remote", address), /is not empty.*kiln team join/s); assert.equal(existsSync(ben.repo), false, "nothing half done stays"); assert.equal(existsSync(defaultPrivateKeyPath("ben2")), false);
+}));
+test("of what a colleague works on, only the paths that are mine too are named", () => teamRoom(async (t) => {
+  const { ann, ben } = t; await both(t); for (const name of ["Refunds", "Invoices"]) await sure(ann, { act: "propose", what: "item", name }); await sure(ann, { act: "publish" }); await does(ben, { act: "fetch" }); const first = (await page(ben)).waits.proposals[0].id;
+  await does(ben, { act: "sign", proposal: first, digest: (await ben.web.get(`/team/proposal?id=${first}`)).body.digest }); const item = (await page(ben)).roadmap[0].id; await sure(ben, { act: "publish" }); await does(ann, { act: "fetch" });
+  const mine = await does(ann, { act: "claim", item }), his = await does(ben, { act: "claim", item }); await does(ben, { act: "narrow", claim: his.id, paths: "src/shops/**\nsrc/book.ts" }); await ben.team("publish"); await does(ann, { act: "fetch" });
+  const r = await does(ann, { act: "narrow", claim: mine.id, paths: "src/vouchers/**\nsrc/book.ts" }); assert.deepEqual(r.overlaps, [{ by: "ben", paths: ["src/book.ts"] }]); assert.deepEqual((await page(ann)).claims.find((c: any) => c.you).overlaps, [{ by: "ben", paths: ["src/book.ts"] }]);
 }));
 
 test("both changed the same page: both sides are shown, and nothing goes on before a person chose", () => teamRoom(async (t) => {

@@ -1,5 +1,4 @@
 // r36 T037 (FR-060, FR-070): the flows in the terminal, as the page Flows shows them. It reads only.
-import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { flags, unknown } from "./cli-flags.ts";
@@ -27,7 +26,7 @@ export async function flowCommand(what: string | undefined, args: string[]): Pro
   const usage = (why: string): number => { console.error(`${why}\n${USAGE}`); return 2; }; if (what !== "list") return usage(what === undefined ? "say list" : `"${named(what)}" is not a command of kiln flow`);
   const f = flags(args.filter((a) => a !== "--json")); if ("error" in f) return usage(String(f.error)); const odd = unknown(f, ["flow", "store", "host-dir", "config-dir"]); if (odd) return usage(odd);
   const hostDir = resolve(f["host-dir"] ?? DEFAULT_HOST_STORE_PATH), configDir = resolve(f["config-dir"] ?? DEFAULT_CONFIG_DIR), of = f.store === undefined ? null : recordOf(f); if (typeof of === "string") { console.error(of); return 2; }
-  const d = await flowsOf(configDir, of ? [of] : existsSync(hostDir) ? inFolder(configDir, configDir, factoriesOf(hostDir, configDir)) : []);
+  const d = await flowsOf(configDir, of ? [of] : inFolder(configDir, configDir, factoriesOf(hostDir, configDir)));
   if (f.flow !== undefined && !d.flows.some((x) => x.name === f.flow)) { console.error(`there is no flow "${named(f.flow)}". There are: ${d.flows.map((x) => named(x.name)).join(", ")}`); return 1; }
   console.log(args.includes("--json") ? JSON.stringify(d) : flowsText(d, f.flow)); return 0;
 }

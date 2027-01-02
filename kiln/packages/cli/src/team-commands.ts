@@ -25,7 +25,7 @@ import { actsOf, answerRequest, changeMember, claimItem, dropClaim, endOldClaims
 import { conflictText, innerText, mismatchText } from "./team-record.ts";
 
 
-const USAGE = `usage: kiln team init --member <id> [--path <dir>] --by <actor> [--host-dir <dir>] [--config-dir <dir>]
+const USAGE = `usage: kiln team init --member <id> [--remote <address>] [--path <dir>] --by <actor> [--host-dir <dir>] [--config-dir <dir>]
        kiln team join <remote> --member <id> [--path <dir>] --by <actor> [--host-dir <dir>] [--config-dir <dir>]
        kiln team trust [--path <dir>] [--host-dir <dir>] [--config-dir <dir>]
        kiln team trust confirm <code> --by <actor> [--path <dir>] [--host-dir <dir>] [--config-dir <dir>]
@@ -117,8 +117,9 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
       if (bad) return usage(bad);
       const memberId = f.member;
       if (!isName(memberId)) return usage(`"${memberId}" cannot be a member's name: use letters, digits and . _ @ + -`);
-      const remotePath = f["remote-path"] ?? join(hostDir, "team-space.git");
-      await foundTeam({ hostDir, configDir, repoPath, by: f.by }, memberId, remotePath);
+      if (f.remote !== undefined && f["remote-path"] !== undefined) return usage("--remote is a repository that is there, --remote-path a folder for a new one: give one of them");
+      const remotePath = f.remote ?? f["remote-path"] ?? join(hostDir, "team-space.git");
+      await foundTeam({ hostDir, configDir, repoPath, by: f.by }, memberId, remotePath, f.remote !== undefined);
       console.log(`founded team space "${remotePath}" (working copy at ${repoPath}) as decider "${memberId}"`);
       return 0;
     }
@@ -136,7 +137,7 @@ export async function teamCommand(sub: string | undefined, args: string[]): Prom
     }
 
     // every remaining subcommand needs this workshop's own already-established team identity.
-    const looksOnly = (sub === "trust" && positional1 === undefined) || (sub === "knowledge" && positional1 === "check");
+    const looksOnly = (sub === "trust" && positional1 === undefined) || (sub === "knowledge" && positional1 === "check") || ((sub === "roadmap" || sub === "rules") && positional1 === "show");
     const bad = looksOnly ? undefined : need(f, ["by"]);
     if (bad) return usage(bad);
     const team = readTeamConfig(configDir);

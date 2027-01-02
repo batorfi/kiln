@@ -155,6 +155,12 @@ test("a note with restricted knowledge begins no concept", async () => {
   } finally { await o.close(); w.remove(); }
 });
 
+test("a factory that worked only on this machine says that this setting changes: before search, and after pages were named", () => world(async (w) => {
+  const asked = await concept(w, "setup", "--research", "search"); assert.equal(asked.code, 1); assert.match(asked.stdout, /worked only on this machine until now.*elsewhere where it is allowed/s); assert.equal(readConfig(w.config).factories.get("alpha")!.profile, "local-only");
+  const named = await concept(w, "setup", "--research", "named"); assert.equal(named.code, 0, named.stderr); assert.match(named.stdout, /"alpha" worked only on this machine until now/); assert.equal(readConfig(w.config).factories.get("alpha")!.profile, "hybrid");
+  assert.doesNotMatch((await concept(w, "setup", "--research", "named")).stdout, /until now/, "said once, when it changes");
+}, "profile: local-only\n"));
+
 test("a local-only factory that takes a cloud model still reads nothing from the web", () => world(async (w) => {
   addCloud(w);
   assert.equal((await concept(w, "setup", "--model", "cloud-large", "--yes")).code, 0);

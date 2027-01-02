@@ -124,13 +124,14 @@ export async function conceptSetup(w: SetupWishes, say: (text: string, data: unk
   say([
     `Recorded for "${w.factoryId}", by ${w.by}.`, `Model:    ${model}, ${WHERE[locality]}`,
     ...(research ? [`Research: ${research === "off" ? "off: nothing leaves this machine for it" : research === "named" ? "only pages you name, and links in them" : `public search with ${sourceInfo(source!).name}`}`] : []),
+    ...(plan.opened ? [plan.opened] : []),
     ...(makeDefault ? ["New factories in this workshop start with search, unless they are created as local-only."] : []),
     ...(noKey ? [`${source!.credentialEnv} is not set in this terminal. Set it where the factory runs; until then research reads only the pages you name. KILN never asks for the key.`] : []),
   ].join("\n"), { changed: true, model, locality, ...(research ? { research } : {}), searchByDefault });
   return 0;
 }
 
-export interface SetupPlan { settings: Settings; /** What a person has to know before they accept it. Empty: nothing new leaves this machine. */ toConfirm: string[]; research?: WebChoice; firstSearch: boolean; makeDefault: boolean }
+export interface SetupPlan { settings: Settings; /** What a person has to know before they accept it. Empty: nothing new leaves this machine. */ toConfirm: string[]; research?: WebChoice; firstSearch: boolean; makeDefault: boolean; /** What changed without being asked, in words for the answer. */ opened?: string }
 /** r61 T041: what a choice would come to. Nothing is written. */
 export function planSetup(w: SetupWishes): SetupPlan {
   const p = readConfig(w.configDir), f = p.factories.get(w.factoryId), research = w.research as WebChoice | undefined;
@@ -140,6 +141,9 @@ export function planSetup(w: SetupWishes): SetupPlan {
   const makeDefault = research === "search" && !w.thisFactoryOnly && !researchPolicy(p).searchByDefault;
   if (research !== undefined) settings = withWebChoice(p, f, research);
   if (firstSearch || makeDefault) toConfirm.push(aboutSearch(p, w.factoryId, w.thisFactoryOnly === true));
+  // r70: the setting that people rely on most does not change without a word. Search asks first; named pages need no yes (r59), so there it stands in the answer
+  const opened = research !== undefined && research !== "off" && (f?.profile ?? "local-only") === "local-only" ? `"${w.factoryId}" worked only on this machine until now. For research on the web that setting becomes "here, and elsewhere where it is allowed". No model elsewhere gets any text by this.` : undefined;
+  if (opened && research === "search") toConfirm.push(opened);
   if (w.model !== undefined || w.local) {
     const m = withModel(p, settings, w);
     settings = m.settings;
@@ -147,7 +151,7 @@ export function planSetup(w: SetupWishes): SetupPlan {
     if (web && settings.profile !== "local-only") settings = withWebChoice(p, { ...settings, file: "" }, web);
     if (m.sends) toConfirm.push(m.sends);
   }
-  return { settings, toConfirm, research, firstSearch, makeDefault };
+  return { settings, toConfirm, research, firstSearch, makeDefault, ...(opened && research === "named" ? { opened } : {}) };
 }
 /** All that a choice writes. Returns the roles that were not there before. */
 function writeSetup(dir: string, factoryId: string, { settings, firstSearch, makeDefault }: SetupPlan): string[] {

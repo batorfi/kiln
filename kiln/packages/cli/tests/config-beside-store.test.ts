@@ -16,7 +16,7 @@ test("the configuration can be recorded again and again beside a running factory
   const dir = mkdtempSync(join(tmpdir(), "k59beside-"));
   const config = join(dir, "kiln.config");
   cpSync(fileURLToPath(new URL("../../../fixtures/kiln.config-valid", import.meta.url)), config, { recursive: true });
-  for (const d of ["workshop", "notebook", "archive"]) { mkdirSync(join(config, d)); writeFileSync(join(config, d, "x.md"), "password: hunter2hunter2\n"); }
+  for (const d of ["workshop", "notebook", "archive", "host/team-space/knowledge"]) { mkdirSync(join(config, d), { recursive: true }); writeFileSync(join(config, d, "x.md"), "password: hunter2hunter2\n"); }
   const store = join(config, "factories", "inspect", "store");
   mkdirSync(store, { recursive: true });
   writeFileSync(join(config, "factories", "inspect.yaml"), "name: inspect\nprofile: local-only\n");

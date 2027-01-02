@@ -40,7 +40,7 @@ kiln concept team share <name>... | --all [--yes] | use | leave | list | agree <
 kiln roster show [--config-dir <dir>]
 kiln roster grant <person> --role <role> --by <actor> [--config-dir <dir>] [--host-dir <dir>]
 kiln roster revoke <person> --role <role> --by <actor> [--config-dir <dir>] [--host-dir <dir>]
-kiln team init --member <id> [--path <dir>] --by <actor> [--host-dir <dir>] [--config-dir <dir>]
+kiln team init --member <id> [--remote <address>] [--path <dir>] --by <actor> [--host-dir <dir>] [--config-dir <dir>]
 kiln team join <remote> --member <id> [--path <dir>] --by <actor> [--host-dir <dir>] [--config-dir <dir>]
 kiln team trust [--path <dir>] [--host-dir <dir>] [--config-dir <dir>]
 kiln team trust confirm <code> --by <actor> [--path <dir>] [--host-dir <dir>] [--config-dir <dir>]
