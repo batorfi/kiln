@@ -4,18 +4,18 @@
 // research.md R2's "one seam, not two"). Re-exported here unchanged so every existing caller of
 // `#cli/config-commands.ts`'s `applyConfigChange`/`ApplyResult`/`ApplyRefusal` keeps working.
 export { applyConfigChange, type ApplyResult, type ApplyRefusal } from "#durable/record/config-apply.ts";
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { prepareFactorySettings, type FactorySettingsPatch } from "#record/config/factory-settings.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need } from "./cli-flags.ts";
 import { applyHere, changeSettings } from "./policy-service.ts";
 
+const PROFILE_USAGE = "usage: kiln factory set-profile <factory> local-only|remote-capable --store <dir> [--config-dir <dir>]     where its models may run";
 const usage = (why: string): number => {
   console.error(`${why}\n${GATE_USAGE}`);
   return 2;
 };
 
-/** The repository's own `kiln.config/` — identical resolution to `checks/config.ts`'s/`real-workers.ts`'s own `defaultDir`. */
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
 export async function configCommand(args: string[]): Promise<number> {
   const f = flags(args);
@@ -76,5 +76,5 @@ export async function factoryCommand(sub: string | undefined, args: string[]): P
     return setFactorySettings(name, rest, { profile });
   }
   if (sub === "spec-kit") return import("./to-main.ts").then((m) => m.specKitCommand(args));
-  return usage(`unknown "factory" action "${String(sub)}" (expected: set-profile, spec-kit)`);
+  console.error(`unknown "factory" action "${String(sub)}" (expected: set-profile, spec-kit)\n${PROFILE_USAGE}`); return 2;
 }

@@ -187,6 +187,32 @@
       "path": "packages/bench/src/spike/contained.ts",
       "reason": "r63 (FR-034): shuts the network for commands that run code of a model. `node:net` and `node:child_process` are there to try to get out itself: servers of its own on this machine, and one address that is reserved for documentation, tried from inside the containment.",
       "loopbackOnly": true
+    },
+    {
+      "path": "packages/cli/src/settled.ts",
+      "reason": "r32 (FR-005, FR-007): `chmod` for the folder of a version, so that nobody writes into it, and `ps`, to see whether a version still runs before it is removed. Two programs of the system, without a shell and with paths of KILN's own folder. No URL in the file.",
+      "loopbackOnly": true
+    },
+    {
+      "path": "packages/workers/src/credit.ts",
+      "reason": "r32 (FR-015, research R9): asks openrouter.ai what the account and the key have left. Only where a model of the factory is set up there, with the key that its requests use; only the address that those requests go to, checked to be openrouter.ai; no redirect is followed, and nothing of the workshop is in the question. The answer is shown and not kept. A variable can only lead to 127.0.0.1, for tests.",
+      "egress": "policy",
+      "policy": "providers/<name>.yaml: type",
+      "test": "packages/cli/tests/credit.test.ts"
+    },
+    {
+      "path": "packages/cli/src/releases.ts",
+      "reason": "r32 (FR-020, FR-022, research R10): asks GitHub for the releases of KILN. Only when a person asked for an update or the demo, or has switched on the look once a week, which is off at first. One fixed project on github.com and the place where GitHub keeps its files; redirects are followed by hand; nothing of the workshop is in the question; 200 MB at most. A variable can only lead to 127.0.0.1, for tests.",
+      "egress": "policy",
+      "policy": "home/kiln.json: look",
+      "test": "packages/cli/tests/releases.test.ts"
+    },
+    {
+      "path": "packages/cli/src/update.ts",
+      "reason": "r32 (FR-020, FR-023): starts `tar` on a package that was checked (also the one of the demo), the new version of KILN to try it, and, only where KILN runs from its source folder, `git fetch` of the branch main and `npm ci` for the parts of others. The two that reach the network run only after a person asked for the update, never by themselves. Without a shell. What is fetched from GitHub otherwise goes through releases.ts.",
+      "egress": "policy",
+      "policy": "home/kiln.json: look",
+      "test": "release/tests/update-source.test.ts"
     }
   ]
 }

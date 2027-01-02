@@ -72,7 +72,7 @@ function discover(): string[] {
     }
     return [...found].sort();
   }
-  const roots = [join(kilnDir, "tests"), join(kilnDir, "checks", "tests")];
+  const roots = [join(kilnDir, "tests"), join(kilnDir, "checks", "tests"), join(kilnDir, "release", "tests")];
   const packages = join(kilnDir, "packages");
   if (existsSync(packages)) {
     for (const p of readdirSync(packages, { withFileTypes: true })) if (p.isDirectory()) roots.push(join(packages, p.name, "tests"));
@@ -82,7 +82,7 @@ function discover(): string[] {
 
 /** How many proof files exist (for the default tier's one-line statement). */
 function proofFileCount(): number {
-  const roots = [join(kilnDir, "tests"), join(kilnDir, "checks", "tests")];
+  const roots = [join(kilnDir, "tests"), join(kilnDir, "checks", "tests"), join(kilnDir, "release", "tests")];
   const packages = join(kilnDir, "packages");
   if (existsSync(packages)) for (const p of readdirSync(packages, { withFileTypes: true })) if (p.isDirectory()) roots.push(join(packages, p.name, "tests"));
   return new Set(roots.flatMap(testFilesUnder).filter(isProofFile)).size;

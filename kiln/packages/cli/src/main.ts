@@ -4,12 +4,16 @@ import { join } from "node:path";
 import { CHECK_NAMES, runChecks } from "#checks/index.ts";
 import { checkConfig } from "#checks/config.ts";
 import { askedBy } from "./acting.ts";
+import { helpFor, helpText, notKnown } from "./help.ts";
+import { startAgain } from "./start-again.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import type { CheckName, CheckResult } from "#checks/index.ts";
 import { PASS } from "#record/report.ts";
 import { isEntryPoint } from "#record/entry.ts";
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
+import { release } from "#record/release.ts";
 
-const USAGE = `usage: kiln check [${CHECK_NAMES.join("|")}]… [--json]\n       kiln check config --dir <path> [--json]  (r17: check a kiln.config/-shaped tree other than the repository root's)\n${GATE_USAGE}\n       kiln confirm [--list] | <number> [--drop]  (what Claude Code prepared, and what waits for your yes)\n       kiln brief draft|approve|show  ·  kiln constitution|charter|design-system draft|approve|amend  ·  kiln decision propose|approve-list|list|decide|show  ·  kiln skeleton init|verify  (r29: a new product — run any with no arguments for its own usage)`;
+const USAGE = `usage: kiln check [${CHECK_NAMES.join("|")}]… [--json]\n       kiln check config --dir <path> [--json]  (check a kiln.config/-shaped tree other than the repository root's)\n${GATE_USAGE}\n       kiln confirm [--list] | <number> [--drop]  (what Claude Code prepared, and what waits for your yes)\n       kiln brief draft|approve|show  ·  kiln constitution|charter|design-system draft|approve|amend  ·  kiln decision propose|approve-list|list|decide|show  ·  kiln skeleton init|verify  (a new product — run any with no arguments for its own usage)`;
 
 function render(r: CheckResult): string {
   const count = r.scanned === undefined ? "" : ` — scanned ${r.scanned} files`;
@@ -20,8 +24,13 @@ function render(r: CheckResult): string {
   return lines.join("\n");
 }
 
-export function main(argv: readonly string[]): number | Promise<number> {
+/** r32: these look after the program itself and do not use the workshop. */
+const NO_HOME = new Set(["uninstall", "update", "doctor", "_try", "demo", "help", "--version", "--help", undefined]);
+export async function main(argv: readonly string[]): Promise<number> {
+  const said = helpFor(argv); if (said !== null) return said; const no = notKnown(argv); if (no !== null) { console.error(no); return 2; }
+  if (release().installed && !NO_HOME.has(argv[0])) { const { usedHere } = await import("./update.ts"), why = await usedHere(argv[0]); if (why !== null) { console.error(why); return 1; } }
   const agent = askedBy(); // r68: every command goes through here, so nothing that is for the person can be done by another way
+  if (argv[0] !== "check" || argv.includes("--apply")) { const { withFactoryNamed } = await import("./pick-factory.ts"), whole = withFactoryNamed(argv, agent !== null); if (typeof whole === "string") { console.error(`${whole}.`); return 2; } argv = whole; } // the checks of KILN's own source run also where none of its parts is installed
   return agent === null ? asked(argv) : import("./prepared-commands.ts").then((m) => m.asAgent(agent, argv, asked));
 }
 function asked(argv: readonly string[]): number | Promise<number> {
@@ -106,6 +115,10 @@ function run(argv: readonly string[]): number | Promise<number> {
   // r28 (SETUP-1/2): `kiln doctor` and `kiln init` — a machine's own measurement never needs durable; `init`'s
   // own browser/`--no-browser` path does, loaded dynamically for the same reason owner/gate/feature are above.
   if (command === "doctor") return import("./doctor-commands.ts").then((m) => m.doctorCommand(rest));
+  if (command === "_try") return import("./update.ts").then((m) => m.tryHere());
+  if (command === "update") return import("./update-commands.ts").then((m) => m.updateCommand(rest));
+  if (command === "demo") return import("./demo.ts").then((m) => m.demoCommand(rest));
+  if (command === "uninstall") return import("./update-commands.ts").then((m) => m.uninstallCommand(rest)); // r32
   if (command === "init") return import("./init-commands.ts").then((m) => m.initCommand(rest));
   // r28 (US3, FR-061): the knowledge step's own detached ingest worker — never invoked directly by a person,
   // spawned only by `init-commands.ts`'s own `startKnowledgeIngest` (see `knowledge-ingest.ts`'s header).
@@ -119,7 +132,7 @@ function run(argv: readonly string[]): number | Promise<number> {
   if (command === "brief") return import("./brief-commands.ts").then((m) => m.briefCommand(rest[0], rest.slice(1)));
   if (command === "constitution" || command === "charter" || command === "design-system") return import("./framing-commands.ts").then((m) => m.framingCommand(command, rest[0], rest.slice(1)));
   if (command !== "check") {
-    console.error(command ? `unknown command "${command}"\n${USAGE}` : USAGE);
+    console.error(helpText());
     return 2;
   }
   const json = rest.includes("--json");
@@ -149,11 +162,15 @@ function run(argv: readonly string[]): number | Promise<number> {
     console.log(json ? JSON.stringify([r]) : render(r));
     return r.ok ? 0 : 1;
   }
-  const names = (words.length ? CHECK_NAMES.filter((n) => words.includes(n)) : CHECK_NAMES) as CheckName[];
+  // r32: the other checks look at the source of KILN itself, and a package has only a part of that. The settings are the person's own
+  const own = release().installed ? CHECK_NAMES.filter((n) => n === "config") : CHECK_NAMES, notHere = words.find((n) => !own.includes(n as CheckName));
+  if (notHere) { console.error(`"${notHere}" checks the source of KILN, and this one is installed. kiln check config looks at your settings`); return 2; }
+  if (release().installed && !existsSync(DEFAULT_CONFIG_DIR)) { console.log("There is no workshop yet. Set yours up with: kiln init"); return 0; }
+  const names = (words.length ? own.filter((n) => words.includes(n)) : own) as CheckName[];
   const results = runChecks(names);
   console.log(json ? JSON.stringify(results) : results.map(render).join("\n"));
   return results.every((r) => r.ok) ? 0 : 1;
 }
 
 // The entry guard is shared and symlink-safe (see #record/entry.ts); `import.meta.main` is not available on every supported Node.
-if (isEntryPoint(import.meta.url)) process.exitCode = await main(process.argv.slice(2));
+if (isEntryPoint(import.meta.url)) { const argv = process.argv.slice(2); process.exitCode = await main(argv); startAgain(argv); }

@@ -11,7 +11,9 @@ import { logFile } from "#durable/record/consumers/factory-log.ts";
 import { drive, PLAIN } from "../../durable/tests/walk/support.ts";
 
 const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
-const kiln = (...args: string[]) => spawnSync(process.execPath, [MAIN, "record", ...args], { encoding: "utf8", env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
+/** No workshop of anybody is looked at. */
+const NOWHERE = ["--host-dir", "/nonexistent-r15", "--config-dir", "/nonexistent-r15"];
+const kiln = (...args: string[]) => spawnSync(process.execPath, [MAIN, "record", ...args, ...NOWHERE], { encoding: "utf8", env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
 
 /** A finished plain walk in a closed store. */
 async function withWalkStore(run: (store: string) => void | Promise<void>): Promise<void> {
@@ -81,7 +83,7 @@ test("rebuild-log --out writes exactly the live factory-log file, byte for byte"
 test("usage errors are exit 2 and name the problem; an unreadable store is exit 3", () => {
   assert.equal(kiln("explode").status, 2);
   assert.equal(kiln("show").status, 2);
-  assert.match(kiln("show").stderr, /missing --store/);
+  assert.match(kiln("show").stderr, /no factory yet/);
   assert.equal(kiln("rebuild-log", "--store", "/nonexistent-r15").status, 2);
   assert.equal(kiln("show", "--store", "/nonexistent-r15", "--from", "x").status, 2);
 });

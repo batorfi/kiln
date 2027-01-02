@@ -10,7 +10,7 @@ import { askedBy } from "./acting.ts";
 import { recordClient } from "./agent-service.ts";
 import { thingsOf } from "./agent-things.ts";
 import { COMMANDS, filled, meantBy, namesNothing, type Kind } from "./command-list.ts";
-import { DEFAULT_CONFIG_DIR } from "./editor-service.ts";
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { carryOut, NotKept, placeOf, prepare, stepsOf, throwAway, withSteps } from "./prepared.ts";
 import { allowedFor, behind, isFree, NotAllowed } from "./shown.ts";
 import { terminal, type Asker } from "./spike-commands.ts";

@@ -5,11 +5,10 @@ import { checkConfig as checkConfigImpl } from "#record/config/check.ts";
 import { readFlowFiles } from "#record/config/flow-files.ts";
 import { ConfigParseError } from "#record/config/read.ts";
 import { v2 } from "#contracts/flow/v2.ts";
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import type { CheckResult } from "./index.ts";
 
-const defaultDir = new URL("../../kiln.config/", import.meta.url).pathname;
-
-export function checkConfig(dir: string = defaultDir): CheckResult {
+export function checkConfig(dir: string = DEFAULT_CONFIG_DIR): CheckResult {
   // r26 T014: the judge-tier roster widens to every custom flow's own added-gate judges too, not only v2's —
   // `readFlowFiles` already unions each flow's judges onto `builtin.roster.judges` (flow-files.ts), so
   // unioning across every loaded flow is enough; `v2.roster` alone was the whole roster before this row.

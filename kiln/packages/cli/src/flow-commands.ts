@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { flags, unknown } from "./cli-flags.ts";
-import { DEFAULT_CONFIG_DIR } from "./editor-service.ts";
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { factoriesOf } from "./factory-service.ts";
 import { flowsOf, inFolder, type FlowSeen, type FlowsSeen } from "./flow-service.ts";
 import { recordOf } from "./which-record.ts";

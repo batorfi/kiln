@@ -1,4 +1,5 @@
 // r56 (FR-003, FR-006, FR-007, FR-013, research R7): what the Knowledge screen and `kiln wiki` both do, once. Reading only, so far: the files are read each time, nothing here asks a model, and nothing is changed.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
@@ -38,7 +39,6 @@ export interface KnowledgeCtx {
   view?(scope: Own): Promise<View | null>;
 }
 type Own = "factory" | "workshop";
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
 /** For a command that needs no running factory. */
 export function openKnowledge(o: { store?: string; configDir?: string; hostDir?: string; vaultPath?: string } = {}): KnowledgeCtx {

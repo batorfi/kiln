@@ -1,5 +1,6 @@
 // `kiln note` (r34 T025, contracts/bench.md): a person's private notebook, from the command line. Capturing needs no running factory and asks nothing. Drafting takeaways needs one
 // (`--store`), and what goes to it is a session's identifier — the notes stay in the private store both read.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
@@ -23,7 +24,6 @@ import { focusOn, focusView, setFocus } from "./focus-service.ts";
 import { linkToGate } from "./gate-links.ts";
 import { factoryTiers, teamTier } from "./promotion-tiers.ts";
 
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const USAGE = `usage: kiln note "text"
        kiln note add (--text <text> | --file <path> | --code <file>:<first>-<last> | --voice <path> | --web <address> [--factory <name>] | --item <page|brief|finding|verdict|feed>:<id> [--store <dir>])
        kiln note add                                  keeps what is piped in

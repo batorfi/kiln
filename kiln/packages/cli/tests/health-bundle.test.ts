@@ -51,7 +51,7 @@ test("kiln health bundle prints its manifest before writing the file; the writte
     assert.ok(typeof written.configHashes["tiers.yaml"] === "string");
     assert.ok(Array.isArray(written.recentSystemEvents));
     assert.ok(typeof written.generatedAt === "string");
-    assert.ok(typeof written.kilnVersion === "string" && written.kilnVersion.length > 0);
+    assert.match(written.kilnVersion, /^kiln \S+ \([0-9a-f]{7}, from source\)$/, "the same words as kiln --version (r32)");
   } finally {
     w.cleanup();
   }

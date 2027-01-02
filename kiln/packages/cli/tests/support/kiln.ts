@@ -8,7 +8,8 @@ import { asPerson } from "../../src/acting.ts";
 export const MAIN = fileURLToPath(new URL("../../src/main.ts", import.meta.url));
 
 /** r44: what a test starts does not know that it is in a test. Without this it would find the real Zed and the real browser, and could open files and pages in those a person is working in. */
-const NO_ZED = { KILN_ZED: "", KILN_BROWSER: "" };
+const NO_ZED = { KILN_ZED: "", KILN_BROWSER: "", /* r32: nor does it ask the real OpenRouter what is left: nothing listens there */ KILN_CREDIT_AT: "http://127.0.0.1:9" };
+process.env.KILN_CREDIT_AT ??= NO_ZED.KILN_CREDIT_AT;
 /** r68: nor that Claude Code may have started the test: the person runs these commands. A test about Claude Code says so with `AS_CLAUDE`. */
 const person = (): NodeJS.ProcessEnv => asPerson(process.env);
 export const AS_CLAUDE = { CLAUDECODE: "1" };

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KILN: Getting KILN</title>
+<link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/browser.css"><link rel="stylesheet" href="../../048-the-factory-flow/design/flow.css"><link rel="stylesheet" href="release.css"></head>
+<body class=page-only><div class="app"><main class="content" data-nav="Health" data-factory="billing" data-state="wait">
+<div class="page-header"><div><p class="breadcrumb">In the terminal</p><h1>Getting KILN</h1><p class="page-header__subtext">One line. Then KILN says what is next.</p></div><div class="row"></div></div>
+<div class="stack"><div><p class="state-name">One part is missing</p><pre class="term"><b>$ curl -fsSL https://github.com/batorfi/kiln/releases/latest/download/install.sh | sh</b>
+KILN 0.1.1 for this Mac, 19 MB, from github.com/batorfi/kiln
+
+  the program   ~/.local/share/kiln/0.1.1
+  the command   ~/.local/bin/kiln
+  Nothing else is written. No password is needed.
+
+git 2.54     <b>✓</b>
+Node 26.8    <b>✓</b>
+Spec Kit     missing. Get it with:  uv tool install specify-cli
+
+Fetched, and it is what was published <b>✓</b>
+KILN 0.1.1 is installed.
+
+  kiln init      set up your workshop, in the browser
+  kiln demo      look at a finished feature first</pre></div><div><p class="state-name">What came is not what was published</p><pre class="term">The file is not the one that was published. Nothing was installed.
+<i>Expected 9f2c…71, got 04be…c8. Try again later, or write to us: github.com/batorfi/kiln/issues</i></pre></div><div><p class="state-name">Another system</p><pre class="term">KILN is tried on Macs with Apple silicon only. This is Linux on x64. Nothing was installed.
+<i>It may run from its source folder: github.com/batorfi/kiln#from-source</i></pre></div><div><p class="state-name">Away with it</p><pre class="term"><b>$ kiln uninstall</b>
+This removes the program, 2 versions, 248 MB.
+Your workshop stays: ~/kiln, 3 factories. Remove KILN? [y/N]</pre></div></div>
+</main></div><script src="frame.js"></script></body></html>

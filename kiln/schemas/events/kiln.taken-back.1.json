@@ -1,0 +1,28 @@
+{
+ "$id": "kiln:event:kiln.taken-back/1",
+ "additionalProperties": false,
+ "properties": {
+  "copy": {
+   "type": "boolean"
+  },
+  "from": {
+   "minLength": 1,
+   "type": "string"
+  },
+  "missing": {
+   "type": "integer"
+  },
+  "to": {
+   "minLength": 1,
+   "type": "string"
+  }
+ },
+ "required": [
+  "from",
+  "to",
+  "copy",
+  "missing"
+ ],
+ "title": "kiln.taken-back (version 1)",
+ "type": "object"
+}

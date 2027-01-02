@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readSetupState, writeSetupState } from "#record/config/read.ts";
+import type { Route } from "#server/http.ts";
 import { openDoor, type Door } from "#server/door/door.ts";
 import type { Known } from "#server/door/factories.ts";
 import type { Check, MachineReport } from "#server/setup/machine.ts";
@@ -26,14 +27,14 @@ export interface SetupRoom {
   /** Which models do not answer, and why. */ bad: Record<string, string>;
   page(): Promise<any>; act(name: string, a?: object): Promise<any>; sure(name: string, a?: object): Promise<any>; no(name: string, a: object, says: RegExp, status?: number): Promise<void>; settled(): Promise<any>; setup(): any; file(rel: string): string | undefined; to(step: "models" | "storage" | "factory" | "knowledge"): Promise<void>;
 }
-export async function setupRoom(run: (x: SetupRoom) => Promise<void>, o: { owner?: (x: SetupRoom) => Runs; files?: Record<string, string> } = {}): Promise<void> {
+export async function setupRoom(run: (x: SetupRoom) => Promise<void>, o: { owner?: (x: SetupRoom) => Runs; /** What the door answers besides setup. */ more?: (x: SetupRoom) => Route[]; files?: Record<string, string> } = {}): Promise<void> {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "k61-setup-"))), home = join(root, "home"), was = process.env.HOME, hostDir = join(root, "host"), configDir = join(root, "kiln.config"), repo = join(root, "library"); for (const d of [home, hostDir, repo]) mkdirSync(d);
   writeFileSync(join(home, ".gitconfig"), "[user]\n\tname = Test\n\temail = test@example.com\n"); process.env.HOME = home; gitIn(repo, "init", "-q"); put(repo, o.files ?? FILES); commitAll(repo, "first");
   const x = { root, home, hostDir, configDir, repo, owner: new NotedOwner(), report: REPORT, installed: [{ id: "gemma4:12b", bytes: 7.6e9 }, { id: "gemma4:31b", bytes: 19.9e9 }], env: {}, factories: [], behind: null, pulls: [], bad: {} } as unknown as SetupRoom;
   const door = await openDoor({ dir: hostDir, hostDir, me: () => "human@anna", alone: false, factories: () => x.factories, files: pageFiles(), started: "kiln init", memory: () => ({ used: 4, total: 64 }), workshop: ({ look }) => {
     const machine = new Machine(look, async () => x.report);
     x.s = new SetupService({ hostDir, configDir, me: () => "human@anna", changed: look, machine, owner: o.owner ? o.owner(x) : x.owner, factories: () => x.factories.map((f) => ({ id: f.id, store: f.store, behind: x.behind ?? door?.factories.behind(f.id) ?? null })), tools: {
-      installed: async () => x.installed, free: () => 412e9, get env() { return x.env; },
+      installed: async () => x.installed, credit: async () => ({ account: 12.5, key: null, left: 12.5 }), free: () => 412e9, get env() { return x.env; },
       download: (id, on) => { const p = { id, part: on.part, end: on.end, stopped: false }; x.pulls.push(p); return { stop: () => { p.stopped = true; } }; },
       step: async (dir, name, state, flags = {}, more = {}) => { // only the try of a model is played
         if (name !== "models") return runStep(dir, name, state, flags, more); const away = flags["remote-model-id"], judge = away ?? more.chosen!.judge!, worker = more.chosen!.worker!; for (const id of [judge, worker]) if (x.bad[id]) throw new Error(`${id} cannot be used: ${x.bad[id]}`);
@@ -41,7 +42,7 @@ export async function setupRoom(run: (x: SetupRoom) => Promise<void>, o: { owner
         const checked = [away ? tried(judge, { provider: "openrouter", pinning: { providers: [{ name: "openrouter", modelId: away, only: flags["remote-hosts"]!.split(",") }], allowFallbacks: false, dataCollection: "deny", zdr: true, requireParameters: true, cost: { input: 1, output: 2, cached: 0 } } as never }) : tried(judge), ...(worker === judge ? [] : [tried(worker)])], bindings: Binding[] = [{ role: "judge", modelId: judge, tier: "strongest" }, { role: "worker", modelId: worker, tier: worker === judge ? "strongest" : "standard" }];
         writeModelBindings(dir, checked, bindings); state.steps.models = { status: "done", choices: { bindings, checked, refused: [] } }; writeSetupState(dir, state);
       },
-    } }); return x.s.routes();
+    } }); return [...x.s.routes(), ...(o.more?.(x) ?? [])];
   } }); x.door = door;
   const call = async (path: string, init: object = {}): Promise<{ status: number; body: any }> => { const r = await fetch(`http://127.0.0.1:${door.port}/api${path}`, { ...init, headers: { "x-kiln-secret": door.secret, "content-type": "application/json" } }); return { status: r.status, body: await r.json() }; }, post = (name: string, a: object) => call("/setup/act", { method: "POST", body: JSON.stringify({ act: name, ...a }) });
   x.page = async () => { const r = await call("/setup"); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; }; x.act = async (name, a = {}) => { const r = await post(name, a); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };

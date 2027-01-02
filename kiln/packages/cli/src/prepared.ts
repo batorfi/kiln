@@ -17,7 +17,7 @@ import { recordClient } from "./agent-service.ts";
 import { named, thingsOf } from "./agent-things.ts";
 import { digestOf } from "./bench-views.ts";
 import { filled, meantBy, type Meant } from "./command-list.ts";
-import { DEFAULT_CONFIG_DIR } from "./editor-service.ts";
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { factoryHome } from "./factory-home.ts";
 import { documentOf } from "./document-view.ts";
 import { sendView } from "./merge-view.ts";

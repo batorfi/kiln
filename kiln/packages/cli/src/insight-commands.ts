@@ -11,7 +11,7 @@ import { NOT_MEASURED, type Measure, type Tab } from "#server/insight/measures.t
 import type { Journey, Round, Stop } from "#server/insight/journey.ts";
 import { featureRecord, type FeatureRecord } from "#server/records.ts";
 import { recordOf } from "./which-record.ts";
-import { DEFAULT_CONFIG_DIR } from "./editor-service.ts";
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { factoriesOf } from "./factory-service.ts";
 import { named, plain } from "./team-words.ts";
 import { flags, unknown } from "./cli-flags.ts";

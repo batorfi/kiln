@@ -8,6 +8,7 @@
 // tree nothing has checked. T030: a missing `kiln.config/` directory or a tree that fails `checkConfig` refuses
 // startup by name, before any lane/residency object is even constructed — never a silent fallback to anything
 // hardcoded (User Story 2 Acceptance Scenario 4).
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { behindOthers, giveWay, openHostLane } from "#lane/giving-way.ts";
 import { createKilnProvider } from "#lane/kiln-provider.ts";
 import { createLane, type LaneModule } from "#lane/lane-task.ts";
@@ -23,8 +24,6 @@ import { createHealthApi, parsePauseRules, rulesWith, type Limits, type PauseRul
 
 const DEFAULT_BUDGET_BYTES = 64 * 1024 * 1024 * 1024; // used only when providers/ollama-local.yaml names no residency_budget_bytes of its own (a 96 GB M-series host measured, r16 research) — a documented code default, not a silent one, same precedent as config-roster.ts's own TIER_TIMEOUTS
 const DEFAULT_PORT = 11434;
-/** The repository's own `kiln.config/`, sibling of `kiln/` — identical resolution to `checks/config.ts`'s own `defaultDir`. */
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
 export interface RealWorkers {
   lane: LaneModule;

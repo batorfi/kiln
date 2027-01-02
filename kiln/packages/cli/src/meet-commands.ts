@@ -10,7 +10,7 @@ import type { MeetAct } from "#durable/walk/wait.ts";
 import { Board } from "#server/board-port.ts";
 import { gateName } from "#server/in-words.ts";
 import { featuresOf } from "#server/records.ts";
-import { DEFAULT_CONFIG_DIR } from "./editor-service.ts";
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { factoriesOf, meetingsOf, type Meetings, type MetSide } from "./factory-service.ts";
 import { clockOf, nameOf } from "./meet-view.ts";
 import { named, plain } from "./team-words.ts";
@@ -73,7 +73,7 @@ const wrong = (e: unknown): number => { if (!(e instanceof Wrong)) throw e; cons
 export async function meetCommand(sub: "wait" | "try-together", args: string[]): Promise<number> { try { return await withOwner(sub, args); } catch (e) { return wrong(e); } }
 
 export async function factoriesText(hostDir: string, configDir: string, meetings: boolean, json: boolean): Promise<string> {
-  const all = existsSync(hostDir) ? factoriesOf(hostDir, configDir) : [], m = await meetingsOf(hostDir, all.map((f) => ({ id: f.id, store: f.store, runs: false }))); if (meetings) return json ? JSON.stringify({ ...m, meetings: m.meetings.map((x) => ({ ...x, sides: x.sides.map(({ runs: _, ...s }) => s) })) }, null, 2) : meetingsText(m); // whether one runs is not asked here
+  const all = factoriesOf(hostDir, configDir), m = await meetingsOf(hostDir, all.map((f) => ({ id: f.id, store: f.store, runs: false }))); if (meetings) return json ? JSON.stringify({ ...m, meetings: m.meetings.map((x) => ({ ...x, sides: x.sides.map(({ runs: _, ...s }) => s) })) }, null, 2) : meetingsText(m); // whether one runs is not asked here
   const board = boardOf(hostDir).filter((o) => !over(o.state)), rows = all.map((f) => ({ factory: f.name, id: f.id, store: f.store, features: board.filter((o) => resolve(o.store) === resolve(f.store)).map((o) => ({ name: o.title, project: o.projectName, gate: o.gateName, state: o.state, waitsFor: o.waitsFor && { name: o.waitsFor.title, factory: o.waitsFor.factory } })) }));
   if (json) return JSON.stringify(rows, null, 2); if (rows.length === 0) return "This workshop has no factory.";
   return [...rows.flatMap((r) => [r.factory, ...(r.features.length === 0 ? ["  nothing is under way"] : r.features.map((x) => `  ${x.name ?? "a restricted feature"}   ${x.project}   ${x.gate}${x.waitsFor ? `, waits for ${nameOf(x.waitsFor.name)} in ${x.waitsFor.factory}` : x.state === "stands-still" ? ", stands still" : ""}`))]), ...(m.meetings.length > 0 ? ["", `${m.meetings.length} file${m.meetings.length === 1 ? " is" : "s are"} changed by two features. kiln factories --meetings shows which.`] : [])].join("\n");

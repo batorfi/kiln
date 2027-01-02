@@ -9,6 +9,7 @@ export const WORKSHOP_PAGES: Record<string, PageAt> = {
   "/insights": { name: "Insights", file: "insights.html", menu: true },
   "/feed": { name: "Feed", file: "s19-feed.html", menu: true },
   "/health": { name: "Health", file: "health.html", menu: true },
+  "/version": { name: "Version", file: "version.html" },
   "/policy": { name: "Models & policy", file: "policy.html", menu: true },
   "/policy/roles": { name: "Agents", file: "roles.html" },
   "/policy/agents": { name: "Other agents", file: "agents.html" },
@@ -31,6 +32,10 @@ export const FACTORY_PAGES: Record<string, PageAt> = {
   bench: { name: "Bench", file: "s17-bench.html", menu: true },
   concepts: { name: "Concepts", file: "s21-concepts.html", menu: true },
 };
+/** r32 (design p3): the first page of the demo, and which of the others it shows: those that read a record. */
+export const DEMO_PAGE: PageAt = { name: "Demo", file: "demo.html" };
+export const DEMO_PAGES: ReadonlySet<string> = new Set(["/records", "feature", "step", "record"]);
+export const DEMO_MENU: MenuEntry[] = [{ name: "The demo", to: "/", ofFactory: false }, { name: "Records", to: "/records", ofFactory: false }];
 /** The order of the approved design (decision 1). */
 const MENU = ["/needs", "/feed", "/", "concepts", "knowledge", "bench", "/records", "/insights", "/explore", "/team", "/policy", "/health"];
 export interface MenuEntry { name: string; to: string; ofFactory: boolean }
@@ -49,6 +54,8 @@ export const OLD: Record<string, { page: string; ofFactory: boolean }> = {
 
 /** Files of this server only, and no script or style inside a page: what a person, a model or a repository wrote cannot run (FR-011). */
 export const CONTENT_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/** For a page that a model drew: it stands in a frame, runs nothing and loads nothing. */
+export const DRAWING_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox";
 export const PAGE_HEADERS = { "content-type": "text/html; charset=utf-8", "content-security-policy": CONTENT_POLICY, "referrer-policy": "no-referrer", "x-content-type-options": "nosniff", "cache-control": "no-store" };
 const escape = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 /** A page that only says something. */

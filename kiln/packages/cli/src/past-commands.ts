@@ -1,10 +1,9 @@
 // r36 T028 (FR-030 to FR-034, FR-070, design 7): the past in the terminal. `kiln record at` shows a factory, or all of them, as they were; `kiln record why` shows what led to an entry. It reads the record like any reader: no owner has to run, and nothing is written.
-import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { factoryAt, NoMoment, whyOf, type Asked, type FactoryThen, type Then } from "#server/past.ts";
 import { hasRecord } from "#server/records.ts";
-import { DEFAULT_CONFIG_DIR } from "./editor-service.ts";
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { factoriesOf } from "./factory-service.ts";
 import { flags, unknown } from "./cli-flags.ts";
 import { named, plain } from "./team-words.ts";
@@ -37,7 +36,7 @@ export async function pastCommand(sub: "at" | "why", args: string[]): Promise<nu
   if ("error" in f) return usage(String(f.error)); const odd = unknown(f, ["in", "store", "host-dir", "config-dir"]); if (odd) return usage(odd); if (said === undefined) return usage(sub === "at" ? "say an entry, or a day and a time" : "say which entry");
   const q = momentSaid(said); if (q === null || (sub === "why" && q.entry === undefined)) return usage(sub === "at" ? `KILN cannot tell which moment "${named(said, 60)}" is` : `"${named(said, 60)}" is not the number of an entry`);
   try {
-    const hostDir = resolve(f["host-dir"] ?? DEFAULT_HOST_STORE_PATH), configDir = resolve(f["config-dir"] ?? DEFAULT_CONFIG_DIR), all = f.in === undefined && f.store === undefined && existsSync(hostDir) ? factoriesOf(hostDir, configDir) : [];
+    const hostDir = resolve(f["host-dir"] ?? DEFAULT_HOST_STORE_PATH), configDir = resolve(f["config-dir"] ?? DEFAULT_CONFIG_DIR), all = f.in === undefined && f.store === undefined && factoriesOf(hostDir, configDir);
     if (sub === "at" && q.time !== undefined && all.length > 1) {
       const me = personHere(hostDir, configDir), out = [`The workshop on ${at(q.time)}. This is the past. Each factory at its own last entry before that time.`]; let read = 0;
       for (const k of all) {

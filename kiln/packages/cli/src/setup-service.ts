@@ -1,5 +1,6 @@
 // r61 T056, T057 (FR-050, FR-054, SC-006, research R12): setup on a page. Every step has two halves: what was found and what would be written, and doing exactly that. The second half is the step of `setup-steps.ts` that `kiln init --no-browser` runs too, with the same `setup.yaml`, so either way goes on where the other stopped.
 // Nothing is downloaded before a person has seen its name, where it comes from and how large it is. A key of a provider is never asked for: KILN says where to put it, and looks only whether one is there.
+import { openRouterCredit, type Credit } from "#workers/credit.ts";
 import { existsSync, mkdirSync, readFileSync, statfsSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join } from "node:path";
@@ -32,7 +33,7 @@ import type { Runs } from "./setup-owner.ts";
 import { giverOf, loadState, runStep, SETUP_STEPS, spacesHome, startFrom, type SetupState, type SetupStep, type StepContext } from "./setup-steps.ts";
 import { act, look, modelSaid, only, text, type Fields } from "./web-acts.ts";
 
-export interface SetupTools { installed(): Promise<Installed[]>; download: typeof downloadModel; /** Of the disk that models are kept on. */ free(): number | null; env: Record<string, string | undefined>; /** Does one step. A test plays the models. */ step: typeof runStep }
+export interface SetupTools { installed(): Promise<Installed[]>; download: typeof downloadModel; /** Of the disk that models are kept on. */ free(): number | null; env: Record<string, string | undefined>; /** Does one step. A test plays the models. */ step: typeof runStep; /** r32: what is left at OpenRouter. */ credit(): Promise<Credit> }
 export interface SetupDeps {
   hostDir: string; configDir: string; me: () => string; changed: () => void; machine: Machine;
   /** `kiln init` runs the factory itself. Left out: a person starts it. */
@@ -57,7 +58,7 @@ export class SetupService {
   private down: { model: string; percent: number; state: "working" | "failed" | "done"; say: string; stop(): void } | null = null;
   constructor(d: SetupDeps) {
     this.d = d;
-    this.t = { installed: installedWithSize, download: downloadModel, env: process.env, step: runStep, free: () => { try { const s = statfsSync(existsSync(join(homedir(), ".ollama")) ? join(homedir(), ".ollama") : homedir()); return s.bavail * s.bsize; } catch { return null; } }, ...d.tools };
+    this.t = { installed: installedWithSize, download: downloadModel, env: process.env, step: runStep, credit: () => openRouterCredit({ env: this.t.env }), free: () => { try { const s = statfsSync(existsSync(join(homedir(), ".ollama")) ? join(homedir(), ".ollama") : homedir()); return s.bavail * s.bsize; } catch { return null; } }, ...d.tools };
   }
 
   // ── what is known ──
@@ -240,5 +241,5 @@ export class SetupService {
   }
   /** What setup itself has begun, and nobody else goes on with. */
   end(): void { if (this.down?.state === "working") this.down.stop(); }
-  routes(): Route[] { return [look("/setup", () => this.page()), act("/setup/act", (a) => this.act(a).catch((e: unknown) => { if (e instanceof ExploreError || e instanceof GitFailure) throw new Fault(422, why(e)); throw e; }))]; }
+  routes(): Route[] { return [look("/setup", () => this.page()), look("/setup/credit", async () => ({ hosts: this.t.env.OPENROUTER_API_KEY ? [{ host: "OpenRouter", tells: true, ...(await this.t.credit()) }] : [], at: Date.now() })), act("/setup/act", (a) => this.act(a).catch((e: unknown) => { if (e instanceof ExploreError || e instanceof GitFailure) throw new Fault(422, why(e)); throw e; }))]; }
 }

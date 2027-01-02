@@ -1,6 +1,7 @@
 // r63 T038 (FR-036, US7.9): keys and private paths in what would be pushed are found in every commit and in the text, and only their place is said.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,4 +24,10 @@ test("a path of somebody's computer is found in the text, in a message and in a 
 test("what the code host has already is not searched again, and a line that looks like a head of a diff hides nothing", () => repo(async (dir, commit) => {
   const old = commit({ "old.ts": `const t = "${KEY}";\n` }); git(dir, "update-ref", "refs/remotes/origin/main", old); assert.deepEqual((await privateIn(dir, CLEAN)).found, []);
   commit({ "b.patch": `diff --git a/x b/x\n+++ /dev/null\n@@ -1,5 +0,0 @@\ntoken = "${KEY}"\n` }); assert.deepEqual((await privateIn(dir, CLEAN)).found.map((f) => [f.file, f.line]), [["b.patch", 4]]);
+}));
+test("the checksum of a file that goes out in the same commit is no key, and any other one still is", () => repo(async (dir, commit) => {
+  const sum = (text: string): string => createHash("sha256").update(text).digest("hex"), plan = "Write the plan.\n", list = (x: string): string => `{\n  "files": {\n    ".pi/plan.md": "${x}"\n  }\n}\n`;
+  commit({ ".pi/plan.md": plan, "right.json": list(sum(plan)) }); assert.deepEqual((await privateIn(dir, CLEAN)).found, []);
+  commit({ ".pi/plan.md": "Write another plan.\n", "wrong.json": list(sum("something that is in no file")), "both.json": `{ "sha256": "${sum("Write another plan.\n")}", "token": "${KEY}" }\n` });
+  assert.deepEqual((await privateIn(dir, CLEAN)).found.map((f) => [f.file, f.line]).sort(), [["both.json", 1], ["wrong.json", 3]]);
 }));

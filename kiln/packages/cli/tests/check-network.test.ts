@@ -40,7 +40,7 @@ test("kiln check network on the real tree exits 0 and reports the files scanned 
   // r63 adds workshop/src/copies.ts (git) and bench/src/spike/contained.ts (commands that are shut in), to 37.
   // r66 takes packages/workshop/src/overlap.ts away: what features have in common is read from the board. 36.
   // r68 adds packages/cli/src/prepared.ts (KILN's own command line, for a prepared step). 37.
-  assert.match(r.stdout, /note: allowlist: 37 entries/);
+  assert.match(r.stdout, /note: allowlist: 41 entries/);
 });
 
 test("a fetch( planted in packages/lane/src exits 1, naming the file and network-call", () => {

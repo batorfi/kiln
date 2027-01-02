@@ -54,6 +54,15 @@ function modelOf(c: ParsedConfig, factory: string, role: string): ModelEntry | n
 const KEYS: Record<string, string> = { openrouter: "OPENROUTER_API_KEY", anthropic: "ANTHROPIC_API_KEY" };
 /** The name of the variable that has the key, and never the key. */
 const keyOf = (credentials: unknown, type: unknown): string | null => { const m = /^(?:env:([A-Za-z_][A-Za-z0-9_]*)|\$\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Z_][A-Z0-9_]*))$/.exec(String(credentials ?? "")); return m?.[1] ?? m?.[2] ?? m?.[3] ?? KEYS[String(type)] ?? null; };
+/** r32 (FR-015): the hosts elsewhere that are paid for what the agents of this factory do, by the providers that serve them first. A model in the person's own network costs nothing there. */
+export function hostsOf(c: ParsedConfig, factory: string, flow: FlowDefinition): { name: string; type: string; key: string | undefined }[] {
+  const out = new Map<string, { name: string; type: string; key: string | undefined }>();
+  for (const role of rolesNeeded(flow)) {
+    const m = modelOf(c, factory, role); if (!m || modelLocalityOf(c, m) !== "remote") continue;
+    const at = String(Array.isArray(m.providers) ? (m.providers[0] as { name?: unknown } | undefined)?.name : m.provider), p = c.providers.get(at), type = String(p?.type ?? at); out.set(at, { name: type === "openrouter" ? "OpenRouter" : type === "anthropic" ? "Anthropic" : at, type, key: keyOf(p?.credentials, p?.type) ?? undefined });
+  }
+  return [...out.values()];
+}
 /** The kinds of text that this role may not send there. A step can hold any of them, so each has to be allowed. */
 function shut(c: ParsedConfig, factory: string, role: string, where: "private" | "remote"): string[] {
   const f = c.factories.get(factory); if ((f?.profile ?? "local-only") === "local-only") return Object.keys(KINDS);

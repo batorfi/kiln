@@ -1,4 +1,5 @@
 // r56 (contracts/knowledge.md): `kiln wiki query`, `questions`, `file`, `stop` and `forget`. A question and its answer are in the private store of the person who asks; the factory hears an identifier. Only a filed page is for others.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { createInterface } from "node:readline/promises";
 import { resolve } from "node:path";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
@@ -16,7 +17,6 @@ import { begin, draftPage, ENDED, forget, keeperOf, named, sayWho, shown, viewOf
 import { knowledgeAt, mayWrite, openKnowledge, SCOPE_WORDS, SCOPES, type KnowledgeCtx } from "./knowledge-service.ts";
 import { WIKI_USAGE } from "./wiki-usage.ts";
 
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 const VALUES = ["store", "question", "vault", "feature", "file-as", "as", "by", "host-dir", "config-dir"];
 /** What a page or a model says goes to a terminal as text: nothing in it may move the cursor or colour what follows. */
 export const plain = (s: string): string => s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, " ");

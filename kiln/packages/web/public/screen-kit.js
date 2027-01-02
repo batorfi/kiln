@@ -30,7 +30,7 @@ window.kilnScreen = function (own) {
   var many = function (n, one, more) { return n + " " + (n === 1 ? one : more || one + "s"); };
 
   // ── pictures: a scene that KILN laid out. Shapes and text only ──
-  var NS = document.querySelector(".nav-rail svg").namespaceURI, markers = 0;
+  var NS = document.querySelector("svg").namespaceURI, markers = 0;
   function el(name, attributes, parent) { var e = document.createElementNS(NS, name); Object.keys(attributes).forEach(function (k) { e.setAttribute(k, attributes[k]); }); if (parent) parent.append(e); return e; }
   function draw(scene, label) {
     var id = "point" + ++markers, svg = el("svg", { viewBox: "0 0 " + scene.width + " " + scene.height, width: scene.width, role: "img", "aria-label": label || "Picture", class: "scene" });

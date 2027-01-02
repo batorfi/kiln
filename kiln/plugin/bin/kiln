@@ -21,9 +21,12 @@ if [ -z "$found" ]; then
   old=$IFS; IFS=:
   for d in $PATH; do case $d in /*) ;; *) continue ;; esac; [ "$(CDPATH= cd -- "$d" 2>/dev/null && pwd -P)" = "$own" ] && continue; [ -f "$d/kiln" ] && [ -x "$d/kiln" ] && { program=$d/kiln; break; }; done
   IFS=$old
+  # Where install.sh puts it. Claude Code does not always have that folder in its PATH.
+  mine=${HOME:-/nowhere}/.local/bin/kiln
+  if [ -z "$program" ] && [ -f "$mine" ] && [ -x "$mine" ] && [ -O "$mine" ]; then program=$mine; fi
 fi
 if [ -z "$found$program" ]; then
-  say "KILN was not found. Name its folder in KILN_FOLDER, for example: export KILN_FOLDER=\"\$HOME/kiln\""; exit 127
+  say "KILN was not found. Install it as github.com/batorfi/kiln says, or, if you have its source, name that folder in KILN_FOLDER, for example: export KILN_FOLDER=\"\$HOME/src/kiln\""; exit 127
 fi
 if [ "${1:-}" = --where ]; then printf '%s\n' "${found:-$program}"; exit 0; fi
 

@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { WorkshopStore } from "#server/factory-registry.ts";
 import type { Route } from "#server/http.ts";
@@ -13,7 +14,7 @@ import { findZed, startZed } from "./editor.ts";
 import { ownCopyOf, PlaceService, type Opened } from "./place-service.ts";
 import { act, look, only, text, type Fields } from "./web-acts.ts";
 
-export const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname, MAIN = fileURLToPath(new URL("./main.ts", import.meta.url));
+export const MAIN = fileURLToPath(new URL("./main.ts", import.meta.url));
 interface Dirs { hostDir: string; configDir: string }
 const same = (a: string, b: string): boolean => resolve(a) === resolve(b);
 /** The tasks for Zed. Its names of what is open are from its documentation of tasks. A folder of KILN is named only where it is not the usual one. */

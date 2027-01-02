@@ -10,6 +10,7 @@
 // ever sees it (kiln.config/agents/keeper.md's own "cite only code excerpts already given to you" rule).
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { DEFAULT_CODE_ROOT } from "#record/places.ts";
 
 const run = promisify(execFile);
 
@@ -17,7 +18,7 @@ export class CodeGitError extends Error {
   override name = "CodeGitError";
 }
 
-export const DEFAULT_CODE_ROOT = new URL("../../../../", import.meta.url).pathname;
+export { DEFAULT_CODE_ROOT };
 
 async function git(root: string, args: string[]): Promise<string> {
   try {

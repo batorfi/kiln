@@ -2,6 +2,7 @@
 // <id>`, `kiln health snooze <id> --for <duration>`. Reads/writes the workshop's own `WorkshopStore` directly —
 // works whether or not `kiln workshop start` is running (FR-021's "unknown since" case IS a down supervisor,
 // never a tool failure) — exactly the SAME "offline record read" convention `record-commands.ts` already uses.
+import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { writeFileSync } from "node:fs";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { DEFAULT_UNKNOWN_SINCE_MS, isUnknownSince } from "#server/health/heartbeat.ts";
@@ -13,8 +14,6 @@ import { acknowledge, bundleText, leave, parseDuration } from "./health-service.
 import { plain } from "./team-words.ts";
 import { traceChecks } from "./trace-service.ts";
 
-/** The repository's own `kiln.config/`, sibling of `kiln/` — identical resolution to `workshop-commands.ts`'s own `DEFAULT_CONFIG_DIR` (same nesting depth, `packages/cli/src/`). */
-const DEFAULT_CONFIG_DIR = new URL("../../../../kiln.config/", import.meta.url).pathname;
 
 const USAGE = `usage: kiln health [--host-dir <path>] [--json]
        kiln health ack <signal-id> [--host-dir <path>] [--by <actor>]

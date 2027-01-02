@@ -1,5 +1,6 @@
 // r61 T038, T040 (FR-031, SC-008): what `kiln health` and the page Health share. The terminal and the browser read the same entries, say "I know" and "later" in the same way, and make the same bundle.
 // It reads the workshop's own store, so it answers also when nothing else of KILN runs. What was not looked at is unknown, and never well.
+import { versionLine } from "./version-service.ts";
 import { existsSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { STORE_FILE } from "#durable/library/open.ts";
@@ -37,7 +38,7 @@ export const needsALook = (hostDir: string, now = Date.now()): number => atHealt
 
 export interface HealthLine extends Said { id: string; kind: "danger" | "wait" | "info"; word: string; since: number; times: number; last: number; /** Until when it was left. */ until: number | null; /** A broken promise cannot be left for later. */ mayWait: boolean }
 export interface Check { what: string; kind: "ok" | "danger" | "wait"; word: string; since: number | null; to?: string }
-export interface HealthPage { /** When KILN last looked by itself. Null: it never did. */ looked: number | null; unknown: boolean; needs: HealthLine[]; seen: HealthLine[]; later: HealthLine[]; checks: Check[]; crash: { id: string; at: number; means: string; known: boolean } | null }
+export interface HealthPage { /** r32 */ kiln: { version: string; installed: boolean; newest: string | null }; /** When KILN last looked by itself. Null: it never did. */ looked: number | null; unknown: boolean; needs: HealthLine[]; seen: HealthLine[]; later: HealthLine[]; checks: Check[]; crash: { id: string; at: number; means: string; known: boolean } | null }
 const LATER: Record<string, number> = { "1h": 3_600_000, "1d": 86_400_000 }, LOW_DISK = 10 * 1024 ** 3;
 
 const lineOf = (s: HealthSignal): HealthLine => ({ id: s.id, ...saidOf(s), kind: s.brokenGuarantee || s.severity === "critical" ? "danger" : s.severity === "info" ? "info" : "wait", word: s.brokenGuarantee ? "Promise broken" : s.severity === "critical" ? "Broken" : s.severity === "info" ? "To know" : "Needs a look", since: s.since, times: s.recurrenceCount + 1, last: s.updatedAt, until: s.state === "snoozed" ? s.snoozedUntil : null, mayWait: !s.brokenGuarantee });
@@ -70,7 +71,7 @@ export class HealthService {
     ];
     checks.push(...traceChecks(this.d.hostDir, factories.map((f) => ({ own: f.own ?? f.id, name: f.name })))); // r36
     const m = this.d.machine; m?.look(); for (const x of m?.words() ?? []) if (x.key !== "hardware") checks.push({ what: x.what, kind: x.kind === "neutral" ? "wait" : x.kind, word: x.word, since: m!.at });
-    return { looked, unknown, needs: needs.map(lineOf), seen: rest.filter((s) => s.state === "acknowledged").map(lineOf), later: rest.filter((s) => s.state === "snoozed").map(lineOf), checks, crash: crash && { id: crash.id, at: crash.updatedAt, means: saidOf(crash).means, known: crash.state === "acknowledged" } };
+    return { kiln: versionLine(), looked, unknown, needs: needs.map(lineOf), seen: rest.filter((s) => s.state === "acknowledged").map(lineOf), later: rest.filter((s) => s.state === "snoozed").map(lineOf), checks, crash: crash && { id: crash.id, at: crash.updatedAt, means: saidOf(crash).means, known: crash.state === "acknowledged" } };
   }
 
   /** What would be saved, whole, so that a person reads it first. It is saved by their browser, and KILN sends it to nobody. */

@@ -6,9 +6,9 @@ import { join } from "node:path";
 import { checkConfig } from "#record/config/check.ts";
 import { modelLocalityOf } from "#record/config/locality.ts";
 import { readConfig, readTiers, writeTiersFile, type ParsedConfig } from "#record/config/read.ts";
+import { DELIVERED as SHIPPED } from "#record/places.ts";
 import { v2 } from "#contracts/flow/v2.ts";
 
-const SHIPPED = new URL("../../../../../kiln.config/", import.meta.url).pathname;
 const DELIVERED = JSON.parse(readFileSync(new URL("./delivered-roles.json", import.meta.url), "utf8")) as Record<string, [version: number, digest: string][]>;
 /** The file as KILN delivers it now. */
 export const shippedRole = (role: string): string => readFileSync(join(SHIPPED, "agents", `${role}.md`), "utf8");
