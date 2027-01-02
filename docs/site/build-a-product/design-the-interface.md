@@ -3,7 +3,7 @@ type: Guide
 title: Design the interface
 description: How screens are agreed as drawings before they are built, and what is checked afterwards.
 parent: Build a product with KILN
-nav_order: 6
+nav_order: 7
 tags: [user, design, experience]
 minutes: 7
 before: From an idea to a roadmap

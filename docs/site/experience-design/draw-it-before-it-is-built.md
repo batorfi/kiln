@@ -7,7 +7,7 @@ nav_order: 4
 tags: [user, design, experience]
 minutes: 8
 before: Write the experience charter
-status: draft
+status: stable
 ---
 
 # Draw it before it is built

@@ -7,7 +7,7 @@ nav_order: 1
 tags: [everybody, concepts]
 minutes: 8
 before: KILN on one page
-status: draft
+status: stable
 sources:
   - { id: naur-1985, title: "Programming as Theory Building", resource: "https://gist.github.com/onlurking/fc5c81d18cfce9ff81bc968a7f342fb1", author: "Peter Naur", last_modified: 1985-01-01 }
   - { id: fowler-brooks, title: "Mythical Man Month", resource: "https://martinfowler.com/bliki/MythicalManMonth.html", author: "Martin Fowler" }

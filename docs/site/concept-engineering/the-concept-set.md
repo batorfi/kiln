@@ -7,7 +7,7 @@ nav_order: 2
 tags: [user, concepts]
 minutes: 6
 before: What concept engineering is
-status: draft
+status: stable
 ---
 
 # The concept set

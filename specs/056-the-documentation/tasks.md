@@ -37,11 +37,12 @@ Tests come first and must fail first. Nothing is pushed before a yes. **[P]**: c
 - [x] T017 [US3] Part 6, nine pages (FR-014).
 - [x] T018 The person reads the story.
 - [x] T018a [US2] Two parts of their own, asked for on 2027-01-02: concept engineering with eight pages, experience design with seven. The parts after them move by two in the outline; the part numbers in the tasks below are those from before.
-- [ ] T018b The person reads these two parts.
+- [x] T018b The person reads these two parts.
 
 ## Phase 6: Every day, editors, services, teams (part E, US2)
 
-- [ ] T019 [US2] Part 7, five pages.
+- [x] T018c [US2] A page on writing the constitution, in part 5, asked for on 2027-01-02. Older pages that said too much about who gets the constitution are corrected.
+- [x] T019 [US2] Part 7 (now 9), five pages.
 - [ ] T020 [US2] Part 9, seven pages, Zed in full (FR-029).
 - [ ] T021 [US2] Part 10, seven services.
 - [ ] T022 [US2] Part 11, five pages.

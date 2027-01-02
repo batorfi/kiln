@@ -8,7 +8,7 @@ import { parse } from "yaml";
 import { DRAWINGS, draw } from "../../../release/draw.ts";
 import { BOOK } from "../../../release/story/booking.ts";
 import { MESSAGE, REPLY } from "../../../release/story/concepts.ts";
-import { CHARTER } from "../../../release/story/rules.ts";
+import { CHARTER, CONSTITUTION } from "../../../release/story/rules.ts";
 import { COMMANDS } from "../src/command-list.ts";
 import { notKnown } from "../src/help.ts";
 import { usageOf } from "../src/usage-lines.ts";
@@ -41,7 +41,7 @@ function wrong({ at, text }: Page, titles: string[]): string[] {
 }
 const pages = files(SITE).map((p) => ({ at: relative(SITE, p), text: readFileSync(p, "utf8") })), titles = pages.map((p) => String((parse(/^---\n([\s\S]*?)\n---/.exec(p.text)![1]!) as { title: string }).title));
 
-test("nothing is wrong with any page", () => { assert.ok(pages.length >= 73); assert.deepEqual(pages.flatMap((p) => wrong(p, titles).map((w) => `${p.at}: ${w}`)), []); assert.equal(new Set(titles).size, titles.length, "no two pages have one title"); });
+test("nothing is wrong with any page", () => { assert.ok(pages.length >= 80); assert.deepEqual(pages.flatMap((p) => wrong(p, titles).map((w) => `${p.at}: ${w}`)), []); assert.equal(new Set(titles).size, titles.length, "no two pages have one title"); });
 test("each part has a first page beside its folder, and its pages stand in an order without a gap", () => {
   for (const d of readdirSync(SITE, { withFileTypes: true }).filter((e) => e.isDirectory() && !/^_|^assets$|^pictures$/.test(e.name))) { const at = join(SITE, d.name); assert.ok(existsSync(`${at}.md`), d.name); const order = readdirSync(at).filter((f) => f.endsWith(".md")).map((f) => (parse(/^---\n([\s\S]*?)\n---/.exec(readFileSync(join(at, f), "utf8"))![1]!) as { nav_order: number }).nav_order).sort((a, b) => a - b); assert.deepEqual(order, order.map((_, i) => i + 1), d.name); }
 });
@@ -65,6 +65,7 @@ test("the story quotes what its screens show: the same words of a requirement, b
 test("the parts on concepts and on experience quote what their screens show: Mara's message, what is suggested, and the lines of the charter", () => {
   const at = (n: string): string => pages.find((p) => p.at === `${n}.md`)!.text, talk = at("concept-engineering/a-talk-with-the-concept-maker"); assert.ok(talk.includes(`kiln concept say booking "${MESSAGE}"`)); assert.equal(REPLY.proposals.length, 3); assert.match(talk, /accept booking 1 2\nkiln concept drop booking 3/);
   const quoted = [...at("experience-design/write-the-experience-charter").matchAll(/^> ((?:U|X|- J)\d.*)$/gm)].map((m) => m[1]!.replace(/^- /, "")); assert.equal(quoted.length, 3); for (const q of quoted) assert.ok(CHARTER.includes(`- ${q}`), q);
+  const law = at("build-a-product/write-the-constitution"), rule = /```markdown\n([\s\S]+?)```/.exec(law)![1]!; assert.ok(CONSTITUTION.includes(rule.trim()), "the rule on the page about the constitution is not the one of the screen"); for (const q of [...at("the-example/the-brief-the-rules-and-the-technology").matchAll(/^\d\. (.+)$/gm)].slice(0, 5)) assert.ok(CONSTITUTION.replace(", and nothing else.", ", and nothing else.").includes(q[1]!.replace(/\.$/, "")), q[1]);
 });
 test("the played shop refuses KILN from its source folder, which would use the settings of this repository", async () => {
   const { room } = await import("../../../release/walk.ts"); await assert.rejects(room("/nowhere", [process.execPath, join(REPO, "kiln/packages/cli/src/main.ts")], "/nowhere"), /uses the settings of this repository/);

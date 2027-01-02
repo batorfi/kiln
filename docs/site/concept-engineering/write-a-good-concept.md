@@ -7,7 +7,7 @@ nav_order: 4
 tags: [user, concepts]
 minutes: 8
 before: A talk with the concept-maker
-status: draft
+status: stable
 ---
 
 # Write a good concept

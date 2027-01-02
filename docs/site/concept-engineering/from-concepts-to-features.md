@@ -7,7 +7,7 @@ nav_order: 7
 tags: [user, concepts, roadmap]
 minutes: 8
 before: Approve a concept and keep its versions
-status: draft
+status: stable
 ---
 
 # From concepts to features

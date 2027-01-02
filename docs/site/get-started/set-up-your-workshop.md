@@ -44,7 +44,7 @@ Choose the project that KILN is to work on. It has to be a git repository, and a
 
 **KILN doesn't touch your folder.** It makes a copy of the project and works there, on a branch for each feature. You can go on working in yours as always.
 
-If the project has no **constitution** yet, KILN drafts one from what it finds in your project. These are the rules that everything must follow, for example "every change has a test" or "no new packages without a reason". Read it carefully and cross out what you don't mean. Five rules that you stand behind are better than twenty that sound good.
+If the project has no **constitution** yet, KILN begins one with the first lines of your README. These are the rules that everything must follow, for example "every change has a test" or "no new packages without a reason". Read it carefully and cross out what you don't mean. Five rules that you stand behind are better than twenty that sound good.
 
 You also decide where the models of this factory may run. You can [change it later](./costs-and-data.md#change-it).
 

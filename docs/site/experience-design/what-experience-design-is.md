@@ -7,7 +7,7 @@ nav_order: 1
 tags: [everybody, design, experience]
 minutes: 6
 before: The twelve gates
-status: draft
+status: stable
 ---
 
 # What experience design is

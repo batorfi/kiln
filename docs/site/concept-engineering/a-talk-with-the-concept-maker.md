@@ -7,7 +7,7 @@ nav_order: 3
 tags: [user, concepts]
 minutes: 8
 before: The concept set
-status: draft
+status: stable
 ---
 
 # A talk with the concept-maker

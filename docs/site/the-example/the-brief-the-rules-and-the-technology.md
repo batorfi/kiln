@@ -30,13 +30,13 @@ An agent helps her with each of them, by asking. "What happens with a guest who 
 
 KILN drafts a **constitution** from the brief. It has nine rules. Mara crosses out four of them, because they would be true for any project in the world. Five stay:
 
-1. No new package without a reason that is written down.
-2. Each function that decides something has a test.
-3. About a guest we keep the name and the telephone number, and nothing else.
-4. Nobody has to use the page. Everything can also be done by a call.
-5. Messages to guests are never sent without a person having seen the text once.
+1. No new package without a written reason.
+2. Every function that decides something has a test that fails when the decision is wrong.
+3. Of a guest we keep the name and the telephone number, and nothing else.
+4. Whatever can be done on the page can also be done by a call.
+5. No message goes to a guest before a person has read its text once.
 
-Every writer and every judge will get these rules with every feature. The third will matter sooner than she thinks.
+[Write the constitution](../build-a-product/write-the-constitution.md) shows them in full. The judges will measure every feature with them. The third will matter sooner than she thinks.
 
 ## With what it is built
 

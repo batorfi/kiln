@@ -7,7 +7,7 @@ nav_order: 6
 tags: [user, concepts, team]
 minutes: 6
 before: Write a good concept
-status: draft
+status: stable
 ---
 
 # Approve a concept and keep its versions

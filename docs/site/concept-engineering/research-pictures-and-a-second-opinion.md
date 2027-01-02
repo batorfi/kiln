@@ -7,7 +7,7 @@ nav_order: 5
 tags: [user, concepts, research]
 minutes: 6
 before: A talk with the concept-maker
-status: draft
+status: stable
 ---
 
 # Research, pictures and a second opinion

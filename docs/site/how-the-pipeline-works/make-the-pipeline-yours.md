@@ -16,11 +16,11 @@ You can change who works, with which model and by which rules. You can hand over
 
 ## Change the rules
 
-Begin here, because it has the most effect. The **constitution** of your project is read by every writer and every judge. If you find yourself writing the same comment for the third time, it belongs there.
+Begin here, because it has the most effect. The **constitution** of your project is what the designers, the writer of the specification and the judges go by. If you find yourself writing the same comment for the third time, it belongs there.
 
 > Messages to guests are never sent without a person having seen the text once.
 
-Write rules that can be broken. "The code is clean" helps nobody. "No function without a test" can be checked.
+Write rules that can be broken. "The code is clean" helps nobody. "No function without a test" can be checked. There is a [whole page](../build-a-product/write-the-constitution.md) about it.
 
 ## Change a model
 

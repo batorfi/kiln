@@ -71,6 +71,7 @@ Guides for real work, each from a situation to its end.
 | Legacy code | Nobody knows any more how it works | U |
 | Design the interface | The feature has screens | U |
 | From the first feature to a whole product | I want to keep going for months | D |
+| Write the constitution (asked for by human@batorfi on 2027-01-02) | Which rules always hold, how do I write one that works, and who reads it? | D U C |
 
 ## 6. Concept engineering
 

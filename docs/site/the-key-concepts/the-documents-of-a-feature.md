@@ -42,7 +42,7 @@ It also works in the other direction. Code that belongs to no requirement is a q
 
 ## The constitution
 
-One document stands above all others. The **constitution** has the rules that hold for every feature of the project, such as "no new packages without a reason". Every writer and every judge gets it. You approve it before the first feature, and it should change rarely.
+One document stands above all others. The **constitution** has the rules that hold for every feature of the project, such as "no new packages without a reason". Those who write the architecture, the specification and the plan work with it, and the judges measure with it. You approve it before the first feature, and it should change rarely. How to write one is in [Write the constitution](../build-a-product/write-the-constitution.md).
 
 ## When documents go out of date
 

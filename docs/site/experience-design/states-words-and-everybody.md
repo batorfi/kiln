@@ -7,7 +7,7 @@ nav_order: 5
 tags: [user, design, experience, accessibility]
 minutes: 8
 before: Draw it before it is built
-status: draft
+status: stable
 sources:
   - { id: wcag-22, title: "Web Content Accessibility Guidelines 2.2", resource: "https://www.w3.org/TR/WCAG22/", author: "W3C", last_modified: 2024-12-12 }
   - { id: w3c-tools, title: "Selecting Web Accessibility Evaluation Tools", resource: "https://www.w3.org/WAI/test-evaluate/tools/selecting/", author: "W3C Web Accessibility Initiative", last_modified: 2024-05-13 }

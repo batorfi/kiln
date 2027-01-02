@@ -1,4 +1,4 @@
-// r70: the experience charter and the design system of the tea shop, as the project already has them when KILN comes. They are played for the screens of the part on experience design. The people and the shop are invented.
+// r70: the constitution, the experience charter and the design system of the tea shop, as the project already has them when KILN comes. They are played for the screens of the part on experience design. The people and the shop are invented.
 export const CHARTER = `# Experience charter
 
 ## Users
@@ -50,4 +50,29 @@ Button, field, list of times, message.
 ## Specimen page
 
 Not decided yet: whether the shop's sign gives us its typeface.
+`;
+/** The five rules that Mara keeps. The page about the constitution quotes them, and a test compares the two. */
+export const CONSTITUTION = `# Project Constitution
+
+## Core Principles
+
+### Principle 1
+No new package without a written reason. Each one is code that we run and have not read.
+*Cited from:* Product brief, Constraints
+
+### Principle 2
+Every function that decides something has a test that fails when the decision is wrong.
+*Cited from:* Product brief, Quality attributes
+
+### Principle 3
+Of a guest we keep the name and the telephone number, and nothing else. Both are deleted 30 days after the visit.
+*Cited from:* Product brief, Constraints
+
+### Principle 4
+Whatever can be done on the page can also be done by a call. No guest is turned away because of the page.
+*Cited from:* Vision
+
+### Principle 5
+No message goes to a guest before a person has read its text once.
+*Cited from:* Ben, on the evening of the brief
 `;

@@ -30,7 +30,7 @@ KILN doesn't begin a feature in a new codebase before these three are approved. 
 
 ## 2. The rules
 
-KILN drafts a **constitution** from your brief. Each rule says where it comes from. Cross out what you don't mean, and keep few.
+KILN drafts a **constitution** from your brief. Each rule says where it comes from. Cross out what you don't mean, and keep few. [Write the constitution](./write-the-constitution.md) shows how.
 
 If the product has screens, two more follow: the **experience charter** with the users, their most important journeys and the principles, and the **design system** with colours, type and components. [Design the interface](./design-the-interface.md) has more on them.
 

@@ -7,7 +7,7 @@ import { programAt } from "./tests/support/installed.ts";
 import { withChrome, type Page } from "../packages/cli/tests/support/chrome.ts";
 import { BOOK, STAFF, type Play } from "./story/booking.ts";
 import { CONCEPTS, talk, whole } from "./story/concepts.ts";
-import { CHARTER, DESIGN_SYSTEM } from "./story/rules.ts";
+import { CHARTER, CONSTITUTION, DESIGN_SYSTEM } from "./story/rules.ts";
 import { room, setUp, walk, type Room } from "./walk.ts";
 
 const ROOT = join(import.meta.dirname, "../.."), OUT = join(ROOT, "docs/site/pictures");
@@ -42,6 +42,8 @@ export async function screens(out: string, scenes: readonly Scene[], said: (line
     const failed = ended.flatMap((e) => (e.status === "rejected" ? [e.reason as Error] : [])); if (failed.length) throw new AggregateError(failed, failed.map((e) => e.message).join("\n"));
   } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 }
+/** What comes to Mara's mind while the factory works. */
+const day = async (r: Room): Promise<void> => { await r.must("feed", "capture", "--text", "A guest asked whether the window table can be booked. We say no so far."); await r.must("feed", "capture", "--text", "https://example.org/opening-hours"); };
 const H1 = "document.querySelector('main h1')", says = (w: string): string => `${H1} && /${w}/.test(document.querySelector('main').innerText)`;
 /** Scrolls until the first smallest piece of the page with these words stands `above` points below the upper edge. */
 const to = (w: string, above: number): string => `const e = [...document.querySelectorAll('main *')].filter((x) => x.children.length === 0 && x.getClientRects().length && /${w}/.test(x.textContent))[0]; if (!e) throw new Error('nothing says ${w}'); scrollTo(0, scrollY + e.getBoundingClientRect().top - ${above});`;
@@ -54,6 +56,8 @@ export const SCENES: readonly Scene[] = [
   { play: CONCEPTS, then: talk, gate: "gate0", shots: [{ name: "screen-concept-talk", page: "f/tea-shop/concepts", at: "/c/booking/work", ready: says("What does a guest do") }] },
   { play: CONCEPTS, then: whole, gate: "gate0", shots: [{ name: "screen-concept-set", page: "f/tea-shop/concepts", at: "/", ready: "document.querySelector('.scene')" }, { name: "screen-concept-page", page: "f/tea-shop/concepts", at: "/c/booking", ready: says("hour and a half") }] },
   { play: { ...BOOK, before: { ...BOOK.before, ".specify/memory/experience-charter.md": CHARTER, ".specify/memory/design-system/design-system.md": DESIGN_SYSTEM } }, gate: "gate0", shots: [{ name: "screen-charter", page: "f/tea-shop/foundations", at: "/charter", ready: says("Free or taken comes first") }] },
+  { play: { ...BOOK, before: { ...BOOK.before, ".specify/memory/constitution.md": CONSTITUTION } }, gate: "gate0", shots: [{ name: "screen-constitution", page: "f/tea-shop/foundations", at: "/constitution", ready: says("No new package") }] },
+  { play: BOOK, gate: "3-spec", then: day, shots: [{ name: "screen-needs", page: "needs", ready: says("Open the brief") }, { name: "screen-feed", page: "feed", ready: says("window table") }, { name: "screen-health", page: "health", ready: says("Free disk space") }] },
   { gate: "6a-ui-review", shots: [{ name: "screen-ui-review", page: "f/tea-shop/gate", gate: true, ready: says("UI review"), height: 1000 }] },
 ];
 if (import.meta.main) { const only = process.argv[3]; await screens(process.argv[2] ?? OUT, only ? SCENES.filter((s) => s.shots.some((x) => x.name.includes(only))) : SCENES, (l) => console.log(l)); }

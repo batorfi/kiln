@@ -3,7 +3,7 @@ type: Guide
 title: From the first feature to a whole product
 description: How you keep a factory useful over months, and how you notice that something goes wrong.
 parent: Build a product with KILN
-nav_order: 7
+nav_order: 8
 tags: [user, product, roadmap]
 minutes: 7
 before: From an idea to a roadmap
@@ -44,7 +44,7 @@ If you wait a lot, the work may be split in two factories: one for the product a
 
 **You approve without reading.** Then the gates are theatre. Make the features smaller, or build fewer of them.
 
-**You write the same comment again and again.** It belongs into the constitution.
+**You write the same comment again and again.** It belongs into the [constitution](./write-the-constitution.md).
 
 **Verification sends back more and more.** Often the specifications have become vague, because everybody believes they know what is meant.
 

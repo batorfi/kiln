@@ -36,7 +36,7 @@ With a model it also describes each module, and you can ask questions. [Legacy c
 Run `kiln init` in the project. If you have explored it before, **Make a factory of it** takes along what is known.
 
 - **Documents.** Tick only those that are still true. They become pages of the knowledge base, and whoever asks it gets their answer from there.
-- **The constitution.** KILN drafts it from what it finds. Write down what your team does without saying it, such as "money is counted in cents" or "no change to the public interface without a new version".
+- **The constitution.** KILN begins it with the first lines of your README, and that is hardly more than an empty page. [Write it](./write-the-constitution.md): put down what your team does without saying it, such as "money is counted in cents" or "no change to the public interface without a new version".
 - **Where models may run.** It is your employer's code. Ask before you allow anything elsewhere.
 
 Nothing of this changes your repository on the code host.
