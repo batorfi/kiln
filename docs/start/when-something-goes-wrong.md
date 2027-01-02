@@ -9,7 +9,7 @@ kiln health
 
 ## The terminal does not find `kiln`
 
-The command is in `~/.local/bin`, and your terminal does not look there. Put this line into `~/.zshrc`, and open a new terminal:
+Open a new terminal window first. A window that was open during the installation does not know KILN yet. If that does not help, your terminal does not look into `~/.local/bin`. Put this line at the end of `~/.zshrc`, and open a new window:
 
 ```text
 export PATH="$HOME/.local/bin:$PATH"

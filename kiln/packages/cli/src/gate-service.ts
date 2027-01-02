@@ -1,5 +1,6 @@
 // r61 T018 (FR-020 to FR-024, FR-027): what the pages of a factory show and do at its gates and about its running step. A page names a gate, a feature or a step; everything else, also the folder and the model, is worked out here.
 // Each act is the one that the terminal makes: the same function, so the same events. The person is never named by the request.
+import { DRAWING_POLICY } from "#server/door/pages.ts";
 import { roleSaid } from "#contracts/flow/work.ts";
 import type { Way } from "#durable/walk/stop.ts";
 import { commandsFault } from "#durable/walk/commands.ts";

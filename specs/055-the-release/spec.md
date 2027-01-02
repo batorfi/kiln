@@ -134,7 +134,7 @@ All checks passed. One command makes the package and a list of what is in it, fr
 **Getting it**
 
 - **FR-001**: One line on the first page of the project MUST install KILN for the person who runs it, without a password of the machine and without an account.
-- **FR-002**: The installer MUST say before it begins what it puts where, and MUST put nothing anywhere else.
+- **FR-002**: The installer MUST say before it begins what it puts where, and MUST put nothing anywhere else. `kiln` MUST work from every folder in a new terminal window: where the terminal does not know the folder of the command, the installer adds one line to its settings, names the file before, and `kiln uninstall` removes the line (asked for by the person on 2027-01-02).
 - **FR-003**: It MUST check git, Node and Spec Kit, name what is missing with the line that gets it, and MUST NOT install any of them.
 - **FR-004**: It MUST compare what it fetched with the published checksum, and install nothing when they differ.
 - **FR-005**: It MUST leave either a working version or what was there before, at whatever moment it is broken off.
@@ -178,7 +178,7 @@ All checks passed. One command makes the package and a list of what is in it, fr
 - **FR-028**: It MUST stop on keys, email addresses, paths of a machine and unknown files.
 - **FR-029**: A list MUST go with it: version, commit, files with checksums, parts of others with licences, the oldest Node, the system, and which checks passed.
 - **FR-030**: The package itself MUST be tried before it is published: installed on an empty account, set up, a feature with played models to Merge, updated, taken back, removed.
-- **FR-031**: Only a person MUST be able to publish, for one named version. The version tag and the notes MUST be made with it.
+- **FR-031**: Only a person MUST be able to publish, for one named version. The version tag and the notes MUST be made with it. The notes of all versions MUST stand in one file of the repository, and GitHub, the update in the terminal and the update on the page MUST show the same words (asked for by the person on 2027-01-02).
 - **FR-032**: The product documents MUST say what the release holds, what was never tried, and what is known to be wrong.
 
 ### Key Entities
@@ -215,4 +215,4 @@ All checks passed. One command makes the package and a list of what is in it, fr
 - **What was set up from the source folder stays there.** Moving such a workshop into an installed KILN is not part of this.
 - **What is not part of it**: a background service, installing new versions by itself, sending faults or numbers to us, Windows, an app with an icon.
 - **No new requirement is needed.** SETUP-1 to SETUP-11 and M14 of the product requirements cover it. FR-015 goes beyond SETUP-3 and joins it with this approval.
-- **SC-001 needs a person, and a feature of theirs costs money** if their models are elsewhere. Who it is, the user says.
+- **A person is needed for SC-001, and a feature of theirs costs money** if their models are elsewhere. Who it is, the user says.

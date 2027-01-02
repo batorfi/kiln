@@ -28,10 +28,11 @@ const AT_A_GATE = (l: string): boolean => /^kiln (gate|needs|now|watch)/.test(l)
 test("there are the five documents, and every link in them leads to a file, and every part that is named is there", () => {
   assert.deepEqual(readdirSync(DOCS).sort(), [...FILES].sort());
   for (const f of FILES) for (const [, to] of text(f).matchAll(/\]\((?!https:)([^)]+)\)/g)) { const [file, part] = to!.split("#"), at = join(DOCS, file!); assert.ok(existsSync(at), `${f}: ${to}`); if (part) assert.ok([...readFileSync(at, "utf8").matchAll(/^#+ (.+)$/gm)].some((h) => h[1]!.toLowerCase().replace(/[^\w\- ]/g, "").replaceAll(" ", "-") === part), `${f}: ${to}`); }
-  assert.ok(readFileSync(join(REPO, "README.md"), "utf8").includes(LINE), "the first page has the same line");
+  const first = readFileSync(join(REPO, "README.md"), "utf8"), heads = [...first.matchAll(/^#+ (.+)$/gm)].map((h) => h[1]!.toLowerCase().replace(/[^\w\- ]/g, "").replaceAll(" ", "-")); assert.ok(first.includes(LINE), "the first page has the same line");
+  for (const [, to] of first.matchAll(/(?:\]\(|(?:src|href)=")((?:\.\/|#)[^)"]+)/g)) assert.ok(to!.startsWith("#") ? heads.includes(to!.slice(1)) : existsSync(join(REPO, to!)), `README.md: ${to}`); assert.ok(heads.includes("from-source"), "the installer names this part");
 });
 test("every command that they name exists, with its options", () => {
-  const named = FILES.flatMap((f) => [...text(f).matchAll(/`(kiln [^`\n]+)`/g)].map((m) => m[1]!)).concat(lines.filter((l) => l.startsWith("kiln "))); assert.ok(named.length > 25);
+  const named = [...FILES.map(text), readFileSync(join(REPO, "README.md"), "utf8")].flatMap((t) => [...t.matchAll(/(?:`|<code>)(kiln [^`<\n]+)(?:`|<\/code>)/g)].map((m) => m[1]!)).concat(lines.filter((l) => l.startsWith("kiln "))); assert.ok(named.length > 25);
   for (const l of named) { const [, ...a] = words(l); if (a[0]!.startsWith("--")) { assert.equal(l, "kiln --version"); continue; } assert.equal(notKnown(a), null, l); const usage = usageOf(a.filter((x) => !x.startsWith("-"))); assert.ok(usage, l); for (const o of a.filter((x) => x.startsWith("--"))) assert.ok(usage.includes(o), `${l}: ${o}`); }
   assert.ok(Object.keys(COMMANDS).length > 200);
 });
@@ -43,7 +44,7 @@ test("every line runs as it is written, in an account where nothing was before",
     await programAt(program, V); const main = [process.execPath, "--disable-warning=ExperimentalWarning", join(program, "kiln/packages/cli/src/main.ts")], r = await room(join(dir, "room"), main, join(REPO, "kiln.config/agents"), { env: { KILN_RELEASES: web.base, KILN_CREDIT_AT: "http://127.0.0.1:9" } });
     const run = async (l: string): Promise<void> => {
       ran.add(l); const [, ...a] = words(l); let out = "", code: number | null = 0;
-      if (l === "kiln watch") { const c = spawn(main[0]!, [...main.slice(1), ...a], { cwd: r.repo, env: r.env, stdio: ["ignore", "pipe", "pipe"] }); for (const s of [c.stdout, c.stderr]) s.on("data", (d) => { out += d; }); const gone = new Promise<void>((y) => c.once("close", (k) => { code = k; y(); })), late = setTimeout(() => { c.kill("SIGINT"); }, 2500); await gone; clearTimeout(late); if (!out.trim()) wrong.push(`${l}: it said nothing`); return; }
+      if (l === "kiln watch") { const c = spawn(main[0]!, [...main.slice(1), ...a], { cwd: r.repo, env: r.env, stdio: ["ignore", "pipe", "pipe"] }); for (const s of [c.stdout, c.stderr]) s.on("data", (d) => { out += d; }); const gone = new Promise<void>((y) => c.once("close", (k) => { code = k; y(); })), end = Date.now() + 40_000, late = setInterval(() => { if (out.trim() || Date.now() > end) c.kill("SIGINT"); }, 250); await gone; clearInterval(late); if (!out.trim()) wrong.push(`${l}: it said nothing`); return; }
       const x = await r.kiln(...a); out = x.out + x.err; code = x.code; const says = SAYS[l]; if (says ? !says.test(out) : code !== 0) wrong.push(`${l}: ${code} ${out.trim().slice(0, 300)}`);
     };
     try {

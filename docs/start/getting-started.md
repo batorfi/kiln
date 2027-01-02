@@ -23,7 +23,7 @@ You also need a project in git. An empty one will do.
 curl -fsSL https://github.com/batorfi/kiln/releases/latest/download/install.sh | sh
 ```
 
-It asks for no password and writes to two places: the program to `~/.local/share/kiln`, and the command to `~/.local/bin/kiln`. Before it unpacks anything, it checks that the file is the one that was published. If something is missing on your Mac, it says so and how to get it.
+It asks for no password. The program goes to `~/.local/share/kiln`, and the command to `~/.local/bin/kiln`. If your terminal does not look there, one line is added to its settings, such as `~/.zshrc`. Then open a new terminal window, and `kiln` works from every folder. Before it unpacks anything, it checks that the file is the one that was published. If something is missing on your Mac, it says so and how to get it.
 
 Look whether it is there, and what your Mac has:
 

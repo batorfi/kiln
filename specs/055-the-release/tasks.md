@@ -72,12 +72,12 @@ description: "Task list for the release of KILN (r32)"
 
 ## Phase 8: The end of building (part H)
 
-- [ ] T029 [US5] `kiln/release/try.ts`: the package itself, from nothing to removed (FR-030).
-- [ ] T030 [US5] `kiln/release/publish.ts`: refused without a trial, without a typed number, and for Claude Code. A draft first (FR-031, R11).
-- [ ] T031 The pages with the keyboard, at 390 pixels, in dark (SC-011).
-- [ ] T032 Killed at any moment while it updates: `cli/tests/update-kill.proof.test.ts` (SC-004, SC-005).
-- [ ] T033 A look for security: what is fetched, unpacked and started.
-- [ ] T034 The whole suite, all crash tests, `npm run check`. SETUP-3 in the product requirements. `notes.md`, with what is known to be wrong.
+- [x] T029 [US5] `kiln/release/try.ts`: the package itself, from nothing to removed (FR-030).
+- [x] T030 [US5] `kiln/release/publish.ts`: refused without a trial, without a typed number, and for Claude Code. A draft first (FR-031, R11).
+- [x] T031 The pages with the keyboard, at 390 pixels, in dark (SC-011).
+- [x] T032 Killed at any moment while it updates: `kiln/release/tests/update-kill.proof.test.ts` (SC-004, SC-005).
+- [x] T033 A look for security: what is fetched, unpacked and started.
+- [ ] T034 The whole suite, all crash tests, `npm run check`. SETUP-3 in the product requirements. `notes.md`, with what is known to be wrong. The release notes: one file, `RELEASE-NOTES.md`, and `npm run release -- notes` (asked for on 2027-01-02).
 
 ## Phase 9: After a yes for each (part I)
 

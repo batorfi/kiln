@@ -36,6 +36,8 @@ export function partsOf(lock: { packages?: Record<string, { version?: string; li
 }
 const partsText = (parts: readonly Part[]): string => `# The parts of others in KILN\n\nEach one lies in kiln/node_modules, with its own licence.\n\n| Part | Version | Licence |\n|---|---|---|\n${parts.map((p) => `| ${p.name} | ${p.version} | ${p.licence} |`).join("\n")}\n`;
 
+/** `^22.19.0 || >=24.1.0`: the oldest one. The installer and the update read this form only. Which lines between are left out, the installer says itself. */
+export function oldestOf(engines: string): string { const all = [...engines.matchAll(/(?:\^|>=)\s*(\d+\.\d+\.\d+)/g)].map((x) => x[1]!); if (all.length === 0) throw new NotMade(`nobody can read from "${engines}" which Node is needed`); return all.sort((a, b) => a.localeCompare(b, "en", { numeric: true }))[0]!; }
 /** The commit that a package is made from, or why none can be made. */
 export function commitFor(repo: string, version: string): { commit: string; at: number } {
   if (!VERSION.test(version)) throw new NotMade(`"${version}" is no number of a release, such as 0.1.1 or 0.2.0-rc.1`);
@@ -55,8 +57,8 @@ export function gather(h: Pick<How, "repo" | "version" | "parts" | "checks">, fr
     const kiln = join(copy, "kiln"), lock = JSON.parse(readFileSync(join(kiln, "package-lock.json"), "utf8")) as Parameters<typeof partsOf>[0], parts = partsOf(lock); (h.parts ?? fromNpm)(kiln);
     const theirs = existsSync(join(kiln, "node_modules")) ? filesUnder(join(kiln, "node_modules")).filter(partStays) : [], native = theirs.filter((f) => /\.(node|dylib|exe|dll)$/.test(f)); if (native.length > 0) throw new NotMade(`a part of others brings a program for one kind of machine: ${native.join(", ")}`);
     const files: Packed[] = [...take.map((path) => ({ path, data: readFileSync(join(copy, path)) })), ...theirs.map((f) => ({ path: `kiln/node_modules/${f}`, data: readFileSync(join(kiln, "node_modules", f)) })), { path: "PARTS.md", data: Buffer.from(partsText(parts)) }].sort((a, b) => (a.path < b.path ? -1 : 1));
-    const node = (JSON.parse(readFileSync(join(kiln, "package.json"), "utf8")) as { engines: { node: string } }).engines.node;
-    const list: Listed = { schema: 1, version: h.version, commit: from.commit, at: new Date(from.at * 1000).toISOString(), form: FORM, needs: { node, system: "darwin", chip: "arm64" }, madeWith: process.version, parts, checks: h.checks ?? [], files: Object.fromEntries(files.map((f) => [f.path, sha256(f.data)])) };
+    const node = (JSON.parse(readFileSync(join(kiln, "package.json"), "utf8")) as { engines: { node: string } }).engines.node, oldest = oldestOf(node);
+    const list: Listed = { schema: 1, version: h.version, commit: from.commit, at: new Date(from.at * 1000).toISOString(), form: FORM, needs: { node: `>=${oldest}`, system: "darwin", chip: "arm64" }, madeWith: process.version, parts, checks: h.checks ?? [], files: Object.fromEntries(files.map((f) => [f.path, sha256(f.data)])) };
     return { files: [...files, { path: "release.json", data: Buffer.from(`${JSON.stringify(list, null, 1)}\n`) }], list };
   } finally { rmSync(room, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); }
 }

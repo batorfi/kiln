@@ -8,7 +8,9 @@ size=
 needs=
 set -eu
 umask 022
-home_of_releases="${KILN_RELEASES:-https://github.com/batorfi/kiln/releases}"
+home_of_releases="https://github.com/batorfi/kiln/releases"
+# a test plays the releases on this machine. No other place can be named, so nobody is led elsewhere by a variable
+case "${KILN_RELEASES:-}" in http://127.0.0.1:*) home_of_releases="$KILN_RELEASES" ;; esac
 root="$HOME/.local/share/kiln"
 bin="$HOME/.local/bin"
 room=""
@@ -67,6 +69,14 @@ It may run from its source folder: github.com/batorfi/kiln#from-source"
   say "KILN $version for this Mac, $size, from $from"
   say "  the program   ~/.local/share/kiln/$version"
   say "  the command   ~/.local/bin/kiln"
+  # a terminal finds a command by its name only in the folders that it knows
+  rc=""
+  case ":$PATH:" in *":$bin:"*) ;; *) case "${SHELL:-/bin/zsh}" in
+    */zsh) rc="${ZDOTDIR:-$HOME}/.zshrc" ;;
+    */bash) rc="$HOME/.bash_profile"; for f in .bash_profile .bash_login .profile; do if [ -f "$HOME/$f" ]; then rc="$HOME/$f"; break; fi; done ;; # bash reads only the first of them
+    */fish) rc="${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/kiln.fish" ;;
+  esac ;; esac
+  if [ -n "$rc" ]; then case "$rc" in "$HOME"/*) shown="~${rc#"$HOME"}" ;; *) shown="$rc" ;; esac; say "  one line      $shown, so that kiln works from every folder"; fi
   say "  Nothing else is written. No password is needed."
 
   # the git of macOS is only a door to Apple's tools, and opens a window when they are missing
@@ -77,6 +87,7 @@ It may run from its source folder: github.com/batorfi/kiln#from-source"
   if [ -n "$node" ]; then have="$(node -p process.versions.node 2>/dev/null || true)"; fi
   if [ -z "$have" ]; then row Node "missing. KILN runs on it. Get version $needs or newer from nodejs.org"; stop "Nothing was installed. Get Node, then run the same line again."; fi
   if ! enough "$have" "$needs"; then row "Node $have" "is too old. KILN needs $needs or newer, from nodejs.org"; stop "Nothing was installed. Get a newer Node, then run the same line again."; fi
+  case "$have" in 23.*|24.0.*) row "Node $have" "is one that KILN does not run on. Take 24.1 or newer, from nodejs.org"; stop "Nothing was installed. Get another Node, then run the same line again." ;; esac
   row "Node $have" "✓"
   if command -v specify >/dev/null 2>&1; then row "Spec Kit" "✓"; else row "Spec Kit" "missing. Get it with:  uv tool install specify-cli"; fi
 
@@ -96,7 +107,7 @@ Try again later, or write to us: github.com/batorfi/kiln/issues"
   if [ -n "$file" ]; then say "It is what was published  ✓"; else say "Fetched, and it is what was published  ✓"; fi
   tar -xzf "$package" -C "$room" || stop "The package could not be unpacked. Is the disk full? Nothing was installed."
   # KILN itself does the rest, with the same steps as an update
-  UV_THREADPOOL_SIZE=32 node --disable-warning=ExperimentalWarning "$room/kiln-$version/kiln/packages/cli/src/settle.ts" "$root" "$bin"
+  UV_THREADPOOL_SIZE=32 node --disable-warning=ExperimentalWarning "$room/kiln-$version/kiln/packages/cli/src/settle.ts" "$root" "$bin" "$rc"
 }
 # the last line, so that a file that came only in part does nothing
 main "$@"

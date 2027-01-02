@@ -11,7 +11,7 @@ KILN itself is on this machine already ([how](../../README.md)). Then, in Claude
 /plugin install kiln@kiln
 ```
 
-If you do not work in KILN's own folder, say once where it is. In the settings of Claude Code (`~/.claude/settings.json`):
+The plugin finds an installed KILN by itself. If you run KILN from its source, and do not work in that folder, say once where it is. In the settings of Claude Code (`~/.claude/settings.json`):
 
 ```json
 { "env": { "KILN_FOLDER": "/where/kiln/is" } }

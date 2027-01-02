@@ -38,6 +38,7 @@
     "proof": "node tests/run.ts --new-only --proof",
     "test:live-models": "node tests/run.ts --new-only tests/runner/live-gate.test.ts packages/workers/tests packages/lane/tests",
     "kiln": "node packages/cli/src/main.ts",
+    "release": "node release/run.ts",
     "check": "node packages/cli/src/main.ts check",
     "validate:log": "node packages/record/src/log.ts",
     "validate:roadmap": "node packages/record/src/roadmap.ts"

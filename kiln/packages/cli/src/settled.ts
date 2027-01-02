@@ -2,9 +2,9 @@
 // Each step happens or does not. A version gets its name when all of its files are there, and the link is changed last: broken off at any moment, the command starts what it started before.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { basename, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { HOME_FILE } from "#record/places.ts";
 import { SIGNAL, STARTS_AGAIN, TRYING } from "./start-again.ts";
 import { LIST, listIn, VERSION } from "#record/release.ts";
@@ -81,17 +81,32 @@ export function programs(root: string): Program[] | null {
 }
 /** The versions from which a program runs just now. Not known counts as all, so none is removed then. */
 export const running = (root: string): string[] => { const all = programs(root); return all === null ? versionsIn(root) : [...new Set(all.map((p) => p.version))]; };
+/** What an installation or an update left that was broken off: the number in its name is that of a program that has ended. */
+function brokenOff(root: string): void { for (const d of existsSync(root) ? readdirSync(root) : []) { const pid = Number(/^\.new-(?:old-)?(\d+)$/.exec(d)?.[1]); if (!pid || pid === process.pid) continue; try { process.kill(pid, 0); } catch (e) { if ((e as NodeJS.ErrnoException).code === "ESRCH") away(join(root, d)); } } }
 /** Only the version in use and the one before stay. One that still runs stays until the next time. */
-export function tidy(root: string): string[] { const stay = new Set([currentOf(root), beforeOf(root), ...running(root)]), go = versionsIn(root).filter((v) => !stay.has(v)); for (const v of go) away(join(root, v)); return go; }
+export function tidy(root: string): string[] { brokenOff(root); const stay = new Set([currentOf(root), beforeOf(root), ...running(root)]), go = versionsIn(root).filter((v) => !stay.has(v)); for (const v of go) away(join(root, v)); return go; }
 /** What is removed when KILN goes: its versions, and its command if it is ours. The person's folder is not among it, and where they chose another one than ~/kiln, the line that names it stays too. */
-export function removeAll(root: string, bin: string): void { const at = join(bin, "kiln"); if (isOurs(at) && readFileSync(at, "utf8").includes(`\nroot=${quoted(root)}\n`)) rmSync(at);
+export function removeAll(root: string, bin: string): void { const at = join(bin, "kiln"); if (isOurs(at) && readFileSync(at, "utf8").includes(`\nroot=${quoted(root)}\n`)) { rmSync(at); offPath(bin, process.env); }
   if (!existsSync(root)) return; rmSync(join(root, "current"), { force: true }); for (const f of readdirSync(root)) if (f !== HOME_FILE) { if (lstatSync(join(root, f)).isDirectory()) away(join(root, f)); else rmSync(join(root, f), { force: true }); }
   if (readdirSync(root).length === 0) rmSync(root, { recursive: true });
 }
 export const sizeOf = (dir: string): number => (existsSync(dir) ? entries(dir).filter((e) => e.isFile()).reduce((n, e) => n + statSync(join(e.parentPath, e.name)).size, 0) : 0);
-/** The line for the terminal's settings, when it does not know the folder of the command. KILN does not write it there. */
-export function pathHint(bin: string, env: NodeJS.ProcessEnv = process.env): string | null {
-  if ((env.PATH ?? "").split(":").includes(bin)) return null; const short = env.HOME && bin.startsWith(`${env.HOME}/`) ? `$HOME${bin.slice(env.HOME.length)}` : bin, shell = basename(env.SHELL ?? "zsh");
-  if (shell === "fish") return `Your terminal does not know the folder of the command yet. Type this once, then open a new window:\n  fish_add_path "${short}"`;
-  return `Your terminal does not know the folder of the command yet. Put this line at the end of ~/${shell === "bash" ? ".bash_profile" : ".zshrc"}, then open a new window:\n  export PATH="${short}:$PATH"`;
+/** How the line ends that is written into the settings of a terminal. By this it is known again. */
+const OURS = "# KILN: so that the terminal finds kiln. `kiln uninstall` removes this line";
+const short = (bin: string, env: NodeJS.ProcessEnv): string => (env.HOME && bin.startsWith(`${env.HOME}/`) ? `$HOME${bin.slice(env.HOME.length)}` : bin), lineFor = (rc: string, bin: string): string => (rc.endsWith(".fish") ? `fish_add_path --path "${bin}"` : `export PATH="${bin}:$PATH"`);
+/** So that `kiln` works from every folder: one line at the end of the settings of the terminal, which the installer has named before. Nothing else in the file is touched, and it is never there twice. Null: the terminal knows the folder. */
+export function onPath(bin: string, rc: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  if ((env.PATH ?? "").split(":").includes(bin)) return null; const line = lineFor(rc, short(bin, env)), name = env.HOME && rc.startsWith(`${env.HOME}/`) ? `~${rc.slice(env.HOME.length)}` : rc;
+  if (rc !== "") try {
+    const was = existsSync(rc) ? readFileSync(rc, "utf8") : ""; if (!was.split("\n").includes(`${line} ${OURS}`)) { mkdirSync(dirname(rc), { recursive: true }); appendFileSync(rc, `${was === "" || was.endsWith("\n") ? "" : "\n"}${line} ${OURS}\n`); } // added and not written anew: it may be a link into a folder of the person
+    return `Open a new terminal window. From then on kiln works in every folder.\nTo use it in this window too, type:\n  ${line}`;
+  } catch { /* the person keeps it closed: then they decide */ }
+  return `Your terminal does not know the folder of the command yet. Put this line at the end of ${rc === "" ? "the settings of your terminal" : name}, then open a new window:\n  ${line}`;
+}
+/** Takes the line away again, where it stands as KILN wrote it. Other programs in the same folder still need it, and then it stays. */
+function offPath(bin: string, env: NodeJS.ProcessEnv): void {
+  if (!env.HOME || (existsSync(bin) && readdirSync(bin).some((f) => f !== ".DS_Store"))) return; const fish = join(env.XDG_CONFIG_HOME || join(env.HOME, ".config"), "fish/conf.d/kiln.fish");
+  for (const rc of new Set([join(env.ZDOTDIR || env.HOME, ".zshrc"), ...[".zshrc", ".bash_profile", ".bash_login", ".profile"].map((f) => join(env.HOME!, f)), fish])) try {
+    const was = readFileSync(rc, "utf8"), now = was.split("\n").filter((l) => l !== `${lineFor(rc, short(bin, env))} ${OURS}`).join("\n"); if (now === was) continue; if (rc === fish && now === "") rmSync(rc); else writeFileSync(rc, now);
+  } catch { /* not there, or closed: one line that leads to a folder is harmless */ }
 }
