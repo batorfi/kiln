@@ -4,7 +4,7 @@
 
 **Created**: 2027-01-02
 
-**Status**: draft, for human@batorfi to review, with the [structure](./outline.md) and the designs in [`design/`](./design/README.md)
+**Status**: approved by human@batorfi on 2027-01-02, with the [structure](./outline.md) and the designs in [`design/`](./design/README.md)
 
 **Input**: Asked for by human@batorfi on 2027-01-02: "Kiln has a comprehensive documentation system published as github pages and an OKF (Open Knowledge Format) bundle that can be downloaded and used with any AI coding harness. It is a professional written technical prose targeting humans from beginners through advanced software engineers." It is a new roadmap row, r70, and part of release 0.1.1, which waits for it. The sample system "shouldn't be real, it is just a story without real implementation".
 
@@ -213,5 +213,5 @@ KILN changes. Who changes it finds out at once which pages speak of it. A new ve
 - **Nobody has used KILN in a real team, and no study of KILN itself exists.** Both are said openly.
 - **The format was published by Google Cloud in June 2026 and is young.** If it changes, the bundle is made anew, and the pages stay.
 - **What is not part of it**: other languages, several versions side by side, comments by readers, videos, a chat on the website, an address of its own.
-- **A new requirement is needed.** The product requirements have none for documentation as a whole. Proposed is **DOC-1**: "KILN is documented for people from beginners to experienced engineers, as a website and as a bundle for AI assistants, from one source, and always for the released version." Must.
+- **A new requirement joins the product requirements** with this approval, because they had none for documentation as a whole: **DOC-1**: "KILN is documented for people from beginners to experienced engineers, as a website and as a bundle for AI assistants, from one source, and always for the released version." Must.
 - **People are needed** for SC-001 and SC-002. The tester of r32 can be one of them.

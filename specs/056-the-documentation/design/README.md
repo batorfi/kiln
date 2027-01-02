@@ -1,6 +1,6 @@
 # The website of the documentation, drawn
 
-Drawn on 2027-01-02, for human@batorfi to review with the [specification](../spec.md) and the [structure](../outline.md). KILN's own colours and letters. The sample text is a proposal for the tone. What it says is checked again when the pages are written. `./render.sh` makes the pictures again.
+Approved by human@batorfi on 2027-01-02, with the [specification](../spec.md) and the [structure](../outline.md). KILN's own colours and letters. The sample text is a proposal for the tone. What it says is checked again when the pages are written. `./render.sh` makes the pictures again.
 
 | Screen | What it shows | Requirements |
 |---|---|---|

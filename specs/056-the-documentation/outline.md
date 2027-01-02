@@ -1,6 +1,6 @@
 # The structure of the documentation
 
-**Status**: the structure was shown to human@batorfi on 2027-01-02, who said to go on with it. It is approved together with the [specification](./spec.md).
+**Status**: approved by human@batorfi on 2027-01-02, with the [specification](./spec.md).
 
 Thirteen parts, about 85 pages and the reference of the commands. They go from understanding, to doing, to looking up. Each page answers one question and stands on its own. Each part begins with a short page that says who it is for and what is in it.
 

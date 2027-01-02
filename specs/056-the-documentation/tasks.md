@@ -1,0 +1,67 @@
+# Tasks: The documentation of KILN
+
+**Input**: spec.md, outline.md, plan.md, research.md, data-model.md, contracts/commands.md, quickstart.md, design/ (approved)
+
+Tests come first and must fail first. Nothing is pushed before a yes. **[P]**: can run in parallel.
+
+## Phase 1: The first page (part A, US1)
+
+- [x] T001 [US1] `docs/site/understand/what-is-an-ai-software-factory.md` in full, with its diagram and its sources.
+- [ ] T002 [US1] The person reads it and says what the tone should be (FR-009). What they say is written into `docs/site/_writing.md` for all other pages.
+
+## Phase 2: The frame (part B)
+
+- [ ] T003 Tests in `kiln/packages/cli/tests/documentation.test.ts`, with six prepared mistakes (FR-026, FR-027, SC-006).
+- [ ] T004 `docs/site/_config.yml`, `_sass/`, `_includes/`: the theme with KILN's look, light and dark, title lines, the page before and after (FR-003, FR-019, FR-020).
+- [ ] T005 [P] `kiln/release/draw.ts` and its test: one look for all diagrams (FR-010).
+- [ ] T006 [P] `.github/workflows/website.yml`: builds with a release or by hand, every step named by its exact version (FR-018, FR-021).
+- [ ] T007 The website on this Mac after a yes, compared with the designs (SC-007, SC-008).
+
+## Phase 3: Understand, start, concepts (part B, US1, US2)
+
+- [ ] T008 [US1] Part 1, the other three pages. Sources are searched, opened and read (FR-008).
+- [ ] T009 [US2] Part 2, from the five documents of r32, and the first page with its three ways (FR-003, FR-004).
+- [ ] T010 [US2] Part 3, eight pages.
+- [ ] T011 The person reads parts 1 to 3.
+
+## Phase 4: Pipeline, product, knowledge (part C, US2)
+
+- [ ] T012 [US2] Part 4, seven pages with sequences.
+- [ ] T013 [US2] Part 5, seven pages.
+- [ ] T014 [US2] Part 8, eight pages on knowledge bases (FR-028).
+- [ ] T015 The person reads parts 4, 5 and 8.
+
+## Phase 5: The story (part D, US3)
+
+- [ ] T016 [US3] `kiln/release/screens.ts`: the story's workshop with played models, and its pictures (FR-011, FR-015).
+- [ ] T017 [US3] Part 6, nine pages (FR-014).
+- [ ] T018 The person reads the story.
+
+## Phase 6: Every day, editors, services, teams (part E, US2)
+
+- [ ] T019 [US2] Part 7, five pages.
+- [ ] T020 [US2] Part 9, seven pages, Zed in full (FR-029).
+- [ ] T021 [US2] Part 10, seven services.
+- [ ] T022 [US2] Part 11, five pages.
+- [ ] T023 The person reads parts 7, 9, 10 and 11.
+
+## Phase 7: Architecture and reference (part F, US4)
+
+- [ ] T024 [US2] Part 12, six pages.
+- [ ] T025 [US4] `kiln/release/reference.ts` and its test: the commands (FR-016, SC-004).
+- [ ] T026 [US4] Gates, agents, settings, words, with a test that compares them with KILN (FR-007, FR-017).
+- [ ] T027 The person reads parts 12 and 13.
+
+## Phase 8: The bundle and the end (part G, US5, US6)
+
+- [ ] T028 [US5] Tests, then `kiln/release/bundle.ts`, and `make`, `try` and `publish` with the bundle (FR-022 to FR-024).
+- [ ] T029 [US5] The page for AI assistants (FR-025), and the ten questions without and with the bundle (SC-003).
+- [ ] T030 `docs/start/*` and `docs/editor-zed.md` lead to the new pages; README, the package and `RELEASE-NOTES.md` (FR-004).
+- [ ] T031 The whole suite, `npm run check`, a search for names and keys, `notes.md`.
+
+## Phase 9: After a yes for each (part H)
+
+- [ ] T032 Push and pull request. Then merge, with the roadmap row closed.
+- [ ] T033 The website is switched on.
+- [ ] T034 0.1.1 is made from `main` and tried. The person publishes it.
+- [ ] T035 People try it: SC-001, SC-002, SC-009.

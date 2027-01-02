@@ -1,0 +1,53 @@
+# Research: The documentation of KILN
+
+Read on 2027-01-02. What is marked *to be tried* is a plan and not yet a fact.
+
+## R1. Who makes the website
+
+**Decision**: GitHub makes it, with Jekyll, its own tool for Markdown, and the ready-made theme [Just the Docs](https://github.com/just-the-docs/just-the-docs) 0.12.0 (MIT licence), named by its exact version. Our pages lie in `docs/site/`. A short workflow file tells GitHub to build that folder and nothing else.
+
+The theme brings the list of parts, the search inside the browser and a layout for phones. Its search and its scripts come from the website itself. It can load diagrams and a counter of readers from others. Both stay off.
+
+**Instead of**: publishing the folder `docs/` without a workflow file. GitHub offers only the root or `docs/` for that, and the design documents would be on the website. Another theme with more in it (Starlight, Docusaurus) needs Node packages and a build of our own.
+
+**When it is published**: with each release, and when a person starts it by hand for a correction. The specification said "follows the main branch" (FR-021). But main can hold what no release has (US6). So the website follows the releases.
+
+## R2. The look, light and dark
+
+The theme knows light and dark and does not follow the machine. **Decision**: our own style file sets KILN's colours as variables, and the dark ones when the machine is dark. *To be tried*, with the designs beside it.
+
+## R3. A page
+
+**Decision**: one Markdown file for each page, with the fields that the Open Knowledge Format, the theme and our checks need ([data model](./data-model.md)). Sources stand in the field `sources`, and footnotes in the text lead to them. Both the format and Jekyll read footnotes in the same way.
+
+The format keeps the name `index.md` for lists. So the first page of a part is called like the part, `understand.md`, and lies beside its folder.
+
+## R4. The bundle
+
+**Decision**: `kiln/release/bundle.ts` copies the pages, adds their address and version, and writes an `index.md` for the whole and for each folder from the titles and descriptions. It changes no sentence. `make` puts it beside the package with its checksum. Version 0.3 of the format; a page without the field `type` would be allowed, and our check does not allow it.
+
+## R5. Diagrams
+
+**Decision**: drawn by `kiln/release/draw.ts` as SVG files with one look. A file holds its own colours for light and dark, so it looks right on the website and on GitHub. The words below it say the same.
+
+**Instead of**: Mermaid. The theme loads it from another address (FR-020), it looks different from page to page, and it is hard to read on a phone.
+
+## R6. Screens of KILN
+
+**Decision**: one script walks the story in a scratch workshop with played models, as for the demo, and takes the pictures with Chrome without a window. Pictures of Zed are drawn.
+
+## R7. The reference
+
+**Decision**: made from `COMMANDS` and the lines of usage, as the skills of the plugin are. A test makes it again and compares. Gates, agents and settings are written by hand, and a test compares their names with the flow, the agent files and the schemas.
+
+## R8. Checks
+
+**Decision**: one test file looks at all pages: fields, links, parts of pages, commands with their options, words, sources, lines that Jekyll would take for its own (`{{`, `{%`), names and keys. The lines for the terminal in "Get started" are run, as today.
+
+## R9. Seeing it before it is public
+
+GitHub makes the website only once it is switched on. To see it before, this Mac needs Ruby 3 and Jekyll. The Mac has Ruby 2.6, which is too old. **Needs the person's yes**, because it is a download. Without it, the first look is at the public website.
+
+## R10. Sources for the "why" pages
+
+Only what was opened and read is cited. Each source is given with what it measured and what its authors say it does not show. Found so far: on judging one's own work, two studies that agree and one that qualifies them; on speed, one study with a slowdown and its follow-up, which its authors call unreliable.
