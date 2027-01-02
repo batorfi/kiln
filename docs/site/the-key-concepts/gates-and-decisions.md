@@ -61,7 +61,7 @@ This has limits:
 - Only the person who approved the Specification can do it, and only for this one feature.
 - It **ends at the first objection** by a judge. Then KILN waits for you again.
 - The UI review isn't included, because somebody should look at a screen before others use it.
-- The merge stays with you.
+- The merge stays with you, unless you include it.
 - The Roadmap gate can never be handed over. What is built is always your decision.
 
 Use it once you know how your factory works, and not for the first features.

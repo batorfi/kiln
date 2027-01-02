@@ -53,7 +53,7 @@ The first goes into your [Feed](./the-bench-and-the-feed.md), the second into yo
 
 ## Find the others
 
-There are many more, and nobody knows them all by heart. `kiln` with `--help` behind it lists them, and a command that misses something says how it is used.
+There are many more, and nobody knows them all by heart. [The command line](../look-it-up/the-command-line.md) has all of them. `kiln` with `--help` behind it lists them, and a command that misses something says how it is used.
 
 ## Several factories
 

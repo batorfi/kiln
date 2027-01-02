@@ -38,7 +38,7 @@ Each version is noted in the record. So you can see later which feature was buil
 
 ## Hand over gates
 
-If you have approved the Specification, you can let KILN approve the later gates of this feature. It ends at the first objection, and the UI review and the merge stay with you. [Gates and decisions](../the-key-concepts/gates-and-decisions.md#when-you-dont-want-to-decide-everything) has the limits. You find it on the page of the feature, under **Your delegation**.
+If you have approved the Specification, you can let KILN approve the later gates of this feature. It ends at the first objection, and the UI review stays with you. So does the merge, unless you include it. [Gates and decisions](../the-key-concepts/gates-and-decisions.md#when-you-dont-want-to-decide-everything) has the limits. You find it on the page of the feature, under **Your delegation**.
 
 Don't begin with this. First build a few features and look at each gate. Then you know which of them never surprise you.
 

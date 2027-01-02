@@ -14,8 +14,6 @@ import { notKnown } from "../src/help.ts";
 import { usageOf } from "../src/usage-lines.ts";
 
 const REPO = join(import.meta.dirname, "../../../.."), SITE = join(REPO, "docs/site"), TYPES = ["Explanation", "Guide", "Tutorial", "Story", "Reference"];
-/** Parts that are agreed in the outline and not written yet. A link to them is allowed until their part is there. The list only gets shorter, and is empty when r70 ends. */
-const TO_COME = ["look-it-up/"];
 const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (/^_|^assets$/.test(e.name) ? [] : files(join(dir, e.name))) : e.name.endsWith(".md") && !e.name.startsWith("_") ? [join(dir, e.name)] : []));
 const words = (line: string): string[] => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]!);
 /** The name that the website gives a heading. */
@@ -29,19 +27,20 @@ function wrong({ at, text }: Page, titles: string[]): string[] {
   for (const k of ["type", "title", "description", "nav_order", "tags"]) if (f[k] === undefined) out.push(`it has no ${k}`); if (!TYPES.includes(String(f.type))) out.push(`there is no type ${String(f.type)}`); if (String(f.description).length > 180) out.push("its description is too long");
   if (at.includes("/")) { if (!titles.includes(String(f.parent))) out.push(`there is no part ${String(f.parent)}`); if (!Number.isInteger(f.minutes)) out.push("it does not say how long it takes"); if (!["draft", "stable"].includes(String(f.status))) out.push("it does not say whether it is settled"); } if (f.before !== undefined && !titles.includes(String(f.before))) out.push(`there is no page ${String(f.before)} to read before`);
   if (!first) { if (/\{\{|\{%/.test(body)) out.push("the website would take a part of it for its own"); if (!body.includes(`\n# ${String(f.title)}\n`)) out.push("its heading is not its title"); }
-  for (const [, picture, to] of plain.matchAll(/(!?)\[(?:[^\]]*)\]\(([^)\s]+)\)/g)) { if (/^https:/.test(to!)) continue; if (/^http:/.test(to!)) { out.push(`${to} is not protected`); continue; } const [file, part] = to!.split("#"), there = file ? join(SITE, dirname(at), file) : join(SITE, at), rel = relative(SITE, there); if (!picture && TO_COME.some((t) => rel.startsWith(t))) continue;
+  for (const [, picture, to] of plain.matchAll(/(!?)\[(?:[^\]]*)\]\(([^)\s]+)\)/g)) { if (/^https:/.test(to!)) continue; if (/^http:/.test(to!)) { out.push(`${to} is not protected`); continue; } const [file, part] = to!.split("#"), there = file ? join(SITE, dirname(at), file) : join(SITE, at);
     if (!existsSync(there)) out.push(`${to} leads nowhere`); else if (part && ![...readFileSync(there, "utf8").matchAll(/^#+ (.+)$/gm)].some((h) => nameOf(h[1]!) === part)) out.push(`${to}: the page has no such part`); }
   for (const [, alt] of plain.matchAll(/!\[([^\]]*)\]/g)) if (alt!.length < 40) out.push("a picture is not told in words");
   if (/^\*\*(Careful|Invented|What this shows)/m.test(body)) out.push("a callout is no quotation, so it has no colour");
   const lines = [...[...body.matchAll(/```sh\n([\s\S]*?)```/g)].flatMap((x) => x[1]!.trim().split("\n")), ...[...plain.matchAll(/`(kiln [^`\n]+)`/g)].map((x) => x[1]!)].filter((l) => l.startsWith("kiln "));
-  for (const l of lines) { const [, ...a] = words(l); if (l === "kiln --version") continue; const usage = notKnown(a) === null ? usageOf(a.filter((x) => !x.startsWith("-"))) : null; if (!usage) { out.push(`there is no "${l}"`); continue; } for (const o of a.filter((x) => x.startsWith("--"))) if (!usage.includes(o)) out.push(`"${l}": there is no ${o}`); }
+  // help is asked for of every command
+  for (const l of lines) { const [, ...b] = words(l), a = (b[0] === "help" ? b.slice(1) : b).filter((x) => x !== "--help"); if (l === "kiln --version" || a.length === 0) continue; const usage = notKnown(a) === null ? usageOf(a.filter((x) => !x.startsWith("-"))) : null; if (!usage) { out.push(`there is no "${l}"`); continue; } for (const o of a.filter((x) => x.startsWith("--"))) if (!usage.includes(o)) out.push(`"${l}": there is no ${o}`); }
   const used = new Set([...plain.replace(/^\[\^[^\]]+\]:.*$/gm, "").matchAll(/\[\^([\w-]+)\]/g)].map((x) => x[1]!)), told = new Set([...body.matchAll(/^\[\^([\w-]+)\]:/gm)].map((x) => x[1]!)), named = new Map(((f.sources ?? []) as { id: string; resource: string }[]).map((s) => [s.id, s.resource]));
   for (const id of new Set([...used, ...told, ...named.keys()])) if (!used.has(id) || !told.has(id) || !named.has(id)) out.push(`the source ${id} is not at all three places: in the text, below it, and at its head`); else if (!body.split("\n").some((l) => l.startsWith(`[^${id}]:`) && l.includes(named.get(id)!))) out.push(`the source ${id} has another address below the text`);
   if (/\/Users\/|\bsk-[a-z]+-|[\w.]+@[\w-]+\.(?:com|org|net)/.test(text)) out.push("it holds something private"); return out;
 }
 const pages = files(SITE).map((p) => ({ at: relative(SITE, p), text: readFileSync(p, "utf8") })), titles = pages.map((p) => String((parse(/^---\n([\s\S]*?)\n---/.exec(p.text)![1]!) as { title: string }).title));
 
-test("nothing is wrong with any page", () => { assert.ok(pages.length >= 109); assert.deepEqual(pages.flatMap((p) => wrong(p, titles).map((w) => `${p.at}: ${w}`)), []); assert.equal(new Set(titles).size, titles.length, "no two pages have one title"); });
+test("nothing is wrong with any page", () => { assert.ok(pages.length >= 127); assert.deepEqual(pages.flatMap((p) => wrong(p, titles).map((w) => `${p.at}: ${w}`)), []); assert.equal(new Set(titles).size, titles.length, "no two pages have one title"); });
 test("each part has a first page beside its folder, and its pages stand in an order without a gap", () => {
   for (const d of readdirSync(SITE, { withFileTypes: true }).filter((e) => e.isDirectory() && !/^_|^assets$|^pictures$/.test(e.name))) { const at = join(SITE, d.name); assert.ok(existsSync(`${at}.md`), d.name); const order = readdirSync(at).filter((f) => f.endsWith(".md")).map((f) => (parse(/^---\n([\s\S]*?)\n---/.exec(readFileSync(join(at, f), "utf8"))![1]!) as { nav_order: number }).nav_order).sort((a, b) => a - b); assert.deepEqual(order, order.map((_, i) => i + 1), d.name); }
 });
