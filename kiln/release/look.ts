@@ -32,6 +32,7 @@ const FOLDER = /(?:\/Users|\/home)\/([A-Za-z0-9][\w.-]*)|\/private\/(?:tmp|var\/
 const HASH = /(["'])(?:[0-9a-f]{40}|[0-9a-f]{64})\1/g;
 /** Lines that were read by a person and hold no key: the file, and the words that make it look like one. Anything else in the same file is still said. */
 const READ: readonly (readonly [file: string, words: string])[] = [
+  ["docs/start/getting-started.md", 'export OPENROUTER_API_KEY="…"'],
   ["kiln/packages/cli/src/bench-fields.ts", 'notSecret: "list?"'], ["kiln/packages/cli/src/concept-setup.ts", 'credentialEnv: "PARALLEL_API_KEY"'], ["kiln/packages/scan/src/secrets.ts", 'and `password = "…"`'], ["kiln/packages/server/src/http.ts", 'SECRET_HEADER = "x-kiln-secret"'],
   ["kiln/packages/web/public/agent-pages.js", "and no secret."], ["kiln/packages/web/public/feed-dialog.js", "may hold a secret"], ["kiln/packages/web/public/s17-bench.js", 'r.secret ? "Kept. It may hold'], ["kiln/packages/web/public/s17-bench.js", 'r.secret ? "Saved. It may hold'], ["kiln/packages/web/public/s19-feed.js", "It may hold a secret."], ["kiln/packages/web/public/s19-feed.js", 'secret: "Not sorted"'], ["kiln/packages/workers/src/provider.ts", 'apiKey: "kiln-ollama-local"'],
 ];

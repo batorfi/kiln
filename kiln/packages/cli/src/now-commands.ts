@@ -37,7 +37,7 @@ export async function nowCommand(args: string[]): Promise<number> {
   const a = benchArgs(args, { values: ["in", "store", "host-dir", "config-dir"], switches: ["json"] }), wrong = (why: string): number => { process.stderr.write(`${why}\n${USAGE}\n`); return 2; }; if ("error" in a) return wrong(a.error); if (a.words.length > 0) return wrong("name the factory with --in");
   const f = Object.fromEntries(["in", "store", "host-dir", "config-dir"].flatMap((n) => { const v = a.one(n); return v === undefined ? [] : [[n, v]]; })) as Record<string, string>, hostDir = resolve(f["host-dir"] ?? DEFAULT_HOST_STORE_PATH), configDir = resolve(f["config-dir"] ?? DEFAULT_CONFIG_DIR);
   let which: { name: string; store: string }[]; if (f.in !== undefined || f.store !== undefined) { const one = recordOf(f); if (typeof one === "string") return wrong(one); which = [one]; } else which = existsSync(hostDir) ? factoriesOf(hostDir, configDir).map((k) => ({ name: k.name, store: k.store })) : [];
-  if (which.length === 0) { process.stderr.write("This workshop has no factory. --store names one.\n"); return 1; }
+  if (which.length === 0) { process.stderr.write("This workshop has no factory yet. kiln init makes one. A factory elsewhere is named with --store and its folder.\n"); return 1; }
   try {
     const all = await Promise.all(which.map((w) => sayOf(w.name, w.store))); if (a.has("json")) { process.stdout.write(`${JSON.stringify({ factories: all.map((x) => ({ ...x, features: x.features.map((y) => ({ feature: y.feature, name: y.name, track: y.track, gate: y.gate, why: whyOf(y) })) })) }, null, 2)}\n`); return 0; }
     const out = all.flatMap((x, i) => {

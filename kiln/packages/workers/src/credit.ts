@@ -24,7 +24,7 @@ const cents = (n: number): number => Math.max(0, Math.floor(n * 100) / 100); // 
 type Got = { data: Record<string, unknown> } | "silent" | "refused";
 async function ask(url: string, key: string, waitMs: number): Promise<Got> {
   try {
-    const r = await fetch(url, { headers: { authorization: `Bearer ${key}`, "user-agent": "KILN" }, redirect: "error", credentials: "omit", signal: AbortSignal.timeout(waitMs) });
+    const r = await fetch(url, { headers: { authorization: `Bearer ${key}`, "user-agent": "KILN" }, redirect: "error", signal: AbortSignal.timeout(waitMs) });
     if (r.status !== 200) { await r.body?.cancel(); return r.status === 401 || r.status === 403 ? "refused" : "silent"; }
     const text = await r.text(), x: unknown = text.length > 100_000 ? null : JSON.parse(text), data = typeof x === "object" && x !== null ? (x as { data?: unknown }).data : null; return typeof data === "object" && data !== null ? { data: data as Record<string, unknown> } : "silent";
   } catch { return "silent"; } // what went wrong is not passed on: it could name what was sent

@@ -10,6 +10,7 @@ import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need } from "./cli-flags.ts";
 import { applyHere, changeSettings } from "./policy-service.ts";
 
+const PROFILE_USAGE = "usage: kiln factory set-profile <factory> local-only|remote-capable --store <dir> [--config-dir <dir>]     where its models may run";
 const usage = (why: string): number => {
   console.error(`${why}\n${GATE_USAGE}`);
   return 2;
@@ -75,5 +76,5 @@ export async function factoryCommand(sub: string | undefined, args: string[]): P
     return setFactorySettings(name, rest, { profile });
   }
   if (sub === "spec-kit") return import("./to-main.ts").then((m) => m.specKitCommand(args));
-  return usage(`unknown "factory" action "${String(sub)}" (expected: set-profile, spec-kit)`);
+  console.error(`unknown "factory" action "${String(sub)}" (expected: set-profile, spec-kit)\n${PROFILE_USAGE}`); return 2;
 }

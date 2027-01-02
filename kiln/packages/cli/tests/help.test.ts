@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { WorkshopStore } from "#server/factory-registry.ts";
 import { COMMANDS } from "../src/command-list.ts";
 import { apart, helpText, nearest, notKnown } from "../src/help.ts";
+import { usageOf } from "../src/usage-lines.ts";
 import { NEEDS_STORE, withFactoryNamed } from "../src/pick-factory.ts";
 import { allowClaude } from "./support/allow-claude.ts";
 import { AS_CLAUDE, kiln, startKilnOwner } from "./support/kiln.ts";
@@ -22,6 +23,11 @@ test("help about a word, about a group, about all; and about what is not there",
   assert.match(helpText("gate")!, /kiln gate read +/); assert.doesNotMatch(helpText("gate")!, /kiln roadmap/); assert.match(helpText("gate read")!, /kiln gate read/); assert.doesNotMatch(helpText("gate read")!, /kiln gate approve/);
   const all = helpText("all")!; for (const n of Object.keys(COMMANDS)) assert.ok(all.includes(`kiln ${n}`), n); assert.doesNotMatch(all, /\{|\}|\[[^\]]*\]/, "a sentence with a hole in it");
   const no = await kiln(["help", "gaet"]); assert.equal(no.code, 2); assert.match(no.stderr, /There is no "gaet"\. Did you mean {2}kiln help gate \?/);
+});
+test("kiln … --help says how a command is written, for each one, and does not run it", async () => {
+  for (const n of Object.keys(COMMANDS)) { const text = usageOf(n.split(" ")); assert.ok(text, n); assert.ok(text.split("\n").every((l, i) => i > 0 || l.startsWith("kiln ")), n); assert.doesNotMatch(text, /\$\{/, n); }
+  assert.match(usageOf(["feature", "limit"])!, /^kiln feature limit /); assert.ok(usageOf(["feature", "limit"])!.split("\n").length < 4); for (const w of ["read", "commands", "approve"]) assert.match(usageOf(["gate"])!, new RegExp(`^kiln gate ${w}`, "m")); assert.equal(usageOf(["bananas"]), null);
+  for (const a of [["gate", "approve", "--help"], ["gate", "--help"], ["uninstall", "--help"], ["now", "-h"]]) { const r = await kiln(a); assert.equal(r.code, 0, r.stderr); assert.match(r.stdout, /^kiln /); assert.equal(r.stderr, ""); }
 });
 test("a wrong word gets the nearest one, and one that is near to nothing gets no guess", async () => {
   assert.equal(apart("nedes", "needs"), 1); assert.equal(apart("gate", "gate"), 0); assert.equal(nearest("xy", ["now", "gate"]), null);

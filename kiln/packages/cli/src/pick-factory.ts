@@ -14,7 +14,7 @@ export const NEEDS_STORE: ReadonlySet<string> = new Set([
   "brief draft", "brief show", "brief approve", "decision propose", "decision approve-list", "decision list", "decision show", "decision decide", "skeleton init", "skeleton verify", "scan status", "scan report", "scan profile", "scan correct", "scan start",
   "wiki links", "wiki findings", "wiki ingest", "wiki query", "wiki file", "wiki stop", "wiki lint", "wiki revert", "wiki propose", "wiki maturity", "note link", "note ask",
   ...["list", "read", "diff", "plan", "comment", "edit", "source", "back-to", "new", "brief", "answer", "approve", "confirm", "follow-up", "revise", "again", "go-on", "stop", "cancel", "complete", "take-back", "drop"].map((w) => `research ${w}`), "research", "spike start", "spike ask", "spike conclude", "spike take",
-  ...["list", "show", "propose", "evidence", "edit", "merge", "close", "reopen", "to-roadmap", "to-team"].map((w) => `candidate ${w}`), "team adopt", "team hand-over", "record show", "record status", "record verify", "record archive-show", "record rebuild-log", "check model",
+  ...["list", "show", "propose", "evidence", "edit", "merge", "close", "reopen", "to-roadmap", "to-team"].map((w) => `candidate ${w}`), "team adopt", "team hand-over", "record show", "record status", "record verify", "record archive-show", "record rebuild-log", "check model", "factory set-profile",
 ]);
 /** These take a factory only with some of their words, and then they need it. */
 const SOMETIMES: Readonly<Record<string, (a: readonly string[]) => boolean>> = { "feed route": (a) => ["gate-evidence", "step-question", "candidate"].includes(valueOf(a, "destination") ?? ""), "check config": (a) => a.includes("--apply"), "note promote": (a) => valueOf(a, "to") !== undefined };

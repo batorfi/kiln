@@ -4,11 +4,56 @@
 Agents research, design, write, review and verify. Independent judges check the work. <b>People decide at every gate.</b><br>
 Durable, recorded, local by default — one feature at a time, in your own workshop.</p>
 
-> **Status: it works from this folder, and is not released yet.** `kiln init` sets up a workshop with a first factory in
-> the browser, and a feature walks all twelve gates to a merged pull request. On 2026-12-29 the first real rehearsal did that
-> from an empty workshop. There is no package to install so far, it is tried on macOS only, and formats can still change.
-> What comes before the release is on the [roadmap](./specs/ROADMAP.md). See [Start KILN](#start-kiln) and
-> [Where things stand](#where-things-stand).
+## Get it
+
+You need a Mac with Apple silicon, git, and Node 22.19 or newer.
+
+```sh
+curl -fsSL https://github.com/batorfi/kiln/releases/latest/download/install.sh | sh
+```
+
+[What does this line do?](#what-the-line-does) · [Do it step by step instead](#step-by-step)
+
+## Begin
+
+```sh
+kiln init
+```
+
+Setup opens in your browser. At its end you decide which feature is built first. Or type `kiln demo`, and look at a finished one.
+
+## Stay up to date
+
+```sh
+kiln update
+```
+
+It takes the newest version from this page, after a yes. Your settings, factories and knowledge stay as they are.
+
+## Read on
+
+- [Getting started](./docs/start/getting-started.md), from the line above to the first decision
+- [Your first feature](./docs/start/first-feature.md), gate by gate
+- [What it costs, and where your words go](./docs/start/costs-and-data.md)
+- [When something goes wrong](./docs/start/when-something-goes-wrong.md)
+- [The words KILN uses](./docs/start/words.md)
+
+## What you should know
+
+**What was never tried**
+
+- Linux and Windows. KILN 0.1.1 is for Macs with Apple silicon.
+- Two factories with real models side by side on one Mac.
+- A team. Its parts are built and tested, and no real team has used them.
+
+**What is known to be wrong**
+
+- A factory that you ended is started again in the terminal, with `kiln owner`. The pages cannot do it.
+- After a merge on GitHub, `main` in your own folder stays behind until you run `git pull`.
+- While KILN builds, some pages show it under Code review and not under Implementation.
+- The Merge gate counts one commit too few.
+
+Before version 1.0 the files that KILN keeps can change. `kiln update` takes them along.
 
 <p align="center"><a href="./docs/concepts/infographic/kiln-at-a-glance.png"><img src="./docs/concepts/infographic/kiln-at-a-glance.png" alt="KILN at a glance — the process, the architecture, the human's role, workshop and team, knowledge, the record, and the main journeys" width="820"></a><br>
 <sub>KILN at a glance — click for the full-size infographic</sub></p>
@@ -219,29 +264,40 @@ All concept documents live in [`docs/concepts/`](./docs/concepts). Start with th
 The first program's roadmap and decision log are archived in
 [`specs/archive/`](./specs/archive/ROADMAP-2026-09-kiln-on-pi.md).
 
-## Start KILN
+## More about installing
 
-**You need**
+### What the line does
 
-- **macOS.** Linux has the parts that shut in a feature's commands, and nobody has tried the whole there yet.
-- **[Git](https://git-scm.com/downloads)** and **Node.js `^22.19.0 || >=24.1.0`**.
-- **[Spec Kit](https://github.com/github/spec-kit)**: `uv tool install specify-cli`. A factory writes its specifications with it.
-- **Models**: [Ollama](https://ollama.com/download) for models on this machine, or a key for OpenRouter in `OPENROUTER_API_KEY`, or both.
-- *For pull requests:* the [GitHub program](https://cli.github.com), signed in.
+It fetches one small program, [`install.sh`](./kiln/release/install.sh), from the newest release on this page, and runs it. That program:
 
-**Then**
+1. looks whether your Mac has what KILN needs, and stops if not,
+2. fetches KILN from the same release,
+3. compares it with the checksum of what was published, and stops if it differs,
+4. puts the program into `~/.local/share/kiln` and the command into `~/.local/bin/kiln`.
+
+It asks for no password and changes nothing else. `kiln uninstall` takes both away again.
+
+### Step by step
+
+Take both files from the [newest release](https://github.com/batorfi/kiln/releases/latest): `install.sh` and the package, such as `kiln-0.1.1.tgz`. Read `install.sh`. Then, in the folder where they are:
+
+```sh
+sh install.sh --file kiln-0.1.1.tgz
+```
+
+### From source
+
+On another system, or to work on KILN. It has not been tried there as a whole.
 
 ```bash
 git clone https://github.com/batorfi/kiln.git
 cd kiln/kiln
 npm ci                       # once
 npm run kiln -- doctor       # what this machine has, and what is missing
-npm run kiln -- init         # opens setup in the browser; the factory runs until you end it with Ctrl+C
+npm run kiln -- init         # opens setup in the browser
 ```
 
-Setup asks where your models run, makes the factory for a project of yours, and writes a first roadmap with you. It puts the files of Spec Kit on a branch of its own. A feature can begin once they are on the main branch of the project: the first Roadmap gate offers to put them there with one press, and so does `npm run kiln -- factory spec-kit --to-main`. Nothing is sent to a code host by that. After that the page **Needs you** says what waits for you, and `npm run kiln -- now` says it in a terminal.
-
-With models elsewhere a feature costs money. The first real one, a small page with its tests, cost about $7.50. You set the limit of each feature before it begins.
+Every command in the documents works here too, with `npm run kiln --` in place of `kiln`. KILN then keeps your things inside its own folder.
 
 ## Work on KILN itself
 

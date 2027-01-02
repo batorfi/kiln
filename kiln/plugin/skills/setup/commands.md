@@ -48,6 +48,7 @@ kiln agent end <name>    it may not ask any more
 kiln agent leave <name>    one that nobody allowed is not shown any more
 kiln agent fits <number>    whether the plugin of Claude Code and KILN fit each other. 0 yes, 1 no
 kiln agent may-open <file>…    for the guard of that plugin. 0 yes, 3 KILN holds one of them back
+kiln factory set-profile <factory> local-only|remote-capable --store <dir> [--config-dir <dir>]    where its models may run
 kiln demo [--file <package>] [--yes]    fetches one finished feature of an invented shop after a yes, and opens it to read
 kiln demo --remove    removes it again
 kiln doctor [--json] [--profile <local-only|remote-capable>]

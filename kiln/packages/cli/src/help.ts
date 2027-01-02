@@ -1,6 +1,7 @@
 // r32 T019 (FR-011, FR-012, FR-013, design p6): what a person sees first. All of it is made from KILN's own list of commands, so that nothing can stand here that does not exist.
 import { release, releaseInWords } from "#record/release.ts";
 import { COMMANDS, type What } from "./command-list.ts";
+import { usageOf } from "./usage-lines.ts";
 
 const SCREEN = (version: string): string => `KILN ${version}. A software factory you own.
 
@@ -42,6 +43,10 @@ export function helpText(word?: string): string | null {
 }
 /** The words that are only about KILN itself. Null: it is a command. */
 export function helpFor(argv: readonly string[]): number | null {
-  const [a, ...rest] = argv; if (a === "--version" || a === "-v" || a === "version") { console.log(releaseInWords(release())); return 0; } if (a !== undefined && a !== "help" && a !== "--help" && a !== "-h") return null;
+  const [a, ...rest] = argv; if (a === "--version" || a === "-v" || a === "version") { console.log(releaseInWords(release())); return 0; } if (a !== undefined && a !== "help" && a !== "--help" && a !== "-h") {
+    const end = argv.indexOf("--"), mine = end < 0 ? argv : argv.slice(0, end); if (!["--help", "-h"].includes(mine[1] ?? "") && !["--help", "-h"].includes(mine[2] ?? "")) return null; if (notKnown(argv) !== null) return null; // anywhere else it can be a word of the person's own
+    const text = usageOf(mine.filter((x) => !x.startsWith("-"))); if (text === null) return null; console.log(text); return 0;
+  }
+ 
   const word = rest.filter((x) => !x.startsWith("-")).join(" ") || undefined, text = helpText(word); if (text !== null) { console.log(text); return 0; } const near = nearest(word!, FIRST); console.error(`There is no ${show(word!)}.${near ? ` Did you mean  kiln help ${near} ?` : " kiln help all shows every command."}`); return 2;
 }
