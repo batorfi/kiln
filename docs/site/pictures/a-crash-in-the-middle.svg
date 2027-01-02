@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 724 450" width="724" height="450" role="img"><title>A crash in the middle of a step</title><style>text{font:13.5px Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#14201F}.m{fill:#56625F;font-size:12.5px}.s{fill:#56625F;font-size:11.5px}.h{font-weight:650}.dash{stroke-dasharray:4 4}.c{text-anchor:middle}.e{text-anchor:end}.frame{fill:none;stroke:#7F8985}.back{fill:#FAF8F3}.box{fill:#FFFFFF;stroke:#7F8985}.kiln{fill:#DCEEEA;stroke:#0F766E}.you{fill:#FBEBCB;stroke:#8A4B04}.judge{fill:#ECE5F9;stroke:#5B33B0}.l{stroke:#56625F;fill:none;stroke-width:1.4}.a{fill:#56625F}
+@media (prefers-color-scheme:dark){text{fill:#E9EFEC}.m,.s{fill:#9DB1AC}.back{fill:#0B1514}.box{fill:#152624;stroke:#5E7873}.frame{stroke:#5E7873}.kiln{fill:#16403B;stroke:#2DD4BF}.you{fill:#3A2A0E;stroke:#F2B24A}.judge{fill:#2A1F4A;stroke:#C2A9F5}.l{stroke:#9DB1AC}.a{fill:#9DB1AC}}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="724" height="450" rx="10" class="back"/>
+<path d="M115 38V422" class="l dash" style="opacity:.55"/>
+<path d="M346 38V422" class="l dash" style="opacity:.55"/>
+<path d="M577 38V422" class="l dash" style="opacity:.55"/>
+<rect x="49" y="0" width="132" height="38" rx="8" class="box"/><text x="115" y="24" class="c h">A step</text>
+<rect x="280" y="0" width="132" height="38" rx="8" class="box"/><text x="346" y="24" class="c h">A model</text>
+<rect x="511" y="0" width="132" height="38" rx="8" class="kiln"/><text x="577" y="24" class="c h">The store</text>
+<rect x="181.7" y="58" width="97.60000000000001" height="17" class="back"/>
+<text x="230.5" y="71" class="c m">first question</text>
+<path d="M115 78H344" class="l" marker-end="url(#a)"/>
+<rect x="207.3" y="98" width="46.400000000000006" height="17" class="back"/>
+<text x="230.5" y="111" class="c m">answer</text>
+<path d="M346 118H117" class="l" marker-end="url(#a)"/>
+<rect x="281.2" y="138" width="129.60000000000002" height="17" class="back"/>
+<text x="346" y="151" class="c m">saved: first answer</text>
+<path d="M115 158H575" class="l" marker-end="url(#a)"/>
+<rect x="178.5" y="178" width="104" height="17" class="back"/>
+<text x="230.5" y="191" class="c m">second question</text>
+<path d="M115 198H344" class="l" marker-end="url(#a)"/>
+<rect x="10" y="218" width="672" height="28" rx="6" class="kiln"/>
+<text x="346" y="237" class="c m">The process dies. A new owner takes over</text>
+<rect x="223.6" y="258" width="244.8" height="17" class="back"/>
+<text x="346" y="271" class="c m">here you were: after the first answer</text>
+<path d="M577 278H117" class="l" marker-end="url(#a)"/>
+<rect x="156.1" y="298" width="148.8" height="17" class="back"/>
+<text x="230.5" y="311" class="c m">second question, again</text>
+<path d="M115 318H344" class="l" marker-end="url(#a)"/>
+<rect x="207.3" y="338" width="46.400000000000006" height="17" class="back"/>
+<text x="230.5" y="351" class="c m">answer</text>
+<path d="M346 358H117" class="l" marker-end="url(#a)"/>
+<rect x="278" y="378" width="136" height="17" class="back"/>
+<text x="346" y="391" class="c m">saved: second answer</text>
+<path d="M115 398H575" class="l" marker-end="url(#a)"/>
+</svg>

@@ -48,11 +48,11 @@ Tests come first and must fail first. Nothing is pushed before a yes. **[P]**: c
 - [x] T020 [US2] Part 9, seven pages, Zed in full (FR-029).
 - [x] T021 [US2] Part 10, seven services.
 - [x] T022 [US2] Part 11, five pages.
-- [ ] T023 The person reads parts 7, 9, 10 and 11.
+- [x] T023 The person reads parts 7, 9, 10 and 11 (now 9 and 11 to 13). Approved by human@batorfi on 2027-01-02, with one thing for after 0.1.1: designs for two forms in the browser, a team at an address and a second factory.
 
 ## Phase 7: Architecture and reference (part F, US4)
 
-- [ ] T024 [US2] Part 12, six pages.
+- [x] T024 [US2] Part 12 (now 14), six pages with six diagrams.
 - [ ] T025 [US4] `kiln/release/reference.ts` and its test: the commands (FR-016, SC-004).
 - [ ] T026 [US4] Gates, agents, settings, words, with a test that compares them with KILN (FR-007, FR-017).
 - [ ] T027 The person reads parts 12 and 13.

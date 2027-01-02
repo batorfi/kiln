@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 724 358" width="724" height="358" role="img"><title>Three areas of trust</title><style>text{font:13.5px Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#14201F}.m{fill:#56625F;font-size:12.5px}.s{fill:#56625F;font-size:11.5px}.h{font-weight:650}.dash{stroke-dasharray:4 4}.c{text-anchor:middle}.e{text-anchor:end}.frame{fill:none;stroke:#7F8985}.back{fill:#FAF8F3}.box{fill:#FFFFFF;stroke:#7F8985}.kiln{fill:#DCEEEA;stroke:#0F766E}.you{fill:#FBEBCB;stroke:#8A4B04}.judge{fill:#ECE5F9;stroke:#5B33B0}.l{stroke:#56625F;fill:none;stroke-width:1.4}.a{fill:#56625F}
+@media (prefers-color-scheme:dark){text{fill:#E9EFEC}.m,.s{fill:#9DB1AC}.back{fill:#0B1514}.box{fill:#152624;stroke:#5E7873}.frame{stroke:#5E7873}.kiln{fill:#16403B;stroke:#2DD4BF}.you{fill:#3A2A0E;stroke:#F2B24A}.judge{fill:#2A1F4A;stroke:#C2A9F5}.l{stroke:#9DB1AC}.a{fill:#9DB1AC}}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="724" height="358" rx="10" class="back"/>
+<rect x="0" y="0" width="692" height="330" rx="10" class="box"/>
+<text x="18" y="26" class="h">Elsewhere</text>
+<text x="18" y="45" class="m">Models, GitHub, search: they get only what your policy allows</text>
+<rect x="24" y="64" width="644" height="246" rx="10" class="you"/>
+<text x="42" y="90" class="h">Your user account</text>
+<text x="42" y="109" class="m">KILN, your keys, your own folders. Whoever is in here can do what you can</text>
+<rect x="48" y="130" width="596" height="160" rx="10" class="kiln"/>
+<text x="66" y="156" class="h">The closed space</text>
+<text x="66" y="175" class="m">Commands that run code which a model has just written</text>
+<rect x="66" y="198" width="176" height="66" rx="8" class="box"/><text x="154" y="228" class="c h">No network</text><text x="154" y="246" class="c m">except what you allow</text>
+<rect x="258" y="198" width="176" height="66" rx="8" class="box"/><text x="346" y="228" class="c h">No keys</text><text x="346" y="246" class="c m">none of KILN’s</text>
+<rect x="450" y="198" width="176" height="66" rx="8" class="box"/><text x="538" y="228" class="c h">Only the copy</text><text x="538" y="246" class="c m">of your project</text>
+</svg>
