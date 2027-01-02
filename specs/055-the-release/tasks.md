@@ -66,7 +66,7 @@ description: "Task list for the release of KILN (r32)"
 
 ## Phase 7: The documents (part G, US1, US2)
 
-- [ ] T026 [US2] Five documents in `docs/start/`: getting started, the first feature, costs and where words go, when something goes wrong, the words. **Their text is shown to the person before it counts** (FR-014).
+- [x] T026 [US2] Five documents in `docs/start/`: getting started, the first feature, costs and where words go, when something goes wrong, the words. **Their text is shown to the person before it counts** (FR-014).
 - [x] T027 [US1] The first page `README.md` from p8, and what the line does, step by step (FR-001, FR-006, FR-032).
 - [x] T028 [US2] `cli/tests/start-documents.test.ts`: every line in them runs (SC-006).
 
