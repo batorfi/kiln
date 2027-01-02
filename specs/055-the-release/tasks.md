@@ -81,7 +81,7 @@ description: "Task list for the release of KILN (r32)"
 
 ## Phase 9: After a yes for each (part I)
 
-- [ ] T035 Push, pull request, merge.
+- [x] T035 Push, pull request, merge.
 - [ ] T036 Publish 0.1.1, install it with the line on a real Mac.
 - [ ] T037 With a person who did not build KILN: SC-001. What they stumble over is written down.
 - [ ] T038 Put it right and publish the next version, which is also the first real update.
