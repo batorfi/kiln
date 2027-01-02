@@ -7,7 +7,7 @@ nav_order: 6
 tags: [engineer, security, architecture]
 minutes: 8
 before: The record and its views
-status: draft
+status: stable
 ---
 
 # Security and privacy
@@ -76,4 +76,4 @@ An agent such as Claude Code may ask only about the factories you allowed. KILN 
 - **New libraries.** When a feature adds a package, you allow the command that fetches it. Whether the package is good, KILN doesn't know.
 - **An outside examination.** Nobody has made one of KILN yet. What you read here are our own tests.
 
-If you find a weakness, please keep the details out of public. Open [an issue](https://github.com/batorfi/kiln/issues) that says only that you found something, and we agree on a way to tell the rest.
+If you find a weakness, please keep it out of public and [report it privately](https://github.com/batorfi/kiln/security/advisories/new) at GitHub. Only the people who maintain KILN see it there. You need a GitHub account.

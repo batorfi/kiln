@@ -6,7 +6,7 @@ parent: The architecture
 nav_order: 1
 tags: [engineer, architecture]
 minutes: 6
-status: draft
+status: stable
 ---
 
 # The system at a glance

@@ -6,7 +6,7 @@ parent: The command line
 nav_order: 9
 tags: [user, commands]
 minutes: 4
-status: draft
+status: stable
 ---
 
 # Commands for teams

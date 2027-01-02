@@ -7,7 +7,7 @@ nav_order: 6
 tags: [engineer]
 minutes: 5
 before: Use it outside KILN
-status: draft
+status: stable
 ---
 
 # Read and write knowledge in Zed

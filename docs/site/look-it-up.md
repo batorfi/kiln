@@ -18,5 +18,6 @@ These pages are for looking things up. Nobody needs to read them from top to bot
 | What stands in which file, and what may stand there | [The settings](./look-it-up/the-settings.md) |
 | What a word means | [Terms and definitions](./look-it-up/terms.md) |
 | What is new in a version | [Release notes](./look-it-up/release-notes.md) |
+| How my AI assistant can read all of this | [For your AI assistant](./look-it-up/for-your-ai-assistant.md) |
 
 The pages on commands are made from KILN itself. The names of gates, agents and settings are compared with KILN before each release, so that no page names one that doesn't exist.

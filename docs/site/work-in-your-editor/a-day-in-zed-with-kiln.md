@@ -7,7 +7,7 @@ nav_order: 3
 tags: [engineer]
 minutes: 6
 before: Set up Zed
-status: draft
+status: stable
 ---
 
 # A day in Zed with KILN

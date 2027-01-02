@@ -7,7 +7,7 @@ nav_order: 3
 tags: [user, models]
 minutes: 5
 before: Spec Kit
-status: draft
+status: stable
 sources:
   - id: ollama-faq
     title: "Ollama documentation: Local FAQ"

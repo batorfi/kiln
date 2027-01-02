@@ -26,7 +26,7 @@ The first version of KILN that others can install. It is for Macs with Apple sil
 - Before a feature begins KILN says when the OpenRouter account does not cover it
 - A feature begins with what your knowledge base says about it: KILN gives up to four fitting pages to the agent that gathers what is known
 - The constitution, the experience charter and the design system are approved only by somebody with the role Decider
-- Five short documents for the first days
+- The documentation at [batorfi.github.io/kiln](https://batorfi.github.io/kiln/): from the first idea to the architecture, with a story, every command and every word. It is also one file for your AI assistant
 - A team can begin in an empty repository that all of you reach, such as a private one on GitHub: `kiln team init --remote <address>`
 
 ### Checked

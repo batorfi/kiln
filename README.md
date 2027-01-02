@@ -32,11 +32,15 @@ It takes the newest version from this page, after a yes. Your settings, factorie
 
 ## Read on
 
-- [Getting started](./docs/start/getting-started.md), from the line above to the first decision
-- [Your first feature](./docs/start/first-feature.md), gate by gate
-- [What it costs, and where your words go](./docs/start/costs-and-data.md)
-- [When something goes wrong](./docs/start/when-something-goes-wrong.md)
-- [The words KILN uses](./docs/start/words.md)
+The **[documentation](https://batorfi.github.io/kiln/)** has everything, from the first idea to the architecture:
+
+- [Get started](https://batorfi.github.io/kiln/get-started.html): from the line above to the first decision, and [what to do when something goes wrong](https://batorfi.github.io/kiln/get-started/when-something-goes-wrong.html)
+- [The key concepts](https://batorfi.github.io/kiln/the-key-concepts.html), in eight short pages
+- [The example](https://batorfi.github.io/kiln/the-example.html): a tea shop gets a booking page, told from the idea to the merge
+- [What it costs, and where your words go](https://batorfi.github.io/kiln/get-started/costs-and-data.html)
+- [Look it up](https://batorfi.github.io/kiln/look-it-up.html): every command, gate, agent, setting and word
+
+It is also [one file for your AI assistant](https://batorfi.github.io/kiln/look-it-up/for-your-ai-assistant.html), which then answers questions about KILN from it.
 
 ## What you should know
 
@@ -92,7 +96,7 @@ A factory builds one product, from one repository, one feature at a time. Each f
 
 ⚖ A separate agent judges the work first, on the strongest model that you have. It can object. It never decides.
 
-At a gate you read the document itself, part by part. You comment on a sentence, answer what is open, change the words yourself, and then approve it, send it back or reject it. Small features can skip Concept and Architecture. After the Specification you may let KILN pass later gates by itself, for as long as no judge objects. Teams can add gates of their own. All of it: [the flow](./docs/concepts/the-flow.md).
+At a gate you read the document itself, part by part. You comment on a sentence, answer what is open, change the words yourself, and then approve it, send it back or reject it. After the Specification you may let KILN pass later gates by itself, for as long as no judge objects. All of it: [how the pipeline works](https://batorfi.github.io/kiln/how-the-pipeline-works.html).
 
 Nothing is ever approved by a clock, a restart or a missing answer. If your Mac goes to sleep or the power fails, the work goes on later where it was.
 
@@ -121,7 +125,7 @@ Nothing is ever approved by a clock, a restart or a missing answer. If your Mac 
 All of this is in the browser, and in the terminal with `kiln`. Also:
 
 - **[In Claude Code](./kiln/plugin/README.md)** you ask KILN in your own words. Claude reads what you allow and prepares steps, and you confirm each decision in KILN. `/plugin marketplace add batorfi/kiln`, then `/plugin install kiln@kiln`
-- **[In the Zed editor](./docs/editor-zed.md)** findings open at their line, and your agent there can ask KILN.
+- **[In the Zed editor](https://batorfi.github.io/kiln/work-in-your-editor.html)** findings open at their line, and your agent there can ask KILN.
 - **[With a team](./docs/concepts/team-space.md)** each person keeps a KILN of their own. A git repository that you share holds the common roadmap, who works where, and reviews.
 
 ## Where your models run
@@ -134,7 +138,7 @@ You choose for each factory:
 | **Elsewhere** | through [OpenRouter](https://openrouter.ai), with a key and a limit of your own. Stronger, faster, and it costs money for each feature |
 | **Both** | for example workers on your Mac, and judges elsewhere |
 
-What may leave your Mac is a rule that you set, and what left it stands in the record. Keys stay in your terminal, and KILN never writes them down. More: [what it costs, and where your words go](./docs/start/costs-and-data.md).
+What may leave your Mac is a rule that you set, and what left it stands in the record. Keys stay in your terminal, and KILN never writes them down. More: [what it costs, and where your words go](https://batorfi.github.io/kiln/get-started/costs-and-data.html).
 
 ## What KILN is not
 
@@ -200,7 +204,7 @@ Some tests use [Ollama](https://ollama.com) with `qwen4:latest`. Set `KILN_LIVE_
 |---|---|
 | [`kiln/`](./kiln) | the program: its packages, checks, tests, the plugin for Claude Code, and how a release is made |
 | [`kiln.config/`](./kiln.config) | what the agents are told, and which models they use |
-| [`docs/start/`](./docs/start) | the five documents for your first days |
+| [`docs/site/`](./docs/site) | the pages of the documentation |
 | [`docs/concepts/`](./docs/concepts) | the design, one document for each part. Begin with [the vision](./docs/concepts/vision.md) |
 | [`docs/architecture/`](./docs/architecture) | how it is built: [the architecture, explained](./docs/architecture/explainers/kiln-architecture.md) |
 | [`docs/prd/`](./docs/prd/kiln-prd.md) | the requirements of the product |
@@ -214,7 +218,7 @@ KILN is built by the process that it describes: each feature has a specification
 
 ## Contributing
 
-Questions and faults are welcome as [issues](https://github.com/batorfi/kiln/issues). Design decisions go through a person here, so please open an issue before you write code.
+Questions and faults are welcome as [issues](https://github.com/batorfi/kiln/issues). A weakness in security is better [reported privately](https://github.com/batorfi/kiln/security/advisories/new). Design decisions go through a person here, so please open an issue before you write code.
 
 ## License
 

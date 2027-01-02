@@ -6,7 +6,7 @@ parent: The command line
 nav_order: 3
 tags: [user, commands]
 minutes: 5
-status: draft
+status: stable
 ---
 
 # Commands for the roadmap

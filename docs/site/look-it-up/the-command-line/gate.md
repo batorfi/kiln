@@ -6,7 +6,7 @@ parent: The command line
 nav_order: 2
 tags: [user, commands]
 minutes: 7
-status: draft
+status: stable
 ---
 
 # Commands for gates and features

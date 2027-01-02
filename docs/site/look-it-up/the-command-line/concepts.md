@@ -6,7 +6,7 @@ parent: The command line
 nav_order: 4
 tags: [user, commands]
 minutes: 10
-status: draft
+status: stable
 ---
 
 # Commands for concepts and foundations

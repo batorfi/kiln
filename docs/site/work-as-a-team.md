@@ -4,7 +4,7 @@ title: Work as a team
 description: Each person keeps their own workshop. What is shared, how work is divided, and how colleagues decide together.
 nav_order: 13
 tags: [team, lead]
-status: draft
+status: stable
 ---
 
 # Work as a team

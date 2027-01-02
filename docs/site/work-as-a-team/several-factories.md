@@ -7,7 +7,7 @@ nav_order: 5
 tags: [team, lead]
 minutes: 5
 before: Review across people
-status: draft
+status: stable
 ---
 
 # Several factories

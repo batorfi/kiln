@@ -7,7 +7,7 @@ nav_order: 1
 tags: [user, github]
 minutes: 5
 before: "Release: Documentation and Merge"
-status: draft
+status: stable
 sources:
   - id: gh-login
     title: "GitHub CLI manual: gh auth login"

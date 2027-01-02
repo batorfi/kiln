@@ -6,7 +6,7 @@ parent: Look it up
 nav_order: 1
 tags: [user, commands]
 minutes: 3
-status: draft
+status: stable
 ---
 
 # The command line

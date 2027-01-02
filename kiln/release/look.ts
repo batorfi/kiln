@@ -3,7 +3,7 @@ import { withholdSecrets } from "#scan/secrets.ts";
 
 /** What a package holds, by place. A new folder is not in it until somebody writes it here. */
 const IN: readonly RegExp[] = [
-  /^(LICENSE|NOTICE|THIRD-PARTY-NOTICES\.md)$/, /^docs\/start\/[\w-]+\.md$/,
+  /^(LICENSE|NOTICE|THIRD-PARTY-NOTICES\.md)$/,
   /^kiln\/package\.json$/, /^kiln\/checks\/[\w-]+\.(ts|json)$/,
   /^kiln\/packages\/[\w-]+\/src\/(?:[\w.-]+\/)*[\w.-]+\.(ts|json)$/, /^kiln\/packages\/contracts\/schemas\/[\w.-]+\.json$/, /^kiln\/packages\/web\/public\/(?:[\w.-]+\/)*[\w.-]+\.(html|js|css|svg|woff2|txt)$/,
   /^kiln\.config\/(agents\/[\w-]+\.md|tiers\.yaml)$/,
@@ -15,7 +15,7 @@ const OUT: readonly RegExp[] = [
   /^kiln\.config\/(models\.yaml|providers\/|factories\/)/, // the settings that KILN's own project uses
 ];
 /** The places that are looked at. What else is in the repository (specifications, the first program) is never part of KILN. */
-const LOOKED_AT = /^(LICENSE|NOTICE|THIRD-PARTY-NOTICES\.md|docs\/start\/|kiln\/|kiln\.config\/)/;
+const LOOKED_AT = /^(LICENSE|NOTICE|THIRD-PARTY-NOTICES\.md|kiln\/|kiln\.config\/)/;
 /** Of the files of others, what KILN does not need while it runs: Node takes no TypeScript from there. */
 export const partStays = (path: string): boolean => !/\.(map|[cm]?ts|tsx|tsbuildinfo)$/.test(path) && !/(^|\/)(\.bin|\.package-lock\.json)(\/|$)/.test(path);
 
@@ -32,7 +32,7 @@ const FOLDER = /(?:\/Users|\/home)\/([A-Za-z0-9][\w.-]*)|\/private\/(?:tmp|var\/
 const HASH = /(["'])(?:[0-9a-f]{40}|[0-9a-f]{64})\1/g;
 /** Lines that were read by a person and hold no key: the file, and the words that make it look like one. Anything else in the same file is still said. */
 const READ: readonly (readonly [file: string, words: string])[] = [
-  ["docs/start/getting-started.md", 'export OPENROUTER_API_KEY="…"'],
+  ["kiln-docs/connect-other-services/openrouter.md", 'export OPENROUTER_API_KEY="…"'], ["kiln-docs/get-started/install-kiln.md", 'export OPENROUTER_API_KEY="…"'], ["kiln-docs/connect-other-services/parallel.md", 'export PARALLEL_API_KEY="…"'],
   ["kiln/packages/cli/src/bench-fields.ts", 'notSecret: "list?"'], ["kiln/packages/cli/src/concept-setup.ts", 'credentialEnv: "PARALLEL_API_KEY"'], ["kiln/packages/scan/src/secrets.ts", 'and `password = "…"`'], ["kiln/packages/server/src/http.ts", 'SECRET_HEADER = "x-kiln-secret"'],
   ["kiln/packages/web/public/agent-pages.js", "and no secret."], ["kiln/packages/web/public/feed-dialog.js", "may hold a secret"], ["kiln/packages/web/public/s17-bench.js", 'r.secret ? "Kept. It may hold'], ["kiln/packages/web/public/s17-bench.js", 'r.secret ? "Saved. It may hold'], ["kiln/packages/web/public/s19-feed.js", "It may hold a secret."], ["kiln/packages/web/public/s19-feed.js", 'secret: "Not sorted"'], ["kiln/packages/workers/src/provider.ts", 'apiKey: "kiln-ollama-local"'],
 ];

@@ -7,7 +7,7 @@ nav_order: 2
 tags: [team]
 minutes: 7
 before: How teams work with KILN
-status: draft
+status: stable
 ---
 
 # Begin a team, or join one

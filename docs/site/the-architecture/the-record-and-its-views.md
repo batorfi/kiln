@@ -7,7 +7,7 @@ nav_order: 5
 tags: [engineer, architecture, record]
 minutes: 6
 before: How models are run
-status: draft
+status: stable
 ---
 
 # The record and its views

@@ -7,7 +7,7 @@ nav_order: 3
 tags: [engineer, architecture]
 minutes: 6
 before: Work that survives a crash
-status: draft
+status: stable
 ---
 
 # From a decision to its effect

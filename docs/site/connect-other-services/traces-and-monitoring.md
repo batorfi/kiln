@@ -7,7 +7,7 @@ nav_order: 7
 tags: [engineer, monitoring]
 minutes: 4
 before: Claude Code
-status: draft
+status: stable
 sources:
   - id: jaeger
     title: "Jaeger documentation: Getting Started"

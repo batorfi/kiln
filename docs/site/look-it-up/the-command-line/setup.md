@@ -6,7 +6,7 @@ parent: The command line
 nav_order: 11
 tags: [user, commands]
 minutes: 6
-status: draft
+status: stable
 ---
 
 # Commands to set up and run KILN

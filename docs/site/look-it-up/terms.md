@@ -6,14 +6,14 @@ parent: Look it up
 nav_order: 5
 tags: [user]
 minutes: 6
-status: draft
+status: stable
 ---
 
 # Terms and definitions
 
 These are the words that KILN uses in its own way, and a few that everybody uses but not everybody explains.
 
-[A](#acceptance-scenario) · [B](#bench) · [C](#charter) · [D](#decider) · [F](#factory) · [G](#gate) · [J](#judge) · [K](#keeper) · [L](#legacy-code) · [M](#model) · [O](#objection) · [P](#pipeline) · [R](#record) · [S](#safe-point) · [T](#team-space) · [W](#worker)
+[A](#acceptance-scenario) · [B](#bench) · [C](#charter) · [D](#decider) · [F](#factory) · [G](#gate) · [J](#judge) · [K](#keeper) · [L](#legacy-code) · [M](#model) · [N](#needs-you) · [O](#objection) · [P](#pipeline) · [R](#record) · [S](#safe-point) · [T](#team-space) · [W](#worker)
 
 ## Acceptance scenario
 
@@ -91,9 +91,17 @@ Linked pages about the project, in plain Markdown. They say how things are today
 
 Code that is in use, and that nobody dares to change without care. More: [Legacy code](../build-a-product/legacy-code.md)
 
+## Limit
+
+The most that a feature or a factory may cost. Before it is reached, KILN stops and asks. More: [What it costs, and where your words go](../get-started/costs-and-data.md)
+
 ## Model
 
 The program that reads and writes text, such as those that run in Ollama or at OpenRouter. An agent is a model with a job. More: [Models and policy](../the-key-concepts/models-and-policy.md)
+
+## Needs you
+
+The list of everything that waits for you, over all your factories. More: [Needs you, and watching a step](../use-kiln-every-day/needs-you-and-watching-a-step.md)
 
 ## Objection
 
@@ -143,6 +151,10 @@ KILN reads an existing project and describes it, before it changes anything. Mor
 
 Something that KILN noticed and that you should know, such as a step that takes unusually long. More: [Insights and health](../use-kiln-every-day/insights-and-health.md)
 
+## Spec Kit
+
+An open tool by GitHub for writing specifications. KILN uses its forms and commands. More: [Spec Kit](../connect-other-services/spec-kit.md)
+
 ## Specification
 
 The document that says what counts as done. Everything after it is measured against it. More: [Why spec-driven development is a foundation](../understand/why-spec-driven-development-is-a-foundation.md)
@@ -150,6 +162,10 @@ The document that says what counts as done. Everything after it is measured agai
 ## Spike
 
 A short experiment in a copy of the project, to answer one question. The copy is thrown away, and a report stays. More: [The bench and the Feed](../use-kiln-every-day/the-bench-and-the-feed.md)
+
+## Stands still
+
+A feature stands still when a step could not be finished, for example because a model did not answer. Nothing is lost, and you let it go on. More: [When something goes wrong](../get-started/when-something-goes-wrong.md)
 
 ## Step
 

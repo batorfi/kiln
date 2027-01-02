@@ -55,13 +55,13 @@ Tests come first and must fail first. Nothing is pushed before a yes. **[P]**: c
 - [x] T024 [US2] Part 12 (now 14), six pages with six diagrams.
 - [x] T025 [US4] `kiln/release/reference.ts` and its test: the commands (FR-016, SC-004). `npm run release -- pages` makes them. Options have a table of their own only where KILN's usage texts explain them one by one.
 - [x] T026 [US4] Gates, agents, settings, words, with a test that compares them with KILN (FR-007, FR-017).
-- [ ] T027 The person reads parts 12 and 13.
+- [x] T027 The person reads parts 12 and 13.
 
 ## Phase 8: The bundle and the end (part G, US5, US6)
 
-- [ ] T028 [US5] Tests, then `kiln/release/bundle.ts`, and `make`, `try` and `publish` with the bundle (FR-022 to FR-024).
+- [x] T028 [US5] Tests, then `kiln/release/bundle.ts`, and `make`, `try` and `publish` with the bundle (FR-022 to FR-024).
 - [ ] T029 [US5] The page for AI assistants (FR-025), and the ten questions without and with the bundle (SC-003).
-- [ ] T030 `docs/start/*` and `docs/editor-zed.md` lead to the new pages; README, the package and `RELEASE-NOTES.md` (FR-004).
+- [x] T030 `docs/start/*` and `docs/editor-zed.md` lead to the new pages; README, the package and `RELEASE-NOTES.md` (FR-004).
 - [ ] T031 The whole suite, `npm run check`, a search for names and keys, `notes.md`.
 
 ## Phase 9: After a yes for each (part H)

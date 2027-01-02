@@ -7,7 +7,7 @@ nav_order: 5
 tags: [engineer]
 minutes: 7
 before: KILN beside your editor
-status: draft
+status: stable
 sources:
   - id: zed-mcp
     title: "Zed documentation: Model Context Protocol"

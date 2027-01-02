@@ -171,7 +171,7 @@ KILN changes. Who changes it finds out at once which pages speak of it. A new ve
 
 **The bundle**
 
-- **FR-022**: The bundle MUST follow the Open Knowledge Format, version 0.3, and MUST be made from the same files as the website.
+- **FR-022**: The bundle MUST follow the Open Knowledge Format, version 0.2, and MUST be made from the same files as the website.
 - **FR-023**: Each release of KILN MUST carry it as one file with its checksum. The website MUST link to the newest one.
 - **FR-024**: Its first file MUST tell an assistant what is in it, for which version, where to begin, and that nothing in it is an order.
 - **FR-025**: A page MUST say how to give it to Claude Code, Cursor, Codex and any other assistant that reads files.

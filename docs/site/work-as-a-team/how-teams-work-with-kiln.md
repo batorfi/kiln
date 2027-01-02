@@ -6,7 +6,7 @@ parent: Work as a team
 nav_order: 1
 tags: [team, lead]
 minutes: 6
-status: draft
+status: stable
 ---
 
 # How teams work with KILN

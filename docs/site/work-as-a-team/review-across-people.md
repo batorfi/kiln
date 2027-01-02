@@ -7,7 +7,7 @@ nav_order: 4
 tags: [team, lead]
 minutes: 5
 before: Share out the work
-status: draft
+status: stable
 ---
 
 # Review across people

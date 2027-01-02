@@ -7,7 +7,7 @@ nav_order: 2
 tags: [engineer, architecture]
 minutes: 7
 before: The system at a glance
-status: draft
+status: stable
 ---
 
 # Work that survives a crash

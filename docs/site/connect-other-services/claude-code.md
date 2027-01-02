@@ -7,7 +7,7 @@ nav_order: 6
 tags: [engineer, ai]
 minutes: 5
 before: Parallel
-status: draft
+status: stable
 ---
 
 # Claude Code

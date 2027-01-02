@@ -1,4 +1,4 @@
-// r32 T028 (FR-014, SC-006): the documents for newcomers. Every line in them is run as it stands there, by an installed KILN in an empty account, on the played tea shop. What they name exists, and their links lead somewhere.
+// r32 T028 (FR-014, SC-006): the first parts of the documentation. Every line in them is run as it stands there, by an installed KILN in an empty account, on the played tea shop. What they name exists, and their links lead somewhere.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";

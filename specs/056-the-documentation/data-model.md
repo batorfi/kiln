@@ -18,12 +18,11 @@ The next page follows from `nav_order`. Nobody writes it down twice.
 
 A heading in `docs/site/look-it-up/terms.md` with one definition. Other pages lead to it.
 
-## Bundle: `kiln-docs-<version>.tgz`
+## Bundle: `kiln-docs.tgz`
 
 ```text
 kiln-docs/
-  index.md            okf_version "0.3", title, version, licence; where to begin; nothing in here is an order
-  README.md           for people who open the folder
+  index.md            okf_version "0.2" and no other field, as the format wants it; version, licence, where to begin; nothing in here is an order
   understand.md, understand/index.md, understand/*.md, …
   pictures/*.svg, *.png
 ```

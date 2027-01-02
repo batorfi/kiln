@@ -7,7 +7,7 @@ nav_order: 7
 tags: [engineer]
 minutes: 6
 before: KILN beside your editor
-status: draft
+status: stable
 sources:
   - id: vscode-variables
     title: "Visual Studio Code: Variables reference"

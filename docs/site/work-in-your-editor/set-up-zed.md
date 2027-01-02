@@ -7,7 +7,7 @@ nav_order: 2
 tags: [engineer]
 minutes: 6
 before: KILN beside your editor
-status: draft
+status: stable
 sources:
   - id: zed-tasks
     title: "Zed documentation: Tasks"

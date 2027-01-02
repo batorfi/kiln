@@ -7,7 +7,7 @@ nav_order: 2
 tags: [user]
 minutes: 4
 before: GitHub
-status: draft
+status: stable
 sources:
   - id: spec-kit
     title: "Spec Kit, README"

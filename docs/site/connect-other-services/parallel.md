@@ -7,7 +7,7 @@ nav_order: 5
 tags: [user, research]
 minutes: 4
 before: OpenRouter
-status: draft
+status: stable
 sources:
   - id: parallel-eu
     title: "Parallel documentation: EU Data Residency"

@@ -6,7 +6,7 @@ parent: The command line
 nav_order: 1
 tags: [user, commands]
 minutes: 3
-status: draft
+status: stable
 ---
 
 # Commands for every day

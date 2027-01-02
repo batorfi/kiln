@@ -7,7 +7,7 @@ nav_order: 4
 tags: [user, models, cost]
 minutes: 6
 before: Ollama
-status: draft
+status: stable
 sources:
   - id: or-faq
     title: "OpenRouter: Frequently Asked Questions"

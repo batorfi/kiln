@@ -24,7 +24,7 @@ The format keeps the name `index.md` for lists. So the first page of a part is c
 
 ## R4. The bundle
 
-**Decision**: `kiln/release/bundle.ts` copies the pages, adds their address and version, and writes an `index.md` for the whole and for each folder from the titles and descriptions. It changes no sentence. `make` puts it beside the package with its checksum. Version 0.3 of the format; a page without the field `type` would be allowed, and our check does not allow it.
+**Decision**: `kiln/release/bundle.ts` copies the pages, adds their address and version, and writes an `index.md` for the whole and for each folder from the titles and descriptions. It changes no sentence. `make` puts it beside the package with its checksum. Version 0.2 of the format (the specification was read again on 2027-01-02; an earlier note here said 0.3). The file is called `kiln-docs.tgz` in every release, so that one address always leads to the newest; its first file says the version. A page without the field `type` would be allowed, and our check does not allow it.
 
 ## R5. Diagrams
 

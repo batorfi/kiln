@@ -7,7 +7,7 @@ nav_order: 1
 tags: [engineer]
 minutes: 5
 before: Workshop, factory, feature
-status: draft
+status: stable
 ---
 
 # KILN beside your editor

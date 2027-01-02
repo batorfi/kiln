@@ -7,7 +7,7 @@ nav_order: 4
 tags: [engineer, models, architecture]
 minutes: 7
 before: From a decision to its effect
-status: draft
+status: stable
 ---
 
 # How models are run

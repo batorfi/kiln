@@ -7,7 +7,7 @@ nav_order: 4
 tags: [engineer]
 minutes: 6
 before: Set up Zed
-status: draft
+status: stable
 ---
 
 # From a finding to its line, and back

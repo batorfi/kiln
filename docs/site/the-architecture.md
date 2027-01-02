@@ -4,7 +4,7 @@ title: The architecture
 description: How KILN is built, for engineers who want to check it, trust it or change it.
 nav_order: 14
 tags: [engineer, architecture]
-status: draft
+status: stable
 ---
 
 # The architecture

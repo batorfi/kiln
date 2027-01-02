@@ -4,7 +4,7 @@ title: Connect other services
 description: What each service is for, what it gets to see, what it costs, and how to end it.
 nav_order: 12
 tags: [user]
-status: draft
+status: stable
 ---
 
 # Connect other services

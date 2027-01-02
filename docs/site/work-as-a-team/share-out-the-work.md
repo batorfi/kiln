@@ -7,7 +7,7 @@ nav_order: 3
 tags: [team]
 minutes: 6
 before: Begin a team, or join one
-status: draft
+status: stable
 ---
 
 # Share out the work

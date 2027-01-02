@@ -6,7 +6,7 @@ parent: Look it up
 nav_order: 4
 tags: [user, engineer, settings]
 minutes: 6
-status: draft
+status: stable
 ---
 
 # The settings
