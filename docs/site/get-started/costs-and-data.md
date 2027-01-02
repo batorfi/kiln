@@ -6,7 +6,7 @@ parent: Get started
 nav_order: 4
 tags: [user, cost, privacy]
 minutes: 6
-status: draft
+status: stable
 ---
 
 # What it costs, and where your words go

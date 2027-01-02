@@ -7,7 +7,7 @@ nav_order: 4
 tags: [everybody, vision]
 minutes: 5
 before: What is an AI software factory?
-status: draft
+status: stable
 ---
 
 # The vision of KILN

@@ -22,13 +22,13 @@ Tests come first and must fail first. Nothing is pushed before a yes. **[P]**: c
 - [x] T008 [US1] Part 1, the other three pages. Sources are searched, opened and read (FR-008).
 - [x] T009 [US2] Part 2, from the five documents of r32, and the first page with its three ways (FR-003, FR-004).
 - [x] T010 [US2] Part 3, eight pages.
-- [ ] T011 The person reads parts 1 to 3.
+- [x] T011 The person reads parts 1 to 3.
 
 ## Phase 4: Pipeline, product, knowledge (part C, US2)
 
-- [ ] T012 [US2] Part 4, seven pages with sequences.
-- [ ] T013 [US2] Part 5, seven pages.
-- [ ] T014 [US2] Part 8, eight pages on knowledge bases (FR-028).
+- [x] T012 [US2] Part 4, seven pages with sequences.
+- [x] T013 [US2] Part 5, seven pages.
+- [x] T014 [US2] Part 8, eight pages on knowledge bases (FR-028).
 - [ ] T015 The person reads parts 4, 5 and 8.
 
 ## Phase 5: The story (part D, US3)

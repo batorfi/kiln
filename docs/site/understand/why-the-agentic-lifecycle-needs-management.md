@@ -7,7 +7,7 @@ nav_order: 2
 tags: [everybody, strategy]
 minutes: 8
 before: What is an AI software factory?
-status: draft
+status: stable
 sources:
   - { id: cui-2024, title: "How generative AI affects highly skilled workers", resource: "https://mitsloan.mit.edu/ideas-made-to-matter/how-generative-ai-affects-highly-skilled-workers", author: "Dylan Walsh, on a study by Kevin Cui and others", last_modified: 2024-11-04 }
   - { id: metr-2025, title: "Measuring the Impact of Early-2025 AI on Experienced Open-Source Developer Productivity", resource: "https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/", author: "Joel Becker, Nate Rush, Beth Barnes, David Rein", last_modified: 2025-07-10 }

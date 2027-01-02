@@ -7,7 +7,7 @@ nav_order: 2
 tags: [user, overview]
 minutes: 5
 before: KILN on one page
-status: draft
+status: stable
 ---
 
 # Workshop, factory, feature

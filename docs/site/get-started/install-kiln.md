@@ -6,7 +6,7 @@ parent: Get started
 nav_order: 1
 tags: [user, installation]
 minutes: 5
-status: draft
+status: stable
 ---
 
 # Install KILN

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 724 410" width="724" height="410" role="img"><title>How a task is built</title><style>text{font:13.5px Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#14201F}.m{fill:#56625F;font-size:12.5px}.s{fill:#56625F;font-size:11.5px}.h{font-weight:650}.dash{stroke-dasharray:4 4}.c{text-anchor:middle}.e{text-anchor:end}.frame{fill:none;stroke:#7F8985}.back{fill:#FAF8F3}.box{fill:#FFFFFF;stroke:#7F8985}.kiln{fill:#DCEEEA;stroke:#0F766E}.you{fill:#FBEBCB;stroke:#8A4B04}.judge{fill:#ECE5F9;stroke:#5B33B0}.l{stroke:#56625F;fill:none;stroke-width:1.4}.a{fill:#56625F}
+@media (prefers-color-scheme:dark){text{fill:#E9EFEC}.m,.s{fill:#9DB1AC}.back{fill:#0B1514}.box{fill:#152624;stroke:#5E7873}.frame{stroke:#5E7873}.kiln{fill:#16403B;stroke:#2DD4BF}.you{fill:#3A2A0E;stroke:#F2B24A}.judge{fill:#2A1F4A;stroke:#C2A9F5}.l{stroke:#9DB1AC}.a{fill:#9DB1AC}}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="724" height="410" rx="10" class="back"/>
+<path d="M115 38V382" class="l dash" style="opacity:.55"/>
+<path d="M346 38V382" class="l dash" style="opacity:.55"/>
+<path d="M577 38V382" class="l dash" style="opacity:.55"/>
+<rect x="49" y="0" width="132" height="38" rx="8" class="kiln"/><text x="115" y="24" class="c h">KILN</text>
+<rect x="280" y="0" width="132" height="38" rx="8" class="box"/><text x="346" y="24" class="c h">Worker</text>
+<rect x="511" y="0" width="132" height="38" rx="8" class="box"/><text x="577" y="24" class="c h">The copy</text>
+<rect x="140.1" y="58" width="180.8" height="17" class="back"/>
+<text x="230.5" y="71" class="c m">one task, and what it needs</text>
+<path d="M115 78H344" class="l" marker-end="url(#a)"/>
+<rect x="390.3" y="98" width="142.4" height="17" class="back"/>
+<text x="461.5" y="111" class="c m">writes code and tests</text>
+<path d="M346 118H575" class="l" marker-end="url(#a)"/>
+<rect x="223.6" y="138" width="244.8" height="17" class="back"/>
+<text x="346" y="151" class="c m">runs your commands, without a network</text>
+<path d="M115 158H575" class="l" marker-end="url(#a)"/>
+<rect x="322.8" y="178" width="46.400000000000006" height="17" class="back"/>
+<text x="346" y="191" class="c m">failed</text>
+<path d="M577 198H117" class="l" marker-end="url(#a)"/>
+<rect x="149.7" y="218" width="161.60000000000002" height="17" class="back"/>
+<text x="230.5" y="231" class="c m">the output, to repair it</text>
+<path d="M115 238H344" class="l" marker-end="url(#a)"/>
+<rect x="10" y="258" width="672" height="28" rx="6" class="kiln"/>
+<text x="346" y="277" class="c m">at most two repairs. Then the feature stops and asks you</text>
+<rect x="322.8" y="298" width="46.400000000000006" height="17" class="back"/>
+<text x="346" y="311" class="c m">passed</text>
+<path d="M577 318H117" class="l" marker-end="url(#a)"/>
+<rect x="265.2" y="338" width="161.60000000000002" height="17" class="back"/>
+<text x="346" y="351" class="c m">one commit for this task</text>
+<path d="M115 358H575" class="l" marker-end="url(#a)"/>
+</svg>

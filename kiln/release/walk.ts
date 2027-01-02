@@ -15,6 +15,7 @@ const put = (root: string, files: Record<string, string>): void => { for (const 
 
 /** An account of its own in `root`, with a project, a stand-in for GitHub and one for Ollama. `program`: the command `kiln` that is tried. `agents`: the folder with the texts of the roles that it brings. */
 export async function room(root: string, program: readonly string[], agents: string, o: { env?: Record<string, string>; /** Before each answer of a model. */ asked?: () => void } = {}): Promise<Room> {
+  if (program.some((p) => p.startsWith(join(import.meta.dirname, "../packages")))) throw new Error("KILN from its source folder uses the settings of this repository and not the home of the room. Give a copy of it: `programAt`");
   const home = join(root, "home"), repo = join(root, "tea-shop"), remote = join(root, "remote.git"), bin = join(root, "bin"); mkdirSync(home, { recursive: true }); mkdirSync(repo);
   writeFileSync(join(home, ".gitconfig"), "[user]\n\tname = Mara\n\temail = mara@example.invalid\n[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n");
   const env: NodeJS.ProcessEnv = { PATH: `${bin}:${process.env.PATH}`, HOME: home, TMPDIR: process.env.TMPDIR, LANG: "en_US.UTF-8", USER: "mara", KILN_ZED: "", KILN_BROWSER: "", GIT_TERMINAL_PROMPT: "0", ...(process.env.UV_CACHE_DIR ? { UV_CACHE_DIR: process.env.UV_CACHE_DIR } : {}), ...o.env }; // nothing else of the account that runs this

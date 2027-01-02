@@ -7,7 +7,7 @@ nav_order: 2
 tags: [user, setup]
 minutes: 8
 before: Install KILN
-status: draft
+status: stable
 ---
 
 # Set up your workshop

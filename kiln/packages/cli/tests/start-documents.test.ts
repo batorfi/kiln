@@ -16,7 +16,7 @@ const DOCS = join(REPO, "docs/start"), FILES = ["getting-started.md", "first-fea
 /** The words of a line, as a shell takes them: the documents use double quotes only. */
 const words = (line: string): string[] => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]!);
 /** r70: the first pages of the documentation, whose lines are run too. */
-const PAGES = ["get-started", "the-key-concepts"].flatMap((d) => readdirSync(join(REPO, "docs/site", d)).map((f) => readFileSync(join(REPO, "docs/site", d, f), "utf8")));
+const PAGES = ["get-started", "the-key-concepts", "how-the-pipeline-works", "build-a-product", "knowledge-bases"].flatMap((d) => readdirSync(join(REPO, "docs/site", d)).map((f) => readFileSync(join(REPO, "docs/site", d, f), "utf8")));
 const lines = [...new Set([...FILES.map(text), ...PAGES].flatMap((x) => [...x.matchAll(/```sh\n([\s\S]*?)```/g)].flatMap((m) => m[1]!.trim().split("\n"))))];
 const LINE = "curl -fsSL https://github.com/batorfi/kiln/releases/latest/download/install.sh | sh";
 /** These are begun by the story itself, or go on until somebody ends them. Each has tests of its own. */

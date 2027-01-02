@@ -7,7 +7,7 @@ nav_order: 3
 tags: [user, gates]
 minutes: 9
 before: Set up your workshop
-status: draft
+status: stable
 ---
 
 # Your first feature
@@ -33,7 +33,7 @@ You can do everything on this page in the browser. The commands do the same in t
 | **Documentation** | Do the documents tell the truth? | What was changed in them |
 | **Merge** | Do we ship it? | The pull request |
 
-Experience design and UI review are left out when the feature changes no screen. A small feature may also skip Concept and Architecture.
+Experience design and UI review are left out when the feature changes no screen. All others come for every feature.
 
 ## Where your time is worth most
 

@@ -6,7 +6,7 @@ parent: Get started
 nav_order: 5
 tags: [user, problems]
 minutes: 5
-status: draft
+status: stable
 ---
 
 # When something goes wrong

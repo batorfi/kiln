@@ -6,14 +6,14 @@ parent: The key concepts
 nav_order: 1
 tags: [user, overview]
 minutes: 4
-status: draft
+status: stable
 ---
 
 # KILN on one page
 
 You have a workshop on your Mac. In it, a factory works on one of your projects and takes one feature after the other through a fixed row of gates. Agents do the work, judges check it, and you decide.
 
-![Your workshop contains a factory. In the factory a feature goes from an agent to a judge to you, and then on to the next gate. Above the workshop are your project in git and the models. Below the feature lie the knowledge, which agents read, and the record, which is written with every step.](../pictures/kiln-on-one-page.svg)
+![Your workshop contains a factory. In the factory a feature goes from an agent to a judge to you, and then on to the next gate. Above the workshop are your project in git and the models. Below the feature lie the knowledge, which you can ask and each feature extends, and the record, which is written with every step.](../pictures/kiln-on-one-page.svg)
 
 ## The parts
 
@@ -30,13 +30,13 @@ You have a workshop on your Mac. In it, a factory works on one of your projects 
 ## What happens with one feature
 
 1. You choose a feature from the roadmap and set the most it may cost.
-2. An agent writes the concept. It reads your code and the knowledge first.
+2. An agent writes the concept. Another one has read your code and your documents first.
 3. You read it, comment on it, send it back or approve it.
 4. This repeats for the structure, the screens, the specification and the work plan. For some of them a judge has read the document before you do.
 5. An agent writes the code, task by task, and KILN runs your tests.
 6. Judges review the code and check every requirement.
 7. You approve, and KILN opens a pull request.
-8. What was learned on the way goes into the knowledge, and the next feature begins with it.
+8. What was learned on the way goes into the knowledge, where you and your assistants can ask for it.
 
 The last step is easy to overlook. It is the reason why the tenth feature should be easier than the first.
 

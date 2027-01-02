@@ -52,7 +52,7 @@ The difference is *when* you decide. A sentence in a specification takes a minut
 
 Four things separate a factory from a chain of prompts.
 
-1. **The steps are fixed.** Every feature takes the same route, so you know what you will be asked and when. Small features can skip some steps, and that too is a decision.
+1. **The steps are fixed.** Every feature takes the same route, so you know what you will be asked and when. Only the steps about screens are left out, when a feature has none.
 2. **Nobody approves their own work.** The agent that writes is never the one that judges. A [judge](../look-it-up/terms.md#judge) can object, but it cannot approve.
 3. **A person decides.** Silence is not consent. If you don't answer for a month, the feature waits for a month. You can allow KILN to pass some later gates by itself, but only if you say so beforehand, and only as long as no judge objects.
 4. **Everything is recorded.** Each decision is kept with its time, its author and its reasons. Six months later you can still find out why something was built the way it was.

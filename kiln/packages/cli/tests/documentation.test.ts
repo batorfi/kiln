@@ -33,11 +33,11 @@ function wrong({ at, text }: Page, titles: string[]): string[] {
   for (const l of lines) { const [, ...a] = words(l); if (l === "kiln --version") continue; const usage = notKnown(a) === null ? usageOf(a.filter((x) => !x.startsWith("-"))) : null; if (!usage) { out.push(`there is no "${l}"`); continue; } for (const o of a.filter((x) => x.startsWith("--"))) if (!usage.includes(o)) out.push(`"${l}": there is no ${o}`); }
   const used = new Set([...plain.replace(/^\[\^[^\]]+\]:.*$/gm, "").matchAll(/\[\^([\w-]+)\]/g)].map((x) => x[1]!)), told = new Set([...body.matchAll(/^\[\^([\w-]+)\]:/gm)].map((x) => x[1]!)), named = new Map(((f.sources ?? []) as { id: string; resource: string }[]).map((s) => [s.id, s.resource]));
   for (const id of new Set([...used, ...told, ...named.keys()])) if (!used.has(id) || !told.has(id) || !named.has(id)) out.push(`the source ${id} is not at all three places: in the text, below it, and at its head`); else if (!body.split("\n").some((l) => l.startsWith(`[^${id}]:`) && l.includes(named.get(id)!))) out.push(`the source ${id} has another address below the text`);
-  if (/\/Users\/|sk-[a-z]+-|[\w.]+@[\w-]+\.(?:com|org|net)/.test(text)) out.push("it holds something private"); return out;
+  if (/\/Users\/|\bsk-[a-z]+-|[\w.]+@[\w-]+\.(?:com|org|net)/.test(text)) out.push("it holds something private"); return out;
 }
 const pages = files(SITE).map((p) => ({ at: relative(SITE, p), text: readFileSync(p, "utf8") })), titles = pages.map((p) => String((parse(/^---\n([\s\S]*?)\n---/.exec(p.text)![1]!) as { title: string }).title));
 
-test("nothing is wrong with any page", () => { assert.ok(pages.length >= 21); assert.deepEqual(pages.flatMap((p) => wrong(p, titles).map((w) => `${p.at}: ${w}`)), []); assert.equal(new Set(titles).size, titles.length, "no two pages have one title"); });
+test("nothing is wrong with any page", () => { assert.ok(pages.length >= 46); assert.deepEqual(pages.flatMap((p) => wrong(p, titles).map((w) => `${p.at}: ${w}`)), []); assert.equal(new Set(titles).size, titles.length, "no two pages have one title"); });
 test("each part has a first page beside its folder, and its pages stand in an order without a gap", () => {
   for (const d of readdirSync(SITE, { withFileTypes: true }).filter((e) => e.isDirectory() && !/^_|^assets$|^pictures$/.test(e.name))) { const at = join(SITE, d.name); assert.ok(existsSync(`${at}.md`), d.name); const order = readdirSync(at).filter((f) => f.endsWith(".md")).map((f) => (parse(/^---\n([\s\S]*?)\n---/.exec(readFileSync(join(at, f), "utf8"))![1]!) as { nav_order: number }).nav_order).sort((a, b) => a - b); assert.deepEqual(order, order.map((_, i) => i + 1), d.name); }
 });
@@ -47,6 +47,13 @@ test("six mistakes are found: a link, a command, an option, a source, a picture 
 });
 test("the diagrams in the folder are those that the script draws, each is used, and each has its own colours for the dark", () => {
   const dir = mkdtempSync(join(tmpdir(), "k70-")); try { draw(dir); for (const n of Object.keys(DRAWINGS)) { const made = readFileSync(join(dir, `${n}.svg`), "utf8"); assert.equal(readFileSync(join(SITE, "pictures", `${n}.svg`), "utf8"), made, `${n}: node release/draw.ts draws it anew`); assert.match(made, /prefers-color-scheme:dark/); assert.ok(pages.some((p) => p.text.includes(`pictures/${n}.svg`)), `${n} is on no page`); } assert.deepEqual(readdirSync(join(SITE, "pictures")).filter((f) => f.endsWith(".svg")).sort(), Object.keys(DRAWINGS).map((n) => `${n}.svg`).sort()); } finally { rmSync(dir, { recursive: true }); }
+});
+test("each photo of KILN is on a page, and each picture that a page names in HTML is there and told in words", () => {
+  const all = pages.map((p) => p.text).join("\n"); for (const f of readdirSync(join(SITE, "pictures")).filter((n) => n.endsWith(".png"))) assert.ok(all.includes(`pictures/${f}`), `${f} is on no page`);
+  for (const [, at] of all.matchAll(/(?:src|srcset)="(pictures\/[^"]+)"/g)) assert.ok(existsSync(join(SITE, at!)), at); for (const [img] of all.matchAll(/<img [^>]+>/g)) assert.ok((/alt="([^"]*)"/.exec(img)?.[1] ?? "").length >= 40, img);
+});
+test("the played shop refuses KILN from its source folder, which would use the settings of this repository", async () => {
+  const { room } = await import("../../../release/walk.ts"); await assert.rejects(room("/nowhere", [process.execPath, join(REPO, "kiln/packages/cli/src/main.ts")], "/nowhere"), /uses the settings of this repository/);
 });
 test("the website is built by steps that are named by their exact version, only with a release or by hand, and loads nothing from elsewhere", () => {
   const flow = readFileSync(join(REPO, ".github/workflows/website.yml"), "utf8"), on = (parse(flow) as { on: Record<string, unknown> }).on; assert.deepEqual(Object.keys(on).sort(), ["release", "workflow_dispatch"]); const uses = [...flow.matchAll(/uses: (.+)/g)].map((m) => m[1]!); assert.equal(uses.length, 5); for (const u of uses) assert.match(u, /^actions\/[\w-]+@[0-9a-f]{40} # v\d/);

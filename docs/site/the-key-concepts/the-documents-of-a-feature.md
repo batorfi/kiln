@@ -7,7 +7,7 @@ nav_order: 5
 tags: [user, documents, specification]
 minutes: 5
 before: Agents and judges
-status: draft
+status: stable
 ---
 
 # The documents of a feature

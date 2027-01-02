@@ -7,7 +7,7 @@ nav_order: 3
 tags: [user, gates]
 minutes: 7
 before: Workshop, factory, feature
-status: draft
+status: stable
 ---
 
 # Gates and decisions
@@ -33,6 +33,8 @@ Every gate has the same form, which KILN calls the **brief**:
 - **what came before**: the earlier rounds, and what changed since you last looked.
 
 You don't have to read everything. But everything that the decision rests on is there.
+
+![KILN in the browser at the Specification gate of an invented tea shop. At the top is the question “What exactly counts as done?” and the line of the twelve gates, four of them decided. Below are the decision and the document. At the right is the box Your move: Approve can't be chosen yet, because three questions have no answer.](../pictures/screen-specification.png)
 
 ## What you can do
 

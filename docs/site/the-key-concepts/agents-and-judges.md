@@ -7,7 +7,7 @@ nav_order: 4
 tags: [user, agents]
 minutes: 6
 before: Gates and decisions
-status: draft
+status: stable
 ---
 
 # Agents and judges

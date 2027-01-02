@@ -13,6 +13,11 @@ tags: [everybody]
 
 Agents research, design, write and verify. Independent judges check the work. At every gate the work stops until you decide.
 
+<figure class="k-screen">
+<picture><source media="(prefers-color-scheme: dark)" srcset="pictures/screen-factory-dark.png"><img src="pictures/screen-factory.png" width="1440" height="900" alt="KILN in the browser, with the factory of a tea shop. The feature “Opening hours on the first page” has passed Roadmap, Concept, Architecture and Experience design. It waits at Specification for a person, who can open the brief. Seven gates are still to come."></picture>
+<figcaption>A factory at work. Four gates are decided, and the fifth, Specification, waits for a person. The tea shop is invented. The page is KILN as it is.</figcaption>
+</figure>
+
 <div class="k-ways">
 <a href="understand/what-is-an-ai-software-factory.html"><strong>What is this?</strong><span>The idea, why it may be worth the effort, and when it isn’t. You need no command for it.</span><em>About 25 minutes →</em></a>
 <a href="get-started/install-kiln.html"><strong>I want to use it</strong><span>Install KILN, set up your project and decide your first gate. Then learn the concepts one by one.</span><em>About an hour →</em></a>

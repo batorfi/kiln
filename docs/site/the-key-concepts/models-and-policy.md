@@ -7,7 +7,7 @@ nav_order: 8
 tags: [user, models, privacy]
 minutes: 6
 before: Agents and judges
-status: draft
+status: stable
 ---
 
 # Models and policy

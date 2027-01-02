@@ -13,6 +13,24 @@ const box = (x: number, y: number, w: number, h: number, kind: Kind, a: string, 
 const arrow = (d: string): string => `<path d="${d}" class="l" marker-end="url(#a)"/>`;
 const drawing = (w: number, h: number, title: string, parts: string[]): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 ${w + 32} ${h + 28}" width="${w + 32}" height="${h + 28}" role="img"><title>${escape(title)}</title><style>${STYLE}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="${w + 32}" height="${h + 28}" rx="10" class="back"/>\n${parts.join("\n")}\n</svg>\n`;
 
+/** Who says what to whom, from top to bottom. A step is [from, to, words]; the same one twice is work of its own, and -1 is a line of words across all. */
+type Step = readonly [number, number, string];
+const sequence = (title: string, who: readonly (readonly [string, Kind])[], steps: readonly Step[]): string => {
+  const gap = 692 / who.length, at = (i: number): number => Math.round(gap * (i + 0.5)), high = 62 + steps.length * 40, p: string[] = who.map((_, i) => `<path d="M${at(i)} 38V${high}" class="l dash" style="opacity:.55"/>`);
+  who.forEach(([name, kind], i) => p.push(box(at(i) - 66, 0, 132, 38, kind, name)));
+  steps.forEach(([a, b, say], i) => {
+    const y = 78 + i * 40; if (a < 0) { p.push(`<rect x="10" y="${y - 20}" width="672" height="28" rx="6" class="kiln"/>`, words(346, y - 1, say, "c m")); return; }
+    if (a === b) { const w = Math.max(90, say.length * 6.6 + 20), x = Math.min(Math.max(at(a) - w / 2, 0), 692 - w); p.push(`<rect x="${x}" y="${y - 20}" width="${w}" height="28" rx="6" class="box"/>`, words(x + w / 2, y - 1, say, "c m")); return; }
+    const mid = (at(a) + at(b)) / 2, w = say.length * 6.4 + 8; p.push(`<rect x="${mid - w / 2}" y="${y - 20}" width="${w}" height="17" class="back"/>`, words(mid, y - 7, say, "c m"), arrow(`M${at(a)} ${y}H${at(b) + (b > a ? -2 : 2)}`));
+  });
+  return drawing(692, high, title, p);
+};
+/** Boxes one below the other, each with what it is for beside it. */
+const ladder = (title: string, rows: readonly (readonly [Kind, string, string, string])[], back = ""): string => {
+  const p: string[] = []; rows.forEach(([kind, a, b, c], i) => { const y = i * 66; p.push(box(24, y, 220, 46, kind, a, b), words(264, y + 28, c, "m")); if (i < rows.length - 1) p.push(arrow(`M134 ${y + 46}V${y + 64}`)); });
+  const end = (rows.length - 1) * 66 + 23; if (back) p.push(arrow(`M24 ${end}H0V23H22`), words(0, end + 46, back, "s")); return drawing(692, rows.length * 66 - 20 + (back ? 26 : 0), title, p);
+};
+
 export const DRAWINGS: Record<string, () => string> = {
   "three-ways-to-work-with-a-model": () => {
     const p = [words(0, 20, "An assistant", "h"), words(0, 38, "You ask, it answers", "m"), box(160, 4, 110, 44, "you", "You ask"), arrow("M270 26H308"), box(310, 4, 130, 44, "box", "A model writes"), arrow("M440 26H478"), box(480, 4, 210, 44, "you", "You check every line"),
@@ -50,7 +68,7 @@ export const DRAWINGS: Record<string, () => string> = {
   "kiln-on-one-page": () => {
     const p = [box(0, 0, 330, 44, "box", "Your project, in git"), box(362, 0, 330, 44, "box", "Models, on your Mac or elsewhere"), '<rect x="0" y="66" width="692" height="286" rx="12" class="frame"/>', words(18, 90, "Your workshop", "h"), '<rect x="18" y="104" width="656" height="232" rx="10" class="kiln" style="fill-opacity:.4"/>', words(36, 128, "A factory, with one feature at a time", "h"),
       box(36, 146, 150, 52, "box", "Agent", "writes"), arrow("M186 172H226"), box(228, 146, 150, 52, "judge", "Judge", "checks"), arrow("M378 172H418"), box(420, 146, 150, 52, "you", "You", "decide"), arrow("M570 172H606"), words(634, 168, "next", "c m"), words(634, 184, "gate", "c m"), arrow("M495 198V222H111V200"), words(303, 216, "sent back", "c m"),
-      box(36, 244, 302, 44, "box", "Knowledge: what is true about the project"), box(354, 244, 302, 44, "box", "Record: who decided what, and why"), words(187, 308, "agents read it, and each feature adds to it", "c m"), words(505, 308, "written with every step", "c m")];
+      box(36, 244, 302, 44, "box", "Knowledge: what is true about the project"), box(354, 244, 302, 44, "box", "Record: who decided what, and why"), words(187, 308, "you ask it, and each feature adds to it", "c m"), words(505, 308, "written with every step", "c m")];
     return drawing(692, 352, "KILN on one page", p);
   },
   "workshop-factory-feature": () => {
@@ -71,6 +89,34 @@ export const DRAWINGS: Record<string, () => string> = {
   "models-and-policy": () => {
     const p = [box(0, 90, 130, 52, "box", "An agent", "has a request"), arrow("M130 116H168"), box(170, 76, 180, 80, "kiln", "The policy", "looks at every request"), arrow("M260 76V24H398"), box(400, 0, 290, 48, "box", "Stopped", "looks like a secret, or is restricted"), arrow("M350 116H398"), box(400, 92, 290, 48, "box", "A model elsewhere", "only kinds of text that you allowed"), arrow("M260 156V208H398"), box(400, 184, 290, 48, "box", "A model on your Mac", "everything else"), box(0, 262, 690, 34, "kiln", "The record: what went where, by which rule, and what it cost")];
     return drawing(692, 296, "Where a request may go", p);
+  },
+  "one-feature-from-start-to-merge": () => sequence("One feature from start to merge", [["You", "you"], ["KILN", "kiln"], ["Agents, judges", "box"], ["Code host", "box"]], [
+    [0, 1, "this feature, at most $5"], [1, 1, "a branch and a copy"], [1, 2, "write the concept"], [2, 0, "the concept, with questions"], [0, 1, "answers, comments, yes"], [-1, -1, "the same for Architecture, Experience design, Specification and Work plan"], [0, 1, "these commands may run"],
+    [1, 2, "one task"], [2, 1, "code"], [1, 1, "runs the tests, commits"], [-1, -1, "again for each task"], [1, 2, "review it, and prove it"], [2, 0, "findings and evidence"], [0, 1, "yes, at each gate"], [1, 2, "documents, pull request"], [0, 1, "ship it"], [1, 3, "branch and pull request"], [0, 1, "merge"]]),
+  "a-gate-with-a-document": () => sequence("How a document comes to a gate", [["You", "you"], ["KILN", "kiln"], ["Writer", "box"], ["Judge", "judge"]], [
+    [1, 2, "task, approved documents"], [2, 1, "the document"], [1, 1, "checks its form"], [1, 3, "look for weak points"], [3, 2, "objections"], [2, 3, "an answer to each, once"], [3, 1, "what is still open"], [1, 0, "document and objections"], [0, 1, "comments: once more"], [-1, -1, "the writer answers each comment, as often as you like"], [0, 1, "approve"], [1, 1, "commits the document"]]),
+  "building-task-by-task": () => sequence("How a task is built", [["KILN", "kiln"], ["Worker", "box"], ["The copy", "box"]], [
+    [0, 1, "one task, and what it needs"], [1, 2, "writes code and tests"], [0, 2, "runs your commands, without a network"], [2, 0, "failed"], [0, 1, "the output, to repair it"], [-1, -1, "at most two repairs. Then the feature stops and asks you"], [2, 0, "passed"], [0, 2, "one commit for this task"]]),
+  "from-the-merge-gate-to-main": () => sequence("From the Merge gate to the main branch", [["You", "you"], ["KILN", "kiln"], ["Code host", "box"], ["Colleagues", "box"]], [
+    [1, 0, "text of the pull request"], [0, 1, "approve"], [1, 1, "looks for secrets"], [1, 2, "branch, pull request"], [2, 3, "please review"], [3, 2, "remarks, approval"], [2, 1, "checks and reviews"], [1, 0, "what stands there"], [0, 1, "merge"], [1, 2, "exactly this commit"]]),
+  "an-objection-at-verification": () => sequence("An objection at Verification", [["You", "you"], ["KILN", "kiln"], ["Worker", "box"], ["Verifier", "judge"]], [
+    [3, 1, "FR-004 is not proven"], [1, 2, "the finding"], [2, 1, "a repair"], [1, 1, "runs the commands"], [1, 3, "look again"], [-1, -1, "two rounds, or as many as you set: none to three"], [3, 1, "still open: FR-004"], [1, 0, "the gate, with what is open"], [0, 1, "accept it, or reject"]]),
+  "a-new-codebase": () => ladder("From an empty repository to the first features", [["you", "Vision, brief, PRD", "what and why", "For a small product, one short page each"], ["you", "Constitution", "the rules", "With screens also an experience charter and a design system"], ["you", "Technology decisions", "language, storage, tests", "Each one with its reason, after research or a spike if needed"], ["box", "Walking skeleton", "the first feature", "One thin path through everything, with tests. It runs from a fresh copy"], ["box", "Features", "each one usable", "The riskiest first"]]),
+  "an-existing-codebase": () => ladder("From looking to working in an existing codebase", [["kiln", "Explore", "KILN only reads", "A map, hot spots, questions about the code. Your repository stays as it is"], ["kiln", "Knowledge", "you correct it", "Pages about the code, and what only people know"], ["you", "Rules and tests", "what has to stay", "A constitution from what is there, and commands that prove it still works"], ["box", "A small feature", "in a place you know", "Through your usual pull request, with the usual review"], ["box", "More", "where it went well", "You widen the area, feature by feature"]]),
+  "from-feature-to-product": () => ladder("How a product grows", [["you", "Ideas", "bench and Feed", "Notes, requests, findings. Nothing is promised yet"], ["you", "Candidates", "an idea with reasons", "What speaks for it, and what it assumes"], ["you", "Roadmap", "the order", "You decide at the Roadmap gate which one is next"], ["box", "A feature", "twelve gates", "Built, proven and merged"], ["kiln", "What was learned", "knowledge", "Surprises, decisions, and what users say now"]], "What you learned changes the next ideas, and sometimes the order."),
+  "documents-knowledge-record": () => {
+    const p: string[] = []; ([["Your documents", "box", "What did somebody write?", "README, notes, e-mails", "They age, and nobody", "tells you which ones"], ["Knowledge base", "kiln", "What is true today?", "Pages with sources and links", "Corrected by people,", "extended with each feature"], ["Record", "box", "What happened?", "Decisions, with who and when", "Never changed", "afterwards"]] as const).forEach(([name, kind, asks, holds, a, b], i) => { const x = i * 236; p.push(`<rect x="${x}" y="0" width="220" height="176" rx="10" class="${kind}"/>`, words(x + 110, 28, name, "c h"), words(x + 110, 60, asks, "c"), words(x + 110, 92, holds, "c m"), words(x + 110, 126, a, "c m"), words(x + 110, 144, b, "c m")); });
+    return drawing(692, 176, "Documents, knowledge base and record", p);
+  },
+  "how-knowledge-comes-to-be": () => sequence("How a source becomes pages", [["You", "you"], ["KILN", "kiln"], ["Keeper", "box"], ["Knowledge base", "box"]], [
+    [0, 1, "add this document"], [1, 1, "a secret? may it leave?"], [1, 3, "keeps it, word for word"], [1, 2, "make pages from it"], [2, 3, "reads what is there"], [2, 1, "new and changed pages"], [1, 3, "one commit"], [1, 0, "what changed"], [0, 1, "fine, or take it back"]]),
+  "knowledge-about-code": () => {
+    const p = [box(0, 0, 200, 50, "box", "The code as it is", "read at one commit"), arrow("M200 25H248"), box(250, 0, 200, 50, "kiln", "Map and module pages", "what is where"), box(0, 84, 200, 50, "you", "Each decided gate", "a page is added at once"), arrow("M200 109H248"), box(250, 84, 200, 50, "kiln", "Story of the feature", "why it is as it is"), box(0, 168, 200, 50, "box", "Code review, Verification", "what was really built"), arrow("M200 193H248"), box(250, 168, 200, 50, "kiln", "Overview, guide, reasons", "how it works"),
+      box(510, 84, 182, 50, "box", "You, a research", "other assistants"), arrow("M450 25H601V82"), arrow("M450 109H508"), arrow("M450 193H601V136")]; return drawing(692, 218, "Where knowledge about the code comes from", p);
+  },
+  "whose-knowledge": () => {
+    const p: string[] = []; ([["Notebook", "you", "only you", "Thoughts, half sentences, links"], ["Factory", "kiln", "everybody in this factory", "This product: its code, its rules, its reasons"], ["Workshop", "kiln", "all your factories", "What holds for each of them: models, tools, habits"], ["Team", "box", "every member", "What colleagues have chosen to share, signed"]] as const).forEach(([name, kind, who, what], i) => { const y = i * 66; p.push(box(0, y, 210, 46, kind, name, who), words(230, y + 28, what, "m")); if (i < 3) p.push(arrow(`M105 ${y + 46}V${y + 64}`)); });
+    p.push(words(0, 270, "Nothing moves down this way by itself. A person passes it on.", "s")); return drawing(692, 274, "Whose knowledge it is, and how it is passed on", p);
   },
 };
 

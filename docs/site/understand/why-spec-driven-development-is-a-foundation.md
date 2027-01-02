@@ -7,7 +7,7 @@ nav_order: 3
 tags: [everybody, specification]
 minutes: 9
 before: What is an AI software factory?
-status: draft
+status: stable
 sources:
   - { id: bockeler-2025, title: "Understanding Spec-Driven-Development: Kiro, spec-kit, and Tessl", resource: "https://www.martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html", author: "Birgitta Böckeler", last_modified: 2025-10-15 }
   - { id: onagh-2026, title: "How Specification Explicitness Shapes Failure in LLM-Generated Code", resource: "https://arxiv.org/abs/2611.20195", author: "Elmira Onagh, Maleknaz Nayebi", last_modified: 2026-11-15 }
@@ -76,7 +76,7 @@ We take three things from this. **Content matters, not form.** A template that i
 | The problem | What KILN does |
 |---|---|
 | Gaps become guesses | Before you read a specification, an agent looks for what is unclear and asks you |
-| Too much process for small things | Small features skip the Concept and the Architecture. For a colour you don't need KILN at all |
+| Too much process for small things | The documents of a small feature are short, and each has a limit of words. For a colour you don't need KILN at all |
 | Long texts are tiring to review | You read part by part. After a revision you see only what changed |
 | Agents ignore the specification | Judges compare the code with each requirement, and KILN runs the tests itself |
 | Requirements that can't be tested | Each one has a number, and the Verification gate shows the evidence beside it |

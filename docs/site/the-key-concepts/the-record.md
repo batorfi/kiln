@@ -7,7 +7,7 @@ nav_order: 6
 tags: [user, record]
 minutes: 4
 before: Gates and decisions
-status: draft
+status: stable
 ---
 
 # The record

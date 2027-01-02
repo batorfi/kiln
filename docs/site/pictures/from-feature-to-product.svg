@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 724 364" width="724" height="364" role="img"><title>How a product grows</title><style>text{font:13.5px Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#14201F}.m{fill:#56625F;font-size:12.5px}.s{fill:#56625F;font-size:11.5px}.h{font-weight:650}.dash{stroke-dasharray:4 4}.c{text-anchor:middle}.e{text-anchor:end}.frame{fill:none;stroke:#7F8985}.back{fill:#FAF8F3}.box{fill:#FFFFFF;stroke:#7F8985}.kiln{fill:#DCEEEA;stroke:#0F766E}.you{fill:#FBEBCB;stroke:#8A4B04}.judge{fill:#ECE5F9;stroke:#5B33B0}.l{stroke:#56625F;fill:none;stroke-width:1.4}.a{fill:#56625F}
+@media (prefers-color-scheme:dark){text{fill:#E9EFEC}.m,.s{fill:#9DB1AC}.back{fill:#0B1514}.box{fill:#152624;stroke:#5E7873}.frame{stroke:#5E7873}.kiln{fill:#16403B;stroke:#2DD4BF}.you{fill:#3A2A0E;stroke:#F2B24A}.judge{fill:#2A1F4A;stroke:#C2A9F5}.l{stroke:#9DB1AC}.a{fill:#9DB1AC}}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="724" height="364" rx="10" class="back"/>
+<rect x="24" y="0" width="220" height="46" rx="8" class="you"/><text x="134" y="20" class="c h">Ideas</text><text x="134" y="38" class="c m">bench and Feed</text>
+<text x="264" y="28" class="m">Notes, requests, findings. Nothing is promised yet</text>
+<path d="M134 46V64" class="l" marker-end="url(#a)"/>
+<rect x="24" y="66" width="220" height="46" rx="8" class="you"/><text x="134" y="86" class="c h">Candidates</text><text x="134" y="104" class="c m">an idea with reasons</text>
+<text x="264" y="94" class="m">What speaks for it, and what it assumes</text>
+<path d="M134 112V130" class="l" marker-end="url(#a)"/>
+<rect x="24" y="132" width="220" height="46" rx="8" class="you"/><text x="134" y="152" class="c h">Roadmap</text><text x="134" y="170" class="c m">the order</text>
+<text x="264" y="160" class="m">You decide at the Roadmap gate which one is next</text>
+<path d="M134 178V196" class="l" marker-end="url(#a)"/>
+<rect x="24" y="198" width="220" height="46" rx="8" class="box"/><text x="134" y="218" class="c h">A feature</text><text x="134" y="236" class="c m">twelve gates</text>
+<text x="264" y="226" class="m">Built, proven and merged</text>
+<path d="M134 244V262" class="l" marker-end="url(#a)"/>
+<rect x="24" y="264" width="220" height="46" rx="8" class="kiln"/><text x="134" y="284" class="c h">What was learned</text><text x="134" y="302" class="c m">knowledge</text>
+<text x="264" y="292" class="m">Surprises, decisions, and what users say now</text>
+<path d="M24 287H0V23H22" class="l" marker-end="url(#a)"/>
+<text x="0" y="333" class="s">What you learned changes the next ideas, and sometimes the order.</text>
+</svg>

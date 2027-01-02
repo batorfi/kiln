@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 724 302" width="724" height="302" role="img"><title>Whose knowledge it is, and how it is passed on</title><style>text{font:13.5px Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#14201F}.m{fill:#56625F;font-size:12.5px}.s{fill:#56625F;font-size:11.5px}.h{font-weight:650}.dash{stroke-dasharray:4 4}.c{text-anchor:middle}.e{text-anchor:end}.frame{fill:none;stroke:#7F8985}.back{fill:#FAF8F3}.box{fill:#FFFFFF;stroke:#7F8985}.kiln{fill:#DCEEEA;stroke:#0F766E}.you{fill:#FBEBCB;stroke:#8A4B04}.judge{fill:#ECE5F9;stroke:#5B33B0}.l{stroke:#56625F;fill:none;stroke-width:1.4}.a{fill:#56625F}
+@media (prefers-color-scheme:dark){text{fill:#E9EFEC}.m,.s{fill:#9DB1AC}.back{fill:#0B1514}.box{fill:#152624;stroke:#5E7873}.frame{stroke:#5E7873}.kiln{fill:#16403B;stroke:#2DD4BF}.you{fill:#3A2A0E;stroke:#F2B24A}.judge{fill:#2A1F4A;stroke:#C2A9F5}.l{stroke:#9DB1AC}.a{fill:#9DB1AC}}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="724" height="302" rx="10" class="back"/>
+<rect x="0" y="0" width="210" height="46" rx="8" class="you"/><text x="105" y="20" class="c h">Notebook</text><text x="105" y="38" class="c m">only you</text>
+<text x="230" y="28" class="m">Thoughts, half sentences, links</text>
+<path d="M105 46V64" class="l" marker-end="url(#a)"/>
+<rect x="0" y="66" width="210" height="46" rx="8" class="kiln"/><text x="105" y="86" class="c h">Factory</text><text x="105" y="104" class="c m">everybody in this factory</text>
+<text x="230" y="94" class="m">This product: its code, its rules, its reasons</text>
+<path d="M105 112V130" class="l" marker-end="url(#a)"/>
+<rect x="0" y="132" width="210" height="46" rx="8" class="kiln"/><text x="105" y="152" class="c h">Workshop</text><text x="105" y="170" class="c m">all your factories</text>
+<text x="230" y="160" class="m">What holds for each of them: models, tools, habits</text>
+<path d="M105 178V196" class="l" marker-end="url(#a)"/>
+<rect x="0" y="198" width="210" height="46" rx="8" class="box"/><text x="105" y="218" class="c h">Team</text><text x="105" y="236" class="c m">every member</text>
+<text x="230" y="226" class="m">What colleagues have chosen to share, signed</text>
+<text x="0" y="270" class="s">Nothing moves down this way by itself. A person passes it on.</text>
+</svg>

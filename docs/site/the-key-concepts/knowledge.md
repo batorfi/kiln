@@ -7,18 +7,26 @@ nav_order: 7
 tags: [user, knowledge]
 minutes: 5
 before: The record
-status: draft
+status: stable
 ---
 
 # Knowledge
 
-A factory has a knowledge base: a set of pages about your project that agents read before they work. You can read and correct every page. It is the part of KILN that makes a tenth feature different from a first.
+A factory has a knowledge base: a set of pages about your project that grows with every feature. You can search it, ask it questions and correct every page. It keeps the reasons that the code doesn't show.
 
-## Why an agent needs it
+## Why it is needed
 
-An agent begins each job knowing nothing about your project. It can read the code, but the code doesn't say that Ben keeps the holidays on a sheet beside the till, or that you tried a calendar last year and gave it up.
+The code says what the program does. It doesn't say that Ben keeps the holidays on a sheet beside the till, or that you tried a calendar last year and gave it up. Somebody knows these things today. In a year nobody may remember them.
 
-Without knowledge you tell every agent the same things again. With it, you say them once.
+With agents this gets worse, because they write code that nobody had in their head. The knowledge base is where you can look up why it is as it is.
+
+## Who reads it
+
+- **You**, when you search, read or ask.
+- **A research**, before it looks elsewhere.
+- **Your other assistants**, such as Claude Code or the agent in Zed, if you allow it.
+
+**Careful:** the agents that work at the gates don't read it by themselves yet. They get the approved documents, the constitution and the files of your project. If one of them has to know something, say it in a comment at the Concept. If it holds for every feature, write it into the constitution.
 
 ## Where the pages come from
 
@@ -34,7 +42,7 @@ A page says more than its text:
 
 - **its sources**, so that you can look up where a sentence comes from,
 - **its origin**: from outside, from research, or made by the factory itself,
-- **how settled it is**, from "exploratory" to "validated",
+- **how settled it is**, from "exploratory" to "validated" and "decided",
 - **links** to related pages.
 
 When a gate shows you something that rests on a page, these labels are shown with it. A concept that rests only on exploratory pages deserves a closer look.
@@ -43,7 +51,7 @@ When a gate shows you something that rests on a page, these labels are shown wit
 
 Most of it is written by models, and models make mistakes. When you ask for it, KILN looks through the whole knowledge base for pages that contradict each other, links that lead nowhere, and pages that nobody has checked for a long time. It lists what it finds and leaves the decision to you.
 
-The best check is a person who knows the subject. If you see something wrong, correct it right away. Every later agent reads the corrected page.
+The best check is a person who knows the subject. If you see something wrong, correct it right away. Whoever asks next gets the corrected page.
 
 ## It is only files
 
@@ -57,4 +65,4 @@ kiln wiki search "holiday"
 
 This looks for a word. Under **Knowledge** in the browser you can also ask a whole question and get an answer with its sources.
 
-A later part of this documentation is only about knowledge bases.
+The part [Knowledge bases](../knowledge-bases.md) has everything about them.
