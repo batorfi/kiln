@@ -7,7 +7,7 @@ nav_order: 5
 tags: [engineer, pipeline, github]
 minutes: 6
 before: Build and prove
-status: draft
+status: stable
 ---
 
 # Release: Documentation and Merge

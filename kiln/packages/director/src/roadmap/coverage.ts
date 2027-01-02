@@ -13,7 +13,7 @@ interface Journey {
  * R9) — plain text, the charter's own existing format. `null`/missing text yields no journeys (never fabricated). */
 function parseJourneys(charterText: string | null): Journey[] {
   if (!charterText) return [];
-  const start = charterText.indexOf("## Top journeys");
+  const start = charterText.search(/^## (?:Top )?journeys[ \t]*\r?$/im); // "Journeys" is what KILN itself asks a charter for (`framing-checks.ts`, CHARTER_HEADINGS)
   if (start === -1) return [];
   const rest = charterText.slice(start);
   const end = rest.indexOf("\n## ", 1);

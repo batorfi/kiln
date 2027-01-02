@@ -7,7 +7,7 @@ nav_order: 7
 tags: [engineer, pipeline, settings]
 minutes: 8
 before: Objections, repairs and limits
-status: draft
+status: stable
 ---
 
 # Make the pipeline yours

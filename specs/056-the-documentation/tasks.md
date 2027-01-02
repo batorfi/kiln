@@ -29,13 +29,15 @@ Tests come first and must fail first. Nothing is pushed before a yes. **[P]**: c
 - [x] T012 [US2] Part 4, seven pages with sequences.
 - [x] T013 [US2] Part 5, seven pages.
 - [x] T014 [US2] Part 8, eight pages on knowledge bases (FR-028).
-- [ ] T015 The person reads parts 4, 5 and 8.
+- [x] T015 The person reads parts 4, 5 and 8.
 
 ## Phase 5: The story (part D, US3)
 
 - [x] T016 [US3] `kiln/release/screens.ts`: the story's workshop with played models, and its pictures (FR-011, FR-015).
 - [x] T017 [US3] Part 6, nine pages (FR-014).
-- [ ] T018 The person reads the story.
+- [x] T018 The person reads the story.
+- [x] T018a [US2] Two parts of their own, asked for on 2027-01-02: concept engineering with eight pages, experience design with seven. The parts after them move by two in the outline; the part numbers in the tasks below are those from before.
+- [ ] T018b The person reads these two parts.
 
 ## Phase 6: Every day, editors, services, teams (part E, US2)
 

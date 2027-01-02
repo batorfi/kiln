@@ -7,7 +7,7 @@ nav_order: 2
 tags: [user, knowledge]
 minutes: 6
 before: What a knowledge base is
-status: draft
+status: stable
 ---
 
 # How knowledge comes to be

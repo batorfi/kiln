@@ -7,7 +7,7 @@ nav_order: 1
 tags: [engineer, pipeline, gates]
 minutes: 6
 before: Gates and decisions
-status: draft
+status: stable
 ---
 
 # The twelve gates

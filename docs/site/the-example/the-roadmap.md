@@ -7,7 +7,7 @@ nav_order: 3
 tags: [story]
 minutes: 4
 before: The brief, the rules and the technology
-status: draft
+status: stable
 ---
 
 # The roadmap

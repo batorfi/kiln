@@ -7,7 +7,7 @@ nav_order: 5
 tags: [user, knowledge]
 minutes: 7
 before: Add what you know
-status: draft
+status: stable
 ---
 
 # Keep it true

@@ -7,7 +7,7 @@ nav_order: 2
 tags: [story]
 minutes: 6
 before: The shop and the idea
-status: draft
+status: stable
 ---
 
 # The brief, the rules and the technology

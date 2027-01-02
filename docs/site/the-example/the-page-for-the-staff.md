@@ -7,7 +7,7 @@ nav_order: 5
 tags: [story]
 minutes: 7
 before: Book a table
-status: draft
+status: stable
 ---
 
 # The page for the staff
@@ -41,10 +41,10 @@ Mara is startled. She had read each requirement. She hadn't noticed the one that
 She has three ways to go on:
 
 - **Send the finding to the worker.** It would build *some* kind of protection, and nobody would have decided which.
-- **Approve, and write why.** The page is only reachable in the shop's network. For now. But "for now" is how such things happen.
-- **Reject to an earlier gate.** The code does what was agreed. What was agreed isn't enough.
+- **Accept it, and leave it there.** The page is only reachable in the shop's network. For now. But "for now" is how such things happen.
+- **Go back to where the mistake is.** The code does what was agreed. What was agreed isn't enough.
 
-The mistake lies in the specification. So that is where the work has to go:
+The mistake lies in the specification. From the Code review there is no way back that far, because this gate only judges the code. So Mara accepts the finding there, with the reason "The specification has to say it. I go back at Verification." Two gates later she does:
 
 ```sh
 kiln gate reject --target 3-spec --note "Say who may open this page. Names of guests are on it."
@@ -52,7 +52,7 @@ kiln gate reject --target 3-spec --note "Say who may open this page. Names of gu
 
 ## What goes back, and what stays
 
-The specification gets two more requirements: the page asks for a word that only the staff know, and it forgets a tablet after one day. Mara decides again at the Specification and at the Work plan. The plan has two new tasks. At the Code review the code is there again, this time with a door.
+The specification gets two more requirements: the page asks for a word that only the staff know, and it forgets a tablet after one day. Mara decides again at the Specification and at the Work plan. The plan has two new tasks. When the code comes back to the Code review, it is the same page, this time with a door.
 
 That costs her an evening. Concept, Architecture and the drawings stay as they were.
 

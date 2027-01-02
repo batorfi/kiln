@@ -7,7 +7,7 @@ nav_order: 6
 tags: [engineer, pipeline, errors]
 minutes: 7
 before: "Release: Documentation and Merge"
-status: draft
+status: stable
 ---
 
 # Objections, repairs and limits
@@ -61,7 +61,7 @@ Models on your own Mac cost nothing and don't count.
 
 ## Sending work back
 
-At most gates you can **reject to an earlier gate**. Do this when the mistake lies there. If the code is right but the specification was wrong, no repair of the code will help.
+At most gates you can **reject to an earlier gate**. Implementation, Code review and UI review are the exceptions. If you see there that the mistake lies further back, go on to Verification and reject from there. Do this when the mistake lies there. If the code is right but the specification was wrong, no repair of the code will help.
 
 What was approved in between is decided again, because it rested on the old version. This costs time. It costs less than building on something that you know is wrong.
 

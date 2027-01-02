@@ -7,7 +7,7 @@ nav_order: 4
 tags: [user, engineer, brownfield]
 minutes: 9
 before: From an idea to a roadmap
-status: draft
+status: stable
 ---
 
 # An existing codebase

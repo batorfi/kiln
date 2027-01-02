@@ -7,7 +7,7 @@ nav_order: 7
 tags: [user, knowledge, team]
 minutes: 5
 before: Knowledge about your code
-status: draft
+status: stable
 ---
 
 # Yours, the factory's, the team's

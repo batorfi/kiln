@@ -6,7 +6,7 @@ parent: "The example: a tea shop"
 nav_order: 1
 tags: [story]
 minutes: 4
-status: draft
+status: stable
 ---
 
 # The shop and the idea

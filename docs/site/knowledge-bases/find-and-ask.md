@@ -7,7 +7,7 @@ nav_order: 3
 tags: [user, knowledge]
 minutes: 5
 before: How knowledge comes to be
-status: draft
+status: stable
 ---
 
 # Find and ask

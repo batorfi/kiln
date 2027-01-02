@@ -25,7 +25,7 @@
 .idea ins { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .trail { list-style: none; margin: 0; padding: 0; } .trail li { padding: 0 0 var(--space-4) var(--space-5); border-left: 2px solid var(--color-border-strong); margin-left: 5px; position: relative; }
 .trail li::before { content: ""; position: absolute; left: -6px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--color-surface-raised); border: 2px solid var(--color-border-strong); box-sizing: border-box; }
-.trail li:last-child { border-color: transparent; padding-bottom: 0; } .trail .here::before { background: var(--color-action-primary); border-color: var(--color-action-primary); }
+.trail li.here { display: list-item; color: inherit; font-size: inherit; font-weight: inherit; border-width: 0 0 0 2px; border-radius: 0; } .trail li:last-child { border-color: transparent; padding-bottom: 0; } .trail .here::before { background: var(--color-action-primary); border-color: var(--color-action-primary); }
 .trail small { display: block; color: var(--color-text-muted); font-size: .8rem; }
 .idea--picture { display: block; } .idea--picture .idea__origin { margin-top: var(--space-2); }
 .idea__origin button { margin-top: var(--space-1); }

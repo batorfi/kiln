@@ -6,6 +6,8 @@ import { DEMO_FACTORY } from "#server/door/demo.ts";
 import { programAt } from "./tests/support/installed.ts";
 import { withChrome, type Page } from "../packages/cli/tests/support/chrome.ts";
 import { BOOK, STAFF, type Play } from "./story/booking.ts";
+import { CONCEPTS, talk, whole } from "./story/concepts.ts";
+import { CHARTER, DESIGN_SYSTEM } from "./story/rules.ts";
 import { room, setUp, walk, type Room } from "./walk.ts";
 
 const ROOT = join(import.meta.dirname, "../.."), OUT = join(ROOT, "docs/site/pictures");
@@ -18,9 +20,9 @@ export async function photo(p: Page, file: string, o: { width: number; height: n
   const r = await p.send("Page.captureScreenshot", { format: "png" }); writeFileSync(file, Buffer.from(r.data as string, "base64"));
 }
 /** One picture: the page, what shows that it is there, and what a person has done on it (`first`, code for the page). */
-export interface Shot { name: string; page: string; /** The gate that waits stands in the address. */ gate?: true; ready: string; first?: string; /** Also in the colours for the dark: for a page that can choose between two pictures. */ dark?: true; height?: number }
+export interface Shot { name: string; page: string; /** The gate that waits stands in the address. */ gate?: true; /** The place within the page, when it is no gate. */ at?: string; ready: string; first?: string; /** Also in the colours for the dark: for a page that can choose between two pictures. */ dark?: true; height?: number }
 /** A story that is played up to a gate, and what is photographed there. */
-export interface Scene { play?: Play; gate: string; nth?: number; shots: readonly Shot[] }
+export interface Scene { play?: Play; /** What the person does in the terminal before the pictures. */ then?: (r: Room) => Promise<void>; gate: string; nth?: number; shots: readonly Shot[] }
 /** Each scene has a room of its own, so they are played side by side. */
 export async function screens(out: string, scenes: readonly Scene[], said: (line: string) => void = () => {}): Promise<void> {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "k70-screens-"))); mkdirSync(out, { recursive: true });
@@ -29,9 +31,9 @@ export async function screens(out: string, scenes: readonly Scene[], said: (line
     const ended = await Promise.allSettled(scenes.map(async (s, i) => {
       const at = join(dir, `room${i}`); mkdirSync(at); const r = await room(at, [process.execPath, "--disable-warning=ExperimentalWarning", join(program, "kiln/packages/cli/src/main.ts")], join(ROOT, "kiln.config/agents"), s.play ? { play: s.play } : {});
       try {
-        await setUp(r, s.play); await r.owner(); await until(r, s.gate, s.nth, s.play); said(`${s.play?.feature ?? "the demo"}: ${s.gate} waits`);
+        await setUp(r, s.play); await r.owner(); await until(r, s.gate, s.nth, s.play); await s.then?.(r); said(`${s.play?.feature ?? "the demo"}: ${s.gate} waits`);
         const door = JSON.parse(readFileSync(join(r.home, "kiln", DEMO_FACTORY, "front-door.json"), "utf8")) as { port: number; secret: string }, gate = s.shots.some((x) => x.gate) ? (JSON.parse(await r.must("now", "--json")) as { factories: { features: { gate: { gateId: string } | null }[] }[] }).factories[0]!.features[0]!.gate!.gateId : "";
-        for (const x of s.shots) await withChrome(`http://127.0.0.1:${door.port}/${x.page}?secret=${door.secret}${x.gate ? `#/${encodeURIComponent(gate)}` : ""}`, async (p) => {
+        for (const x of s.shots) await withChrome(`http://127.0.0.1:${door.port}/${x.page}?secret=${door.secret}${x.gate ? `#/${encodeURIComponent(gate)}` : x.at ? `#${x.at}` : ""}`, async (p) => {
           await p.until(x.ready); if (x.first) await p.run(x.first); await new Promise((y) => setTimeout(y, 600));
           for (const dark of x.dark ? [false, true] : [false]) await photo(p, join(out, `${x.name}${dark ? "-dark" : ""}.png`), { width: 1440, height: x.height ?? 900, dark }); said(x.name);
         });
@@ -49,5 +51,9 @@ export const SCENES: readonly Scene[] = [
   { play: BOOK, gate: "2-architecture", shots: [{ name: "screen-architecture", page: "f/tea-shop/gate", gate: true, ready: says("Architecture"), first: to("Between looking and saving", 330) }] },
   { play: BOOK, gate: "3-spec", nth: 2, shots: [{ name: "screen-second-round", page: "f/tea-shop/gate", gate: true, ready: says("Name the holiday"), first: to("Name the holiday", 380) }] },
   { play: STAFF, gate: "2a-experience", shots: [{ name: "screen-experience", page: "f/tea-shop/gate", gate: true, ready: says("On a phone"), first: to("On a phone", 190) }] },
+  { play: CONCEPTS, then: talk, gate: "gate0", shots: [{ name: "screen-concept-talk", page: "f/tea-shop/concepts", at: "/c/booking/work", ready: says("What does a guest do") }] },
+  { play: CONCEPTS, then: whole, gate: "gate0", shots: [{ name: "screen-concept-set", page: "f/tea-shop/concepts", at: "/", ready: "document.querySelector('.scene')" }, { name: "screen-concept-page", page: "f/tea-shop/concepts", at: "/c/booking", ready: says("hour and a half") }] },
+  { play: { ...BOOK, before: { ...BOOK.before, ".specify/memory/experience-charter.md": CHARTER, ".specify/memory/design-system/design-system.md": DESIGN_SYSTEM } }, gate: "gate0", shots: [{ name: "screen-charter", page: "f/tea-shop/foundations", at: "/charter", ready: says("Free or taken comes first") }] },
+  { gate: "6a-ui-review", shots: [{ name: "screen-ui-review", page: "f/tea-shop/gate", gate: true, ready: says("UI review"), height: 1000 }] },
 ];
 if (import.meta.main) { const only = process.argv[3]; await screens(process.argv[2] ?? OUT, only ? SCENES.filter((s) => s.shots.some((x) => x.name.includes(only))) : SCENES, (l) => console.log(l)); }

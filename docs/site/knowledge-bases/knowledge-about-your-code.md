@@ -7,7 +7,7 @@ nav_order: 6
 tags: [engineer, knowledge, code]
 minutes: 7
 before: Keep it true
-status: draft
+status: stable
 ---
 
 # Knowledge about your code

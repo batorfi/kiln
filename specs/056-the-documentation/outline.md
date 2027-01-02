@@ -41,7 +41,7 @@ For everybody who uses KILN. Short pages that build on each other.
 | Agents and judges | Who writes, who checks, and why are they never the same? | D |
 | The documents of a feature | Which documents come to be, and how does each lead to the next? | D |
 | The record | How do I know later why it is as it is? | U |
-| Knowledge | What does KILN learn about my project? In short, and part 8 in full | U |
+| Knowledge | What does KILN learn about my project? In short, and part 10 in full | U |
 | Models and policy | Which model does what, and who decides what may leave? | D |
 
 ## 4. How the pipeline works
@@ -72,7 +72,36 @@ Guides for real work, each from a situation to its end.
 | Design the interface | The feature has screens | U |
 | From the first feature to a whole product | I want to keep going for months | D |
 
-## 6. The example: a booking service for a tea shop
+## 6. Concept engineering
+
+Asked for by human@batorfi on 2027-01-02. For whoever decides what a product is.
+
+| Page | The question it answers | |
+|---|---|---|
+| What concept engineering is | Why does a product need a written idea, and what may it decide? | D |
+| The concept set | Which pages are there, and how do they belong together? | U |
+| A talk with the concept-maker | How does my first concept come to be? | S C U |
+| Write a good concept | Which sentences help, and which say nothing? | |
+| Research, pictures and a second opinion | What helps me with what I don't know or don't see? | C U |
+| Approve a concept and keep its versions | What does KILN check, and who may approve? | C |
+| From concepts to features | How does an idea become code, and what if the two differ? | D C |
+| A concept of code that is there | What is my existing product today? | C |
+
+## 7. Experience design
+
+Asked for by human@batorfi on 2027-01-02. For whoever decides what a product is like to use, with or without training in design.
+
+| Page | The question it answers | |
+|---|---|---|
+| What experience design is | What belongs to it besides the looks, and where is it decided? | D |
+| Write the experience charter | What holds for every screen? | U |
+| The design system | What is the product made of? | D |
+| Draw it before it is built | How do I read and change the drawings? | U C |
+| States, words, and everybody | What is forgotten most often? | |
+| Look at what was built | What did nobody look at yet? | U |
+| With a designer, or with a look that is there | Who leads, and who follows? | D C |
+
+## 8. The example: a booking service for a tea shop
 
 One invented story from the first thought to a product with users. Each page says that people, screens and numbers are invented. The commands and the screens are those that KILN has.
 
@@ -88,7 +117,7 @@ One invented story from the first thought to a product with users. Each page say
 | A second person joins | Ben takes a feature, and both work at the same time | D |
 | Looking back | What it took, what went wrong, and what Mara would do in another way | D |
 
-## 7. Use KILN every day
+## 9. Use KILN every day
 
 | Page | The question it answers | |
 |---|---|---|
@@ -98,7 +127,7 @@ One invented story from the first thought to a product with users. Each page say
 | The bench and the Feed | Where do thoughts, links and trials go? | U |
 | Insights and health | What did it take, and is KILN all right? | U |
 
-## 8. Knowledge bases
+## 10. Knowledge bases
 
 Asked for by human@batorfi on 2027-01-02. For everybody who wants KILN to know their project, and wants to know it themselves.
 
@@ -113,7 +142,7 @@ Asked for by human@batorfi on 2027-01-02. For everybody who wants KILN to know t
 | Yours, the factory's, the team's | Which knowledge lies where, who sees it, and how does it move up? | D |
 | Use it outside KILN | How do I open it in Obsidian, in Zed or with Git? | C |
 
-## 9. Work in your editor
+## 11. Work in your editor
 
 Asked for by human@batorfi on 2027-01-02. For engineers who spend their day in an editor. Zed in detail, and what works in others.
 
@@ -127,13 +156,13 @@ Asked for by human@batorfi on 2027-01-02. For engineers who spend their day in a
 | Read and write knowledge in Zed | How do I follow links between pages, and correct a page? | C |
 | Other editors | What works in VS Code, JetBrains and Neovim, and what was not tried? | C |
 
-## 10. Connect other services
+## 12. Connect other services
 
 Each page: what it is for, what it gets to see, how to set it up, what it costs, how to end it.
 
-GitHub · Spec Kit · Ollama · OpenRouter · Parallel · Claude Code · Traces and monitoring (**S** for GitHub and OpenRouter, **U** and **C** where there is something to set up). Zed has part 9, Obsidian stands in part 8.
+GitHub · Spec Kit · Ollama · OpenRouter · Parallel · Claude Code · Traces and monitoring (**S** for GitHub and OpenRouter, **U** and **C** where there is something to set up). Zed has part 11, Obsidian stands in part 10.
 
-## 11. Work as a team
+## 13. Work as a team
 
 | Page | The question it answers | |
 |---|---|---|
@@ -143,7 +172,7 @@ GitHub · Spec Kit · Ollama · OpenRouter · Parallel · Claude Code · Traces 
 | Review across people | How does a colleague decide at my gate? | S |
 | Several factories | How do several products or features go on side by side? | D |
 
-## 12. The architecture
+## 14. The architecture
 
 For experienced engineers. Why it is built like this, with the choices that were not taken.
 
@@ -156,7 +185,7 @@ For experienced engineers. Why it is built like this, with the choices that were
 | The record and its views | How is one source of truth read in many ways? | D |
 | Security and privacy | What is protected from whom, and what is not? | D |
 
-## 13. Look it up
+## 15. Look it up
 
 | Page | |
 |---|---|

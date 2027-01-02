@@ -7,7 +7,7 @@ nav_order: 6
 tags: [story]
 minutes: 8
 before: The page for the staff
-status: draft
+status: stable
 ---
 
 # Reminders

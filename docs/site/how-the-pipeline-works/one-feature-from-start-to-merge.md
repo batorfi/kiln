@@ -7,7 +7,7 @@ nav_order: 2
 tags: [engineer, pipeline]
 minutes: 7
 before: The twelve gates
-status: draft
+status: stable
 ---
 
 # One feature from start to merge

@@ -7,7 +7,7 @@ nav_order: 7
 tags: [user, product, roadmap]
 minutes: 7
 before: From an idea to a roadmap
-status: draft
+status: stable
 ---
 
 # From the first feature to a whole product

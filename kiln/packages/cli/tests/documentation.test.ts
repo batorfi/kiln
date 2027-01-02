@@ -7,6 +7,8 @@ import { dirname, join, relative } from "node:path";
 import { parse } from "yaml";
 import { DRAWINGS, draw } from "../../../release/draw.ts";
 import { BOOK } from "../../../release/story/booking.ts";
+import { MESSAGE, REPLY } from "../../../release/story/concepts.ts";
+import { CHARTER } from "../../../release/story/rules.ts";
 import { COMMANDS } from "../src/command-list.ts";
 import { notKnown } from "../src/help.ts";
 import { usageOf } from "../src/usage-lines.ts";
@@ -39,7 +41,7 @@ function wrong({ at, text }: Page, titles: string[]): string[] {
 }
 const pages = files(SITE).map((p) => ({ at: relative(SITE, p), text: readFileSync(p, "utf8") })), titles = pages.map((p) => String((parse(/^---\n([\s\S]*?)\n---/.exec(p.text)![1]!) as { title: string }).title));
 
-test("nothing is wrong with any page", () => { assert.ok(pages.length >= 56); assert.deepEqual(pages.flatMap((p) => wrong(p, titles).map((w) => `${p.at}: ${w}`)), []); assert.equal(new Set(titles).size, titles.length, "no two pages have one title"); });
+test("nothing is wrong with any page", () => { assert.ok(pages.length >= 73); assert.deepEqual(pages.flatMap((p) => wrong(p, titles).map((w) => `${p.at}: ${w}`)), []); assert.equal(new Set(titles).size, titles.length, "no two pages have one title"); });
 test("each part has a first page beside its folder, and its pages stand in an order without a gap", () => {
   for (const d of readdirSync(SITE, { withFileTypes: true }).filter((e) => e.isDirectory() && !/^_|^assets$|^pictures$/.test(e.name))) { const at = join(SITE, d.name); assert.ok(existsSync(`${at}.md`), d.name); const order = readdirSync(at).filter((f) => f.endsWith(".md")).map((f) => (parse(/^---\n([\s\S]*?)\n---/.exec(readFileSync(join(at, f), "utf8"))![1]!) as { nav_order: number }).nav_order).sort((a, b) => a - b); assert.deepEqual(order, order.map((_, i) => i + 1), d.name); }
 });
@@ -59,6 +61,10 @@ test("the story quotes what its screens show: the same words of a requirement, b
   const book = at("book-a-table"), said = (r: number, id: string): string => new RegExp(`\\*\\*${id}\\*\\*: ([^\\\\]+)`).exec(heard("spec-writer", r))![1]!; assert.ok(book.includes(`**FR-003** ${said(1, "FR-003")}`)); assert.ok(book.includes(`**FR-004** ${said(2, "FR-004")}`)); assert.ok(pages.find((p) => p.at === "the-key-concepts/the-documents-of-a-feature.md")!.text.includes(`**FR-003** ${said(2, "FR-003")}`));
   for (const [part, text] of BOOK.decisions.flatMap((d) => d.comments ?? [])) assert.ok(book.includes(`kiln gate comment ${part} "${text}"`)); const planned = (JSON.parse((BOOK.script({ role: "planner", before: 0, tools: [], brief: "" })[0] as { say: string }).say) as { features: { title: string }[] }).features.map((f) => f.title); let last = -1; for (const t of planned) { const i = at("the-roadmap").indexOf(`| ${t} |`); assert.ok(i > last, t); last = i; }
   for (const p of pages.filter((x) => x.at.startsWith("the-example"))) assert.match(p.text, /\*\*Invented\.\*\*/, p.at);
+});
+test("the parts on concepts and on experience quote what their screens show: Mara's message, what is suggested, and the lines of the charter", () => {
+  const at = (n: string): string => pages.find((p) => p.at === `${n}.md`)!.text, talk = at("concept-engineering/a-talk-with-the-concept-maker"); assert.ok(talk.includes(`kiln concept say booking "${MESSAGE}"`)); assert.equal(REPLY.proposals.length, 3); assert.match(talk, /accept booking 1 2\nkiln concept drop booking 3/);
+  const quoted = [...at("experience-design/write-the-experience-charter").matchAll(/^> ((?:U|X|- J)\d.*)$/gm)].map((m) => m[1]!.replace(/^- /, "")); assert.equal(quoted.length, 3); for (const q of quoted) assert.ok(CHARTER.includes(`- ${q}`), q);
 });
 test("the played shop refuses KILN from its source folder, which would use the settings of this repository", async () => {
   const { room } = await import("../../../release/walk.ts"); await assert.rejects(room("/nowhere", [process.execPath, join(REPO, "kiln/packages/cli/src/main.ts")], "/nowhere"), /uses the settings of this repository/);

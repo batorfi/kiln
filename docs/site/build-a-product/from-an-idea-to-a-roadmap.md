@@ -7,7 +7,7 @@ nav_order: 1
 tags: [user, roadmap]
 minutes: 7
 before: Your first feature
-status: draft
+status: stable
 ---
 
 # From an idea to a roadmap

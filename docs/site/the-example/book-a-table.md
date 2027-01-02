@@ -7,7 +7,7 @@ nav_order: 4
 tags: [story]
 minutes: 10
 before: The roadmap
-status: draft
+status: stable
 ---
 
 # Book a table

@@ -2,7 +2,7 @@
 type: Explanation
 title: "The example: a tea shop"
 description: One invented story, from the first thought to a product with users, and what goes wrong on the way.
-nav_order: 6
+nav_order: 8
 tags: [story]
 ---
 

@@ -7,7 +7,7 @@ nav_order: 5
 tags: [engineer, brownfield, explore]
 minutes: 8
 before: An existing codebase
-status: draft
+status: stable
 ---
 
 # Legacy code

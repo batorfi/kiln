@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 724 140" width="724" height="140" role="img"><title>Three kinds of tokens</title><style>text{font:13.5px Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#14201F}.m{fill:#56625F;font-size:12.5px}.s{fill:#56625F;font-size:11.5px}.h{font-weight:650}.dash{stroke-dasharray:4 4}.c{text-anchor:middle}.e{text-anchor:end}.frame{fill:none;stroke:#7F8985}.back{fill:#FAF8F3}.box{fill:#FFFFFF;stroke:#7F8985}.kiln{fill:#DCEEEA;stroke:#0F766E}.you{fill:#FBEBCB;stroke:#8A4B04}.judge{fill:#ECE5F9;stroke:#5B33B0}.l{stroke:#56625F;fill:none;stroke-width:1.4}.a{fill:#56625F}
+@media (prefers-color-scheme:dark){text{fill:#E9EFEC}.m,.s{fill:#9DB1AC}.back{fill:#0B1514}.box{fill:#152624;stroke:#5E7873}.frame{stroke:#5E7873}.kiln{fill:#16403B;stroke:#2DD4BF}.you{fill:#3A2A0E;stroke:#F2B24A}.judge{fill:#2A1F4A;stroke:#C2A9F5}.l{stroke:#9DB1AC}.a{fill:#9DB1AC}}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="724" height="140" rx="10" class="back"/>
+<rect x="0" y="0" width="200" height="56" rx="8" class="box"/><text x="100" y="25" class="c h">Primitive: what there is</text><text x="100" y="43" class="c m">green-700 = #2F6B4F</text>
+<path d="M200 28H244" class="l" marker-end="url(#a)"/>
+<rect x="246" y="0" width="200" height="56" rx="8" class="kiln"/><text x="346" y="25" class="c h">Semantic: what it is for</text><text x="346" y="43" class="c m">action = green-700</text>
+<path d="M446 28H490" class="l" marker-end="url(#a)"/>
+<rect x="492" y="0" width="200" height="56" rx="8" class="you"/><text x="592" y="25" class="c h">Component: where</text><text x="592" y="43" class="c m">button takes action</text>
+<text x="346" y="98" class="c m">Change the shop’s green in one place, and every button follows</text>
+</svg>

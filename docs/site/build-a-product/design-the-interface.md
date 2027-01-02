@@ -7,12 +7,14 @@ nav_order: 6
 tags: [user, design, experience]
 minutes: 7
 before: From an idea to a roadmap
-status: draft
+status: stable
 ---
 
 # Design the interface
 
 If a feature has screens, you see them as drawings before a line of code is written. You can open each one, comment on it and send it back. Later the built pages are compared with these drawings.
+
+This page is the short version. The long one is the part [Experience design](../experience-design.md).
 
 ## What should be there first
 

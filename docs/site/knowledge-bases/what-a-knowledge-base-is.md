@@ -7,7 +7,7 @@ nav_order: 1
 tags: [user, knowledge]
 minutes: 6
 before: Knowledge
-status: draft
+status: stable
 sources:
   - id: karpathy-2026
     title: LLM Wiki

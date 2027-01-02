@@ -7,7 +7,7 @@ nav_order: 7
 tags: [story]
 minutes: 7
 before: Reminders
-status: draft
+status: stable
 ---
 
 # A change a year later

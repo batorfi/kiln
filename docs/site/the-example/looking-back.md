@@ -7,7 +7,7 @@ nav_order: 9
 tags: [story]
 minutes: 5
 before: A second person joins
-status: draft
+status: stable
 ---
 
 # Looking back

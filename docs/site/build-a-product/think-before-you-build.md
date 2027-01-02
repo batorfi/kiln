@@ -7,7 +7,7 @@ nav_order: 2
 tags: [user, bench, research, concepts]
 minutes: 8
 before: From an idea to a roadmap
-status: draft
+status: stable
 ---
 
 # Think before you build
@@ -50,6 +50,8 @@ kiln concept list
 A new product needs three of them: a **vision**, a **product brief** and a **PRD**, which is a list of numbered requirements. Later you can add one for each larger idea.
 
 When you think it is ready, you can ask a second model for its opinion. It looks for contradictions and gaps. "Nothing to remark" doesn't prove that the concept is good.
+
+There is a whole part on this: [Concept engineering](../concept-engineering.md).
 
 Approved concepts stand behind the features. The roadmap shows which requirement has a feature and which has none.
 

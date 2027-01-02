@@ -7,7 +7,7 @@ nav_order: 3
 tags: [engineer, pipeline, documents]
 minutes: 8
 before: One feature from start to merge
-status: draft
+status: stable
 ---
 
 # Agree: from Roadmap to Work plan

@@ -2,7 +2,7 @@
 type: Explanation
 title: Knowledge bases
 description: How KILN collects what is known about your project, and how you find, add and correct it.
-nav_order: 8
+nav_order: 10
 tags: [user, knowledge]
 ---
 

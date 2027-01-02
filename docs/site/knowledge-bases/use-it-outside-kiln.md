@@ -7,7 +7,7 @@ nav_order: 8
 tags: [user, knowledge, obsidian, zed]
 minutes: 5
 before: Yours, the factory's, the team's
-status: draft
+status: stable
 ---
 
 # Use it outside KILN

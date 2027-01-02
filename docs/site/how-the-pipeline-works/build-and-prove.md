@@ -7,7 +7,7 @@ nav_order: 4
 tags: [engineer, pipeline, tests]
 minutes: 8
 before: "Agree: from Roadmap to Work plan"
-status: draft
+status: stable
 ---
 
 # Build and prove
