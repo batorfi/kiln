@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>kiln gate</title><link rel="stylesheet" href="../../../kiln/packages/web/public/shared.css"><link rel="stylesheet" href="docs.css"></head>
+<body><main class="art" data-page="The command line" ><p class="crumb">Look it up · The command line</p><h1>kiln gate</h1><p class="lead">Read what waits at a gate, comment on it, and decide.</p>
+<div class="for"><span>21 commands</span><span>Made from KILN 0.1.1</span><span>About gates: <a href="#">Gates and decisions</a></span></div>
+<p><span class="pill read">reads</span> changes nothing. <span class="pill">keeps</span> writes something of yours that you can take back. <span class="pill you">yours</span> decides, costs, sends or deletes. An AI assistant can only prepare it, and you confirm it.</p>
+<h2>kiln gate approve</h2><p><span class="pill you">yours</span> Approves the gate that waits. The factory goes on.</p>
+<pre class="term">kiln gate approve [--accept "O2: &lt;why&gt;"] [--looked "SC-004: met"] [--note &lt;text&gt;] [--yes]</pre>
+<table><tr><th style="width:215px">Option</th><th>What it does</th></tr><tr><td><code>--accept "O2: &lt;why&gt;"</code></td><td>Accepts an objection of the judge, with your reason. Needed for each one that is still open. The reason stays in the record.</td></tr><tr><td><code>--looked "SC-004: met"</code></td><td>Says what you saw, for a success criterion that only a person can judge.</td></tr><tr><td><code>--note &lt;text&gt;</code></td><td>A note that is kept with the decision.</td></tr><tr><td><code>--yes</code></td><td>Does not ask once more.</td></tr></table>
+<h3>Example</h3><pre class="term"><b>kiln gate approve --accept "O2: The old address is used by one shop only."</b></pre>
+<div class="note warn"><p><b>At the Merge gate</b> this pushes the branch and opens the pull request.</p></div>
+<h2>kiln gate read</h2><p><span class="pill read">reads</span> The document that waits for you, by its parts.</p><pre class="term">kiln gate read [&lt;part&gt;] [--changes]</pre>
+<table><tr><th style="width:215px">Option</th><th>What it does</th></tr><tr><td><code>&lt;part&gt;</code></td><td>Shows one part, such as <code>FR-002</code>.</td></tr><tr><td><code>--changes</code></td><td>Shows what changed since the last round.</td></tr></table>
+<h2>kiln gate comment</h2><p><span class="pill">keeps</span> Keeps a comment on a part until you decide.</p><pre class="term">kiln gate comment &lt;part&gt; "&lt;text&gt;"</pre>
+<div class="next"><a href="#"><small>Before</small>kiln now</a><a href="#"><small>Next</small>kiln roadmap</a></div></main><script src="frame.js"></script></body></html>
