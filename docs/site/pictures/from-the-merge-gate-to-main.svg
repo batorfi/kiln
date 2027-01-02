@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 724 490" width="724" height="490" role="img"><title>From the Merge gate to the main branch</title><style>text{font:13.5px Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#14201F}.m{fill:#56625F;font-size:12.5px}.s{fill:#56625F;font-size:11.5px}.h{font-weight:650}.dash{stroke-dasharray:4 4}.c{text-anchor:middle}.e{text-anchor:end}.frame{fill:none;stroke:#7F8985}.back{fill:#FAF8F3}.box{fill:#FFFFFF;stroke:#7F8985}.kiln{fill:#DCEEEA;stroke:#0F766E}.you{fill:#FBEBCB;stroke:#8A4B04}.judge{fill:#ECE5F9;stroke:#5B33B0}.l{stroke:#56625F;fill:none;stroke-width:1.4}.a{fill:#56625F}
+@media (prefers-color-scheme:dark){text{fill:#E9EFEC}.m,.s{fill:#9DB1AC}.back{fill:#0B1514}.box{fill:#152624;stroke:#5E7873}.frame{stroke:#5E7873}.kiln{fill:#16403B;stroke:#2DD4BF}.you{fill:#3A2A0E;stroke:#F2B24A}.judge{fill:#2A1F4A;stroke:#C2A9F5}.l{stroke:#9DB1AC}.a{fill:#9DB1AC}}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="724" height="490" rx="10" class="back"/>
+<path d="M87 38V462" class="l dash" style="opacity:.55"/>
+<path d="M260 38V462" class="l dash" style="opacity:.55"/>
+<path d="M433 38V462" class="l dash" style="opacity:.55"/>
+<path d="M606 38V462" class="l dash" style="opacity:.55"/>
+<rect x="21" y="0" width="132" height="38" rx="8" class="you"/><text x="87" y="24" class="c h">You</text>
+<rect x="194" y="0" width="132" height="38" rx="8" class="kiln"/><text x="260" y="24" class="c h">KILN</text>
+<rect x="367" y="0" width="132" height="38" rx="8" class="box"/><text x="433" y="24" class="c h">Code host</text>
+<rect x="540" y="0" width="132" height="38" rx="8" class="box"/><text x="606" y="24" class="c h">Colleagues</text>
+<rect x="92.69999999999999" y="58" width="161.60000000000002" height="17" class="back"/>
+<text x="173.5" y="71" class="c m">text of the pull request</text>
+<path d="M260 78H89" class="l" marker-end="url(#a)"/>
+<rect x="147.1" y="98" width="52.800000000000004" height="17" class="back"/>
+<text x="173.5" y="111" class="c m">approve</text>
+<path d="M87 118H258" class="l" marker-end="url(#a)"/>
+<rect x="193.9" y="138" width="132.2" height="28" rx="6" class="box"/>
+<text x="260" y="157" class="c m">looks for secrets</text>
+<rect x="278.5" y="178" width="136" height="17" class="back"/>
+<text x="346.5" y="191" class="c m">branch, pull request</text>
+<path d="M260 198H431" class="l" marker-end="url(#a)"/>
+<rect x="473.9" y="218" width="91.2" height="17" class="back"/>
+<text x="519.5" y="231" class="c m">please review</text>
+<path d="M433 238H604" class="l" marker-end="url(#a)"/>
+<rect x="461.1" y="258" width="116.80000000000001" height="17" class="back"/>
+<text x="519.5" y="271" class="c m">remarks, approval</text>
+<path d="M606 278H435" class="l" marker-end="url(#a)"/>
+<rect x="284.9" y="298" width="123.2" height="17" class="back"/>
+<text x="346.5" y="311" class="c m">checks and reviews</text>
+<path d="M433 318H262" class="l" marker-end="url(#a)"/>
+<rect x="115.1" y="338" width="116.80000000000001" height="17" class="back"/>
+<text x="173.5" y="351" class="c m">what stands there</text>
+<path d="M260 358H89" class="l" marker-end="url(#a)"/>
+<rect x="153.5" y="378" width="40" height="17" class="back"/>
+<text x="173.5" y="391" class="c m">merge</text>
+<path d="M87 398H258" class="l" marker-end="url(#a)"/>
+<rect x="281.7" y="418" width="129.60000000000002" height="17" class="back"/>
+<text x="346.5" y="431" class="c m">exactly this commit</text>
+<path d="M260 438H431" class="l" marker-end="url(#a)"/>
+</svg>

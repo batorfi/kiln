@@ -1,0 +1,3 @@
+{%- comment -%} All pages in the order of reading, as url|title, one after another. Each part is followed by its pages, and a page by those below it. {%- endcomment -%}
+{%- assign named = site.html_pages | where_exp: "p", "p.nav_order" | sort: "nav_order" -%}
+{%- for a in named -%}{%- unless a.parent -%}{{ a.url }}|{{ a.title }};;{%- for b in named -%}{%- if b.parent == a.title -%}{{ b.url }}|{{ b.title }};;{%- for c in named -%}{%- if c.parent == b.title -%}{{ c.url }}|{{ c.title }};;{%- endif -%}{%- endfor -%}{%- endif -%}{%- endfor -%}{%- endunless -%}{%- endfor -%}

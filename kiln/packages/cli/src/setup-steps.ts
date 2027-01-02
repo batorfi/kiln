@@ -315,8 +315,13 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
   const origin: "adopted" | "drafted" = existing !== undefined ? "adopted" : "drafted";
   const principles = existing !== undefined ? [{ text: existing }] : draftConstitution(factory.worktreePath);
   settleConstitution(factory.worktreePath, origin, principles, existing);
+  // r29 (FR-007/FR-008 as clarified 2026-12-22), and r70 for the constitution: approving one of the three needs a person holding the
+  // workshop's own `decider` role. A solo owner holds it by default (`createKilnHome` writes it), so this never
+  // blocks the common case; what somebody else approves is refused here, not silently committed.
+  const decider = requireDecider(ctx.configDir, actorOf(owner));
   let constitutionApproved = false;
-  if (ctx.flags["constitution-approve"] === "true") {
+  const constitutionRefused = ctx.flags["constitution-approve"] === "true" && !decider.ok ? decider.detail : undefined;
+  if (ctx.flags["constitution-approve"] === "true" && decider.ok) {
     await commitConstitutionApproved(factory.storePath, { by: actorOf(owner), origin, version: "1.0.0" }, Date.now);
     constitutionApproved = true;
   }
@@ -325,10 +330,6 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
   // forced" — `hasInterface` false simply skips both, leaving the factory fully usable either way).
   let charter: { offered: boolean; origin?: ArtifactOrigin; approved: boolean; refused?: string } = { offered: false, approved: false };
   let designSystem: { offered: boolean; origin?: ArtifactOrigin; approved: boolean; refused?: string } = { offered: false, approved: false };
-  // r29 (FR-007/FR-008 as clarified 2026-12-22): charter and design-system approval need a person holding the
-  // workshop's own `decider` role. A solo owner holds it by default (`createKilnHome` writes it), so this never
-  // blocks the common case; a non-Decider's `--charter-approve true` is refused here, not silently committed.
-  const decider = requireDecider(ctx.configDir, actorOf(owner));
   if (hasInterface(factory.worktreePath)) {
     const existingCharter = readExistingCharter(factory.worktreePath);
     const charterOrigin: ArtifactOrigin = existingCharter !== undefined ? "adopted" : "discovered-confirmed";
@@ -364,7 +365,7 @@ async function runFirstFactoryStep(ctx: StepContext): Promise<Record<string, unk
     designSystem = { offered: true, origin: settledDesignSystem.origin, approved: designSystemApproved, ...(designSystemRefused ? { refused: designSystemRefused } : {}) };
   }
 
-  return { factory, ...(adopted ? { adopted } : {}), speckit: { ...speckit, resolvedOutcome: speckitOutcome }, constitution: { origin, approved: constitutionApproved }, charter, designSystem };
+  return { factory, ...(adopted ? { adopted } : {}), speckit: { ...speckit, resolvedOutcome: speckitOutcome }, constitution: { origin, approved: constitutionApproved, ...(constitutionRefused ? { refused: constitutionRefused } : {}) }, charter, designSystem };
 }
 
 /** US3 (FR-060…063, SETUP-6): proposes real documentation already in the repository, ticks every proposed

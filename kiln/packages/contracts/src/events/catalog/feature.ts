@@ -35,7 +35,7 @@ export const featureEntries: CatalogEntry[] = [
   // how many success criteria a person looked at, and never what they said
   entry("criteria.looked", obj({ feature: nonEmpty, gate: nonEmpty, round: int, met: int, notMet: int })),
   entry("document.committed", obj({ feature: nonEmpty, gate: nonEmpty, round: int, commit: nonEmpty, files: arrayOf(nonEmpty) })),
-  entry("step.told", obj({ unit: int, feature: nonEmpty, gate: nonEmpty, role: nonEmpty, given: arrayOf(obj({ kind: oneOfStr("feature", "document", "note", "findings", "command"), name: nonEmpty, version: int, digest: hexDigest }, ["kind", "name", "digest"])), hooksLeftOut: arrayOf(nonEmpty), hooksUnread: { type: "boolean" } }, ["unit", "feature", "gate", "role", "given"])),
+  entry("step.told", obj({ unit: int, feature: nonEmpty, gate: nonEmpty, role: nonEmpty, given: arrayOf(obj({ kind: oneOfStr("feature", "document", "note", "findings", "command", "page"), name: nonEmpty, version: int, digest: hexDigest }, ["kind", "name", "digest"])), hooksLeftOut: arrayOf(nonEmpty), hooksUnread: { type: "boolean" } }, ["unit", "feature", "gate", "role", "given"])),
   // r66 (WORK-7): another feature of the same project changes files that this one changes too. `other` is null for one that is restricted
   entry("features.met", obj({ feature: nonEmpty, gate: strOrNull, other: strOrNull, factory: nonEmpty, files: arrayOf(nonEmpty) }, ["feature", "gate", "other", "factory", "files"])),
   entry("features.parted", obj({ feature: nonEmpty, other: strOrNull, factory: nonEmpty }, ["feature", "other", "factory"])),

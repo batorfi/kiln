@@ -1,4 +1,4 @@
-// r32 T028 (FR-014, SC-006): the documents for newcomers. Every line in them is run as it stands there, by an installed KILN in an empty account, on the played tea shop. What they name exists, and their links lead somewhere.
+// r32 T028 (FR-014, SC-006): the first parts of the documentation. Every line in them is run as it stands there, by an installed KILN in an empty account, on the played tea shop. What they name exists, and their links lead somewhere.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -15,7 +15,9 @@ import { usageOf } from "../src/usage-lines.ts";
 const DOCS = join(REPO, "docs/start"), FILES = ["getting-started.md", "first-feature.md", "costs-and-data.md", "when-something-goes-wrong.md", "words.md"], text = (f: string): string => readFileSync(join(DOCS, f), "utf8");
 /** The words of a line, as a shell takes them: the documents use double quotes only. */
 const words = (line: string): string[] => [...line.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2]!);
-const lines = [...new Set(FILES.flatMap((f) => [...text(f).matchAll(/```sh\n([\s\S]*?)```/g)].flatMap((m) => m[1]!.trim().split("\n"))))];
+/** r70: the first pages of the documentation, whose lines are run too. */
+const PAGES = ["get-started", "the-key-concepts", "how-the-pipeline-works", "build-a-product", "knowledge-bases"].flatMap((d) => readdirSync(join(REPO, "docs/site", d)).map((f) => readFileSync(join(REPO, "docs/site", d, f), "utf8")));
+const lines = [...new Set([...FILES.map(text), ...PAGES].flatMap((x) => [...x.matchAll(/```sh\n([\s\S]*?)```/g)].flatMap((m) => m[1]!.trim().split("\n"))))];
 const LINE = "curl -fsSL https://github.com/batorfi/kiln/releases/latest/download/install.sh | sh";
 /** These are begun by the story itself, or go on until somebody ends them. Each has tests of its own. */
 const ELSEWHERE: Record<string, string> = { [LINE]: "release/tests/install.test.ts", "kiln init": "cli/tests/setup-walk.test.ts", "kiln owner": "the walk below starts it with this line" };

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 724 298" width="724" height="298" role="img"><title>The way of a rule</title><style>text{font:13.5px Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#14201F}.m{fill:#56625F;font-size:12.5px}.s{fill:#56625F;font-size:11.5px}.h{font-weight:650}.dash{stroke-dasharray:4 4}.c{text-anchor:middle}.e{text-anchor:end}.frame{fill:none;stroke:#7F8985}.back{fill:#FAF8F3}.box{fill:#FFFFFF;stroke:#7F8985}.kiln{fill:#DCEEEA;stroke:#0F766E}.you{fill:#FBEBCB;stroke:#8A4B04}.judge{fill:#ECE5F9;stroke:#5B33B0}.l{stroke:#56625F;fill:none;stroke-width:1.4}.a{fill:#56625F}
+@media (prefers-color-scheme:dark){text{fill:#E9EFEC}.m,.s{fill:#9DB1AC}.back{fill:#0B1514}.box{fill:#152624;stroke:#5E7873}.frame{stroke:#5E7873}.kiln{fill:#16403B;stroke:#2DD4BF}.you{fill:#3A2A0E;stroke:#F2B24A}.judge{fill:#2A1F4A;stroke:#C2A9F5}.l{stroke:#9DB1AC}.a{fill:#9DB1AC}}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="724" height="298" rx="10" class="back"/>
+<rect x="24" y="0" width="220" height="46" rx="8" class="you"/><text x="134" y="20" class="c h">Constitution</text><text x="134" y="38" class="c m">holds for every feature</text>
+<text x="264" y="28" class="m">You write and approve it</text>
+<path d="M134 46V64" class="l" marker-end="url(#a)"/>
+<rect x="24" y="66" width="220" height="46" rx="8" class="box"/><text x="134" y="86" class="c h">Design and specification</text><text x="134" y="104" class="c m">get the constitution</text>
+<text x="264" y="94" class="m">They say what the rule means here</text>
+<path d="M134 112V130" class="l" marker-end="url(#a)"/>
+<rect x="24" y="132" width="220" height="46" rx="8" class="box"/><text x="134" y="152" class="c h">Worker</text><text x="134" y="170" class="c m">does not get it</text>
+<text x="264" y="160" class="m">It builds what these documents say</text>
+<path d="M134 178V196" class="l" marker-end="url(#a)"/>
+<rect x="24" y="198" width="220" height="46" rx="8" class="judge"/><text x="134" y="218" class="c h">Judges</text><text x="134" y="236" class="c m">get the constitution</text>
+<text x="264" y="226" class="m">They object when a rule is broken</text>
+<path d="M24 221H0V23H22" class="l" marker-end="url(#a)"/>
+<text x="0" y="267" class="s">A rule that never helps is taken out, and a missing one is added</text>
+</svg>

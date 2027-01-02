@@ -47,6 +47,7 @@ export interface PendingFile { file: string; content: string; afterDigest: strin
 export async function pendingConfig(storeDir: string, dir: string, parsed: ParsedConfig): Promise<{ candidates: PendingFile[]; violations: { code: string; file: string; detail: string }[] }> {
   const prior = await latestConfigEventsByFile(storeDir), candidates: PendingFile[] = [];
   for (const file of walkAllFiles(dir)) {
+    if (file === "setup.yaml") continue; // r70: where `kiln init` stands. KILN writes it, and nobody has to agree to it
     const content = readFileSync(join(dir, file), "utf8"), afterDigest = digestOf(content), last = prior.get(file);
     if (last && (last.data as { afterDigest?: unknown }).afterDigest === afterDigest) continue; // unchanged since the record's own last word on this file
     candidates.push({ file, content, afterDigest, last });

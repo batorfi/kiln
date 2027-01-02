@@ -8,6 +8,7 @@ import { openFactory, type Factory } from "#durable/factory.ts";
 import { withReader } from "#durable/record/tools.ts";
 import type { LaneApi, TurnInput, TurnResult, WorkersApi } from "#durable/types.ts";
 import { BRIEF_HEADINGS, CHARTER_HEADINGS, FRAMING_KINDS, type FramingKind } from "#director/framing-checks.ts";
+import { computeCoverage } from "#director/roadmap/coverage.ts";
 import { documentIn, FramingDraftError, framingInputs, runFramingUnit } from "#director/framing.ts";
 
 function fakeLane(): LaneApi {
@@ -58,6 +59,11 @@ test("each kind of document is read from what a real conversation ends with", as
 
 test("a design draft proposes and says so; every other draft leaves open what the sources leave open", () => {
   for (const kind of FRAMING_KINDS) assert.equal(/begin it with "Proposed:"/.test(framingInputs(kind, []).join("\n")), kind === "charter" || kind === "design-system", kind);
+});
+
+test("the charter is asked for journeys in the form that KILN counts at the Roadmap gate", () => {
+  const told = framingInputs("charter", []).join("\n"), line = /`(- J1 [^`]+)`/.exec(told)?.[1] ?? "";
+  assert.deepEqual(computeCoverage(`## Journeys\n${line}\n\n## Screen map\n`, [{ id: "r1", short: "Book a table (J1.1)" }]).coverage.map((c) => [c.journeyId, c.coveredBy.map((x) => x.stepId)]), [["J1", ["J1.1"]]], line);
 });
 
 test("a code block inside a document stays, and a sentence before the first heading goes", () => {

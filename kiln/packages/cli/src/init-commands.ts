@@ -14,6 +14,7 @@ import { setupInBrowser } from "./setup-door.ts";
 
 const USAGE = `usage: kiln init [--no-browser] [--step <name>] [--config-dir <path>] [--host-dir <folder>] [--web-port <n>]   opens setup in the browser, and runs the workshop and its first factory until it is ended; --no-browser does setup here
        kiln init --from-space <name> [--step first_factory] [--home <folder>] [--host-dir <folder>]   in the terminal; the factory starts with what an explore space has learned
+       kiln init --no-browser --step first_factory --repo-source-kind local-clone --repo-source-path <folder> --factory-name <name> [--speckit-add-approve true]   one more factory, for the project in that folder; with the last one Spec Kit is added to it
        steps: ${SETUP_STEPS.join(", ")}`;
 
 function usage(why: string): number {

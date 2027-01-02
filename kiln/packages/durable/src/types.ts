@@ -91,6 +91,8 @@ export interface FeatureWorkApi {
   read?(copy: FeatureCopy, paths: string[]): Promise<{ path: string; digest: string; text: string }[]>;
   /** The Markdown documents that the project has already and that a writer may bring up to date. `was`: only of one that is changed and in no commit yet, what the last commit has. */
   papers?(copy: FeatureCopy): Promise<{ path: string; was?: string }[]>;
+  /** The pages of the knowledge base that have most to do with these words, the likeliest first. What is restricted is left out when `model` runs elsewhere. None, when they cannot be read: a feature never waits for them. */
+  known?(feature: string, words: string, model: string): Promise<KnownPage[]>;
   /** Where the rules of the project stand: files, and folders with a slash at the end. Only those that are there. */
   rules?(copy: FeatureCopy): Promise<string[]>;
   /** The names of the files in a folder of the copy, sorted. None where there is no such folder. */
@@ -211,6 +213,8 @@ export interface FeatureMaterial {
   documents: { path: string; digest: string }[];
   command?: { text: string; source: string; digest: string; /** What the command may write, as patterns. */ writes: string[]; /** Hooks of the project that were not run. Null: their file cannot be read. */ hooks: string[] | null };
 }
+/** A page of a knowledge base, or its most fitting part, as a step is given it. `name`: with the base in front, as in `factory:holidays`. `says`: where it comes from and how settled it is. */
+export interface KnownPage { name: string; title: string; says: string; text: string; /** Only a part of it is here. */ cut?: true }
 /** `same`: it is the one that wrote the document. `missing`: why nobody can ask, in words. */
 export type ClarifierLook = { model: string; roleVersion?: number; where: string; same: boolean } | { missing: string };
 /** `kiln.feature-work`, by feature (r63): what a feature that KILN builds stands on. */

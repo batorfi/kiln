@@ -1,0 +1,11 @@
+d1-home 1290
+d2-concept 1830
+d3-sequence 1900
+d4-example 1800
+d5-command 1800
+d6-search 1010
+d7-assistant 1560
+d8-words 1150
+d10-knowledge 1700
+d11-zed 1720
+d9-narrow 950 1720

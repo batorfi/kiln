@@ -13,7 +13,7 @@ import { restrictedIn } from "#record/config/restricted.ts";
 import { findSecretLike } from "#record/config/secrets.ts";
 import type { Route } from "#server/http.ts";
 import { featuresOf } from "#server/records.ts";
-import { ADVISORY_EXPIRE_MS, isExpired as claimIsOver, isStale, overlapsWith, type Claim } from "#team/claims.ts";
+import { ADVISORY_EXPIRE_MS, isExpired as claimIsOver, isStale, overlapsWith, patternsOverlap, type Claim } from "#team/claims.ts";
 import { isConceptProposal } from "#team/concepts.ts";
 import { clone, innerRepositories, lastPublications, linksIn, pendingFiles, TeamGitError, theirsOf, unattended, unpushedFiles, type Keep } from "#team/git.ts";
 import { defaultPrivateKeyPath } from "#team/keys.ts";
@@ -25,7 +25,7 @@ import { digestOf } from "./bench-views.ts";
 import { Fault, twice } from "./confirm.ts";
 import { factoryHome } from "./factory-home.ts";
 import { lines } from "./policy-words.ts";
-import { actsOf, answerRequest, claimItem, dropClaim, endOldClaims, endOldRequests, fetchTeam, foundTeam, headWith, joinTeam, narrowClaim, pageForTeam, proposeHead, publishPage, publishTeam, readyToPublish, restoreTeam, sendTeamRequest, settle, signProposal, takeBackRequest, teamItem, TeamNo, trustTeam, type Here, type Workshop } from "./team-acts.ts";
+import { actsOf, answerRequest, claimItem, dropClaim, endOldClaims, endOldRequests, fetchTeam, foundTeam, headWith, joinTeam, keyStands, narrowClaim, pageForTeam, proposeHead, publishPage, publishTeam, readyToPublish, restoreTeam, sendTeamRequest, settle, signProposal, takeBackRequest, teamItem, TeamNo, trustTeam, type Here, type Workshop } from "./team-acts.ts";
 import { changeWords, fileWords, isGrant, KINDS, named, peopleOf, plain, ruleWords, saidPlainly, standingWords, wholeChange } from "./team-words.ts";
 import { act, look, only, query, text, type Fields } from "./web-acts.ts";
 
@@ -74,7 +74,7 @@ export class TeamService {
   }
   private claim(c: Claim, all: Claim[], trust: Trust, me: string): object {
     const with_ = overlapsWith(all.filter((x) => x.claimId !== c.claimId && x.workshop !== c.workshop), c.paths, this.now());
-    return { id: c.claimId, item: named(trust.roadmap.items.find((i) => i.id === c.itemId)?.short ?? c.itemId), by: named(c.workshop), you: c.workshop === me, paths: c.paths.map(plain), alone: c.kind === "exclusive", ends: Date.parse(c.renewedAt) + (c.kind === "exclusive" ? 48 * 3_600_000 : ADVISORY_EXPIRE_MS), quiet: isStale(c, this.now()), overlaps: c.workshop === me ? with_.map((x) => ({ by: named(x.workshop), paths: x.paths.map(plain) })) : [] };
+    return { id: c.claimId, item: named(trust.roadmap.items.find((i) => i.id === c.itemId)?.short ?? c.itemId), by: named(c.workshop), you: c.workshop === me, paths: c.paths.map(plain), alone: c.kind === "exclusive", ends: Date.parse(c.renewedAt) + (c.kind === "exclusive" ? 48 * 3_600_000 : ADVISORY_EXPIRE_MS), quiet: isStale(c, this.now()), overlaps: c.workshop === me ? with_.map((x) => ({ by: named(x.workshop), paths: both(x.paths, c.paths) })) : [] };
   }
   private request(r: Request, a: RequestResponse | undefined, me: string): { id: string; [k: string]: unknown } {
     const over = !a && requestIsOver(r, this.now()), closed = r.expiresAt !== undefined && this.now() >= Date.parse(r.expiresAt);
@@ -146,12 +146,12 @@ export class TeamService {
   /** Nothing half done stays: what this attempt made is taken away again when it fails, so that the next one can begin. */
   private async afresh<T>(member: string, go: () => Promise<T>, made?: string): Promise<T> {
     if (this.config()) throw gone("this workshop is in a team already"); const { repoPath, hostDir } = this.workshop(), key = defaultPrivateKeyPath(member), shared = made !== undefined && !existsSync(made); mkdirSync(hostDir, { recursive: true });
-    if (existsSync(repoPath)) throw new Fault(409, `a folder of an earlier attempt stands at ${repoPath}. Look into it, move it away, and begin again`); if (existsSync(key)) throw bad("name", `this machine has a key for “${named(member)}” already, from another team. Choose another name`);
-    try { return await go(); } catch (e) { if (!this.config()) { rmSync(repoPath, { recursive: true, force: true }); rmSync(key, { force: true }); if (shared) rmSync(made, { recursive: true, force: true }); } throw e; }
+    if (existsSync(repoPath)) throw new Fault(409, `a folder of an earlier attempt stands at ${repoPath}. Look into it, move it away, and begin again`); const stands = keyStands(this.workshop(), member); if (stands === "taken") throw bad("name", `this machine has a key for “${named(member)}” already, from another team or another workshop. Choose another name`);
+    try { return await go(); } catch (e) { if (!this.config()) { rmSync(repoPath, { recursive: true, force: true }); if (stands === "none") rmSync(key, { force: true }); if (shared) rmSync(made, { recursive: true, force: true }); } throw e; }
   }
   private async found(a: Fields): Promise<object> {
     only(a, ["name", "folder"]); const member = this.name(a), w = this.workshop(), said = text(a, "folder", 1000, false)?.trim(), at = said ? resolve(this.path(said)) : `${w.repoPath}.git`; if (said && !isAbsolute(this.path(said))) throw bad("folder", "write the whole path of the folder, from the start of the disk");
-    return this.afresh(member, () => twice(a, { title: "Found a team here?", says: [`The shared repository is made in ${plain(at)}. Whoever joins needs access to that folder, or to where you copy it.`, `You are “${member}” in it, and the only one who decides, until you let somebody else decide too.`, "KILN makes a key for you on this machine. Only its public half goes into the repository."] }, [member, at], async () => { await foundTeam(w, member, at); return { done: "found" }; }), at);
+    return this.afresh(member, () => twice(a, { title: "Found a team here?", says: [`The shared repository is made in ${plain(at)}. Whoever joins needs access to that folder, or to where you copy it.`, `You are “${member}” in it, and the only one who decides, until you let somebody else decide too.`, `${keyStands(w, member) === "own" ? "You sign with the key that setup made for you on this machine" : "KILN makes a key for you on this machine"}. Only its public half goes into the repository.`] }, [member, at], async () => { await foundTeam(w, member, at); return { done: "found" }; }), at);
   }
   /** What stands at an address, without joining: a copy beside the team space, taken away again. */
   private async lookAt(address: string): Promise<{ state: TeamState } | { problem: string }> {
@@ -163,7 +163,7 @@ export class TeamService {
     return this.afresh(member, async () => {
       const p = await this.lookAt(address); if ("problem" in p) throw new Fault(422, `there is no team space at this address that KILN can use: ${saidPlainly(p.problem)}`, { field: "address" }); const s = p.state; if (own(s.members, member) !== undefined || Object.keys(s.members).some((id) => id.toLowerCase() === member.toLowerCase())) throw bad("name", `somebody is called “${member}” there already. Choose another name`);
       const people = peopleOf(s).filter((x) => !x.revoked);
-      return twice(a, { title: `Join as “${member}”?`, says: [`The team says it has ${people.length === 1 ? "one member" : `${people.length} members`}: ${people.map((x) => `${x.name}${x.decides ? " (decides)" : ""}`).join(", ")}.`, `What leaves now: your name “${member}” and the public half of a new key. They can see it at once, and nobody can take it back.`, "Joining grants you nothing. Those who decide there have to let you decide too.", "Nothing of the team counts here yet. That is the next step."] }, [member, address, stateCode(s)], async () => { const { key } = await joinTeam(w, member, address); return { done: "join", key }; });
+      return twice(a, { title: `Join as “${member}”?`, says: [`The team says it has ${people.length === 1 ? "one member" : `${people.length} members`}: ${people.map((x) => `${x.name}${x.decides ? " (decides)" : ""}`).join(", ")}.`, `What leaves now: your name “${member}” and the public half of ${keyStands(w, member) === "own" ? "your key" : "a new key"}. They can see it at once, and nobody can take it back.`, "Joining grants you nothing. Those who decide there have to let you decide too.", "Nothing of the team counts here yet. That is the next step."] }, [member, address, stateCode(s)], async () => { const { key } = await joinTeam(w, member, address); return { done: "join", key }; });
     });
   }
 
@@ -263,7 +263,7 @@ export class TeamService {
         }
         case "restore": { only(a, []); const files = restoreTeam(this.there(this.here())); return { done: "restore", count: files.length }; }
         case "claim": { only(a, ["item"]); const t = this.there(this.here()), i = teamItem(t, text(a, "item", 200, true)!); this.stillIn(t); await endOldClaims(t); return { done: "claim", id: await claimItem(t, i.id) }; }
-        case "narrow": { only(a, ["claim", "paths"]); const t = this.there(this.here()), paths = this.paths(a, "paths", true); this.stillIn(t); await endOldClaims(t); const r = await narrowClaim(t, text(a, "claim", 300, true)!, paths); return { done: "narrow", alone: r.kind === "exclusive", overlaps: r.overlaps.map((c) => ({ by: named(c.workshop), paths: c.paths.map(plain) })) }; }
+        case "narrow": { only(a, ["claim", "paths"]); const t = this.there(this.here()), paths = this.paths(a, "paths", true); this.stillIn(t); await endOldClaims(t); const r = await narrowClaim(t, text(a, "claim", 300, true)!, paths); return { done: "narrow", alone: r.kind === "exclusive", overlaps: r.overlaps.map((c) => ({ by: named(c.workshop), paths: both(c.paths, paths) })) }; }
         case "give-up": { only(a, ["claim"]); const t = this.there(this.here()); await endOldClaims(t); await dropClaim(t, text(a, "claim", 300, true)!); return { done: "give-up" }; }
         case "take-back": { only(a, ["request"]); const t = this.there(this.here()); await endOldRequests(t); await takeBackRequest(t, text(a, "request", 300, true)!); return { done: "take-back" }; }
         default: throw new Fault(400, "KILN does not know this here");
@@ -281,6 +281,8 @@ export class TeamService {
 }
 
 /** What git said last, without the command and the folder. It may repeat what a server sent. */
+/** Of the paths of somebody else only those that are mine as well: the others are no reason to talk. */
+const both = (theirs: string[], mine: string[]): string[] => theirs.filter((p) => mine.some((m) => patternsOverlap(p, m))).map(plain);
 const gitSaid = (e: Error): string => { const l = e.message.split("\n").map((x) => x.trim()).filter((x) => /^(?:fatal|error|remote|ssh|git@)?.*\S/.test(x) && !/^git .* failed in /.test(x)), best = l.findLast((x) => /^(?:fatal|error|remote):/.test(x)) ?? l.at(-1) ?? "it gave no reason"; return withoutPassword(named(best.replace(/^(?:fatal|error|remote):\s*/, ""), 300)); };
 export function asFault(e: unknown): unknown {
   if (e instanceof Fault) return e;

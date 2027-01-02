@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 724 224" width="724" height="224" role="img"><title>Where the time went, feature by feature</title><style>text{font:13.5px Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#14201F}.m{fill:#56625F;font-size:12.5px}.s{fill:#56625F;font-size:11.5px}.h{font-weight:650}.dash{stroke-dasharray:4 4}.c{text-anchor:middle}.e{text-anchor:end}.frame{fill:none;stroke:#7F8985}.back{fill:#FAF8F3}.box{fill:#FFFFFF;stroke:#7F8985}.kiln{fill:#DCEEEA;stroke:#0F766E}.you{fill:#FBEBCB;stroke:#8A4B04}.judge{fill:#ECE5F9;stroke:#5B33B0}.l{stroke:#56625F;fill:none;stroke-width:1.4}.a{fill:#56625F}
+@media (prefers-color-scheme:dark){text{fill:#E9EFEC}.m,.s{fill:#9DB1AC}.back{fill:#0B1514}.box{fill:#152624;stroke:#5E7873}.frame{stroke:#5E7873}.kiln{fill:#16403B;stroke:#2DD4BF}.you{fill:#3A2A0E;stroke:#F2B24A}.judge{fill:#2A1F4A;stroke:#C2A9F5}.l{stroke:#9DB1AC}.a{fill:#9DB1AC}}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="724" height="224" rx="10" class="back"/>
+<rect x="190" y="0" width="14" height="14" rx="3" class="you"/>
+<text x="212" y="12" class="m">Mara</text>
+<rect x="270" y="0" width="14" height="14" rx="3" class="kiln"/>
+<text x="292" y="12" class="m">KILN</text>
+<text x="0" y="12" class="m">Minutes</text>
+<text x="0" y="54" class="h">Book a table</text>
+<rect x="190" y="34" width="127.5" height="28" rx="4" class="you"/>
+<text x="253.75" y="53" class="c m">85</text>
+<rect x="321.5" y="34" width="225" height="28" rx="4" class="kiln"/>
+<text x="434" y="53" class="c m">150</text>
+<text x="0" y="98" class="h">The page for the staff</text>
+<rect x="190" y="78" width="180" height="28" rx="4" class="you"/>
+<text x="280" y="97" class="c m">120</text>
+<rect x="374" y="78" width="307.5" height="28" rx="4" class="kiln"/>
+<text x="527.75" y="97" class="c m">205</text>
+<text x="0" y="142" class="h">Change or cancel</text>
+<rect x="190" y="122" width="75" height="28" rx="4" class="you"/>
+<text x="227.5" y="141" class="c m">50</text>
+<rect x="269" y="122" width="142.5" height="28" rx="4" class="kiln"/>
+<text x="340.25" y="141" class="c m">95</text>
+<text x="0" y="186" class="h">Reminders</text>
+<rect x="190" y="166" width="112.5" height="28" rx="4" class="you"/>
+<text x="246.25" y="185" class="c m">75</text>
+<rect x="306.5" y="166" width="255" height="28" rx="4" class="kiln"/>
+<text x="434" y="185" class="c m">170</text>
+</svg>

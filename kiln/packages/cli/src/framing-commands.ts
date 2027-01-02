@@ -4,8 +4,8 @@
 // checked, written and approved. It reuses r28's three `commit*Approved` writers and their three event types
 // unchanged: an amendment is the same event at a higher `version` (FR-031), so there is no amend event.
 //
-// Who may approve: the charter and the design system need a person holding the workshop's `decider` role
-// (`requireDecider` — the 2026-12-22 clarification); the constitution does not (spec scope). When: the charter
+// Who may approve: each of the three needs a person holding the workshop's `decider` role (`requireDecider`,
+// the 2026-12-22 clarification; the constitution since r70, decided on 2027-01-02). When: the charter
 // and design system are AMENDED only while the Roadmap gate is open (an addition to the design system may also
 // be made at that feature's Experience design gate) — `amendment-guard.ts`; the constitution's amendment is
 // versioned (FR-005) but not time-gated.

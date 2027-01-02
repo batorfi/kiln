@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 724 292" width="724" height="292" role="img"><title>One record, many views</title><style>text{font:13.5px Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#14201F}.m{fill:#56625F;font-size:12.5px}.s{fill:#56625F;font-size:11.5px}.h{font-weight:650}.dash{stroke-dasharray:4 4}.c{text-anchor:middle}.e{text-anchor:end}.frame{fill:none;stroke:#7F8985}.back{fill:#FAF8F3}.box{fill:#FFFFFF;stroke:#7F8985}.kiln{fill:#DCEEEA;stroke:#0F766E}.you{fill:#FBEBCB;stroke:#8A4B04}.judge{fill:#ECE5F9;stroke:#5B33B0}.l{stroke:#56625F;fill:none;stroke-width:1.4}.a{fill:#56625F}
+@media (prefers-color-scheme:dark){text{fill:#E9EFEC}.m,.s{fill:#9DB1AC}.back{fill:#0B1514}.box{fill:#152624;stroke:#5E7873}.frame{stroke:#5E7873}.kiln{fill:#16403B;stroke:#2DD4BF}.you{fill:#3A2A0E;stroke:#F2B24A}.judge{fill:#2A1F4A;stroke:#C2A9F5}.l{stroke:#9DB1AC}.a{fill:#9DB1AC}}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="724" height="292" rx="10" class="back"/>
+<rect x="0" y="64" width="230" height="136" rx="8" class="kiln"/><text x="115" y="129" class="c h">The record</text><text x="115" y="147" class="c m">numbered entries, only added</text>
+<path d="M230 92H300V27H398" class="l" marker-end="url(#a)"/>
+<rect x="400" y="0" width="292" height="54" rx="8" class="box"/><text x="546" y="24" class="c h">The pages in the browser</text><text x="546" y="42" class="c m">kept in memory</text>
+<path d="M230 119H300V97H398" class="l" marker-end="url(#a)"/>
+<rect x="400" y="70" width="292" height="54" rx="8" class="box"/><text x="546" y="94" class="c h">The log of a feature</text><text x="546" y="112" class="c m">a file</text>
+<path d="M230 146H300V167H398" class="l" marker-end="url(#a)"/>
+<rect x="400" y="140" width="292" height="54" rx="8" class="box"/><text x="546" y="164" class="c h">Insights</text><text x="546" y="182" class="c m">time, cost, decisions</text>
+<path d="M230 173H300V237H398" class="l" marker-end="url(#a)"/>
+<rect x="400" y="210" width="292" height="54" rx="8" class="box"/><text x="546" y="234" class="c h">The story of a feature</text><text x="546" y="252" class="c m">in the knowledge base</text>
+</svg>

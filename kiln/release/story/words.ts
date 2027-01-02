@@ -283,12 +283,12 @@ const PROOFS: Record<string, string> = {
   "FR-001": "“the week begins with Monday, and today is marked in words” compares all seven rows.", "FR-002": "The same test expects “Tuesday, today”.", "FR-003": "“a holiday counts more than its day of the week, and has its name”", "FR-004": "“it is open from the first minute until just before the last”, and the sentence in the test of the view.",
   "FR-005": "“after it closed, the next time skips the days on which it is closed”", "FR-006": "Monday and Sunday are “Closed” in the test of the view.", "FR-007": "All tests read data/hours.json, and it holds no code.", "FR-008": "“a mistake in the file is said with its day” tries four mistakes.", "FR-009": "“the clock is the one in the shop, also when summer time begins”",
 };
-const verdict = (approve: boolean, note: string, more: object = {}): Step[] => [{ call: "submit-verdict", with: { verdict: approve ? "approve" : "objection", note, ...more } }];
+export const verdict = (approve: boolean, note: string, more: object = {}): Step[] => [{ call: "submit-verdict", with: { verdict: approve ? "approve" : "objection", note, ...more } }];
 export const roundOf = (h: Heard): number => Number(/it is the gate [^,]+, round (\d+)/.exec(h.brief)?.[1] ?? 1);
-const folderOf = (h: Heard): string => /The documents of the feature are in (\S+?)\/?\.(?:\s|$)/.exec(h.brief)?.[1] ?? "";
-const numbers = (h: Heard, letter: string): string[] => [...new Set([...(new RegExp(`To answer: ([^\\n.]*${letter}\\d+[^\\n.]*)`).exec(h.brief)?.[1] ?? "").matchAll(new RegExp(`${letter}\\d+`, "g"))].map((m) => m[0]))];
+export const folderOf = (h: Heard): string => /The documents of the feature are in (\S+?)\/?\.(?:\s|$)/.exec(h.brief)?.[1] ?? "";
+export const numbers = (h: Heard, letter: string): string[] => [...new Set([...(new RegExp(`To answer: ([^\\n.]*${letter}\\d+[^\\n.]*)`).exec(h.brief)?.[1] ?? "").matchAll(new RegExp(`${letter}\\d+`, "g"))].map((m) => m[0]))];
 /** Only the files that KILN asks this role for now. */
-function write(h: Heard, all: Record<string, string>, said: string): Step[] {
+export function write(h: Heard, all: Record<string, string>, said: string): Step[] {
   const at = folderOf(h), only = /Write only these files: ([^\n]+?)\. Leave/.exec(h.brief)?.[1] ?? "", files = Object.fromEntries(Object.entries(all).map(([p, text]): [string, string] => [`${at}/${p}`, text]).filter(([p]) => only === "" || only.includes(p) || (p.includes("/mockups/") && /mockups/.test(only)))); return [{ files }, { say: said }];
 }
 export const story: Script = (h) => {

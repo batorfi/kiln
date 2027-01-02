@@ -106,6 +106,10 @@ test("init founds a team space; join registers a pending member; admit (self-quo
     const subA2 = await kiln(["team", "subscribe", "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
     assert.equal(subA2.code, 0, subA2.stdout + subA2.stderr);
 
+    const shown = await kiln(["team", "roadmap", "show", proposalId, "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env); // r70: as its help says, reading asks for nobody's name
+    assert.equal(shown.code, 0, shown.stdout + shown.stderr);
+    assert.match(shown.stdout, /a team-roadmap item/);
+
     const voteA = await kiln(["team", "roadmap", "vote", proposalId, "--by", "human@zsolt", "--host-dir", a.hostDir, "--config-dir", a.configDir], a.env);
     assert.equal(voteA.code, 0, voteA.stdout + voteA.stderr);
     assert.match(voteA.stdout, /took effect/);

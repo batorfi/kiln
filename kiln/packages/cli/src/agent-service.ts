@@ -1,6 +1,6 @@
 // r44 T018 (FR-031, FR-032, FR-036): which other agents may ask KILN, about what, and what each one was given. Once, for the page Other agents and for `kiln agent`. What KILN keeps of an answer is names, places and numbers.
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { steadyMain } from "#record/release.ts";
 import { CLIENT_NAME } from "#contracts/events/catalog/client.ts";
 import { appendEvent, readEvents } from "#durable/record/simple-log.ts";
 import { WorkshopStore, type AllowedClient } from "#server/factory-registry.ts";
@@ -74,7 +74,7 @@ export class AgentService {
   }
   /** For the settings of the agent. The folders are named, because the agent starts KILN from wherever it is. */
   settings(name: string): { zed: string; others: string } {
-    const kiln = { command: process.execPath, args: [fileURLToPath(new URL("./main.ts", import.meta.url)), "mcp", "--client", name, "--host-dir", this.d.hostDir, "--config-dir", this.d.configDir] };
+    const kiln = { command: process.execPath, args: [steadyMain(), "mcp", "--client", name, "--host-dir", this.d.hostDir, "--config-dir", this.d.configDir] };
     return { zed: JSON.stringify({ context_servers: { kiln } }, null, 2), others: JSON.stringify({ mcpServers: { kiln } }, null, 2) };
   }
   /** What stays here, in words, as the rules are now. */

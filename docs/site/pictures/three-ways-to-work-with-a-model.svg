@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 724 418" width="724" height="418" role="img"><title>Three ways to work with a model</title><style>text{font:13.5px Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#14201F}.m{fill:#56625F;font-size:12.5px}.s{fill:#56625F;font-size:11.5px}.h{font-weight:650}.dash{stroke-dasharray:4 4}.c{text-anchor:middle}.e{text-anchor:end}.frame{fill:none;stroke:#7F8985}.back{fill:#FAF8F3}.box{fill:#FFFFFF;stroke:#7F8985}.kiln{fill:#DCEEEA;stroke:#0F766E}.you{fill:#FBEBCB;stroke:#8A4B04}.judge{fill:#ECE5F9;stroke:#5B33B0}.l{stroke:#56625F;fill:none;stroke-width:1.4}.a{fill:#56625F}
+@media (prefers-color-scheme:dark){text{fill:#E9EFEC}.m,.s{fill:#9DB1AC}.back{fill:#0B1514}.box{fill:#152624;stroke:#5E7873}.frame{stroke:#5E7873}.kiln{fill:#16403B;stroke:#2DD4BF}.you{fill:#3A2A0E;stroke:#F2B24A}.judge{fill:#2A1F4A;stroke:#C2A9F5}.l{stroke:#9DB1AC}.a{fill:#9DB1AC}}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="724" height="418" rx="10" class="back"/>
+<text x="0" y="20" class="h">An assistant</text>
+<text x="0" y="38" class="m">You ask, it answers</text>
+<rect x="160" y="4" width="110" height="44" rx="8" class="you"/><text x="215" y="31" class="c h">You ask</text>
+<path d="M270 26H308" class="l" marker-end="url(#a)"/>
+<rect x="310" y="4" width="130" height="44" rx="8" class="box"/><text x="375" y="31" class="c h">A model writes</text>
+<path d="M440 26H478" class="l" marker-end="url(#a)"/>
+<rect x="480" y="4" width="210" height="44" rx="8" class="you"/><text x="585" y="31" class="c h">You check every line</text>
+<text x="0" y="106" class="h">An agent alone</text>
+<text x="0" y="124" class="m">You ask once</text>
+<rect x="160" y="90" width="110" height="44" rx="8" class="you"/><text x="215" y="117" class="c h">You ask</text>
+<path d="M270 112H308" class="l" marker-end="url(#a)"/>
+<rect x="310" y="90" width="190" height="44" rx="8" class="box"/><text x="405" y="109" class="c h">It plans, writes, tests</text><text x="405" y="127" class="c m">and judges itself</text>
+<path d="M500 112H538" class="l" marker-end="url(#a)"/>
+<rect x="540" y="90" width="150" height="44" rx="8" class="you"/><text x="615" y="117" class="c h">You see the end</text>
+<text x="0" y="206" class="h">A factory</text>
+<text x="0" y="224" class="m">You decide on the way</text>
+<text x="210" y="176" class="c m">Architecture</text>
+<rect x="160" y="184" width="100" height="38" rx="8" class="box"/><text x="210" y="208" class="c h">Agent</text>
+<path d="M210 222V240" class="l" marker-end="url(#a)"/>
+<rect x="160" y="242" width="100" height="38" rx="8" class="judge"/><text x="210" y="266" class="c h">Judge</text>
+<path d="M210 280V298" class="l" marker-end="url(#a)"/>
+<rect x="160" y="300" width="100" height="38" rx="8" class="you"/><text x="210" y="324" class="c h">You decide</text>
+<path d="M260 319H317V203H373" class="l" marker-end="url(#a)"/>
+<text x="425" y="176" class="c m">Code</text>
+<rect x="375" y="184" width="100" height="38" rx="8" class="box"/><text x="425" y="208" class="c h">Agent</text>
+<path d="M425 222V240" class="l" marker-end="url(#a)"/>
+<rect x="375" y="242" width="100" height="38" rx="8" class="judge"/><text x="425" y="266" class="c h">Judge</text>
+<path d="M425 280V298" class="l" marker-end="url(#a)"/>
+<rect x="375" y="300" width="100" height="38" rx="8" class="you"/><text x="425" y="324" class="c h">You decide</text>
+<path d="M475 319H532V203H588" class="l" marker-end="url(#a)"/>
+<text x="640" y="176" class="c m">Proof</text>
+<rect x="590" y="184" width="100" height="38" rx="8" class="box"/><text x="640" y="208" class="c h">Agent</text>
+<path d="M640 222V240" class="l" marker-end="url(#a)"/>
+<rect x="590" y="242" width="100" height="38" rx="8" class="judge"/><text x="640" y="266" class="c h">Judge</text>
+<path d="M640 280V298" class="l" marker-end="url(#a)"/>
+<rect x="590" y="300" width="100" height="38" rx="8" class="you"/><text x="640" y="324" class="c h">You decide</text>
+<rect x="160" y="356" width="530" height="32" rx="8" class="kiln"/><text x="425" y="377" class="c h">The record: who decided what, when, and why</text>
+</svg>

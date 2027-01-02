@@ -2,7 +2,6 @@
 // the SAME Needs you / workshop-status projections the browser shows, over the owner's channel for a
 // separate CLI process (WEB-6: the kiln CLI as an equal terminal surface). A completer never opens the
 // store: one request to the owner, one JSON line out — the same discipline gateCommand already follows.
-import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { orderNeeds } from "#durable/needs/order.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
@@ -59,7 +58,7 @@ const inOneLine = (n: Need): string => { const name = /^Is (.*) good enough to g
 async function needsInWords(args: string[]): Promise<number> {
   const a = benchArgs(args, { values: ["in", "order", "host-dir", "config-dir"], switches: ["json"] }); if ("error" in a) return usage(a.error); if (a.words.length > 0) return usage("name the factory with --in");
   const order = a.one("order"); if (order !== undefined && !(NEEDS_ORDERS as readonly string[]).includes(order)) return usage(`--order must be one of ${NEEDS_ORDERS.join("|")}`);
-  const hostDir = resolve(a.one("host-dir") ?? DEFAULT_HOST_STORE_PATH), configDir = resolve(a.one("config-dir") ?? DEFAULT_CONFIG_DIR), every = existsSync(hostDir) ? factoriesOf(hostDir, configDir) : [], asked = a.one("in"), which = asked === undefined ? every : every.filter((x) => x.id === asked || x.name.toLowerCase() === asked.toLowerCase());
+  const hostDir = resolve(a.one("host-dir") ?? DEFAULT_HOST_STORE_PATH), configDir = resolve(a.one("config-dir") ?? DEFAULT_CONFIG_DIR), every = factoriesOf(hostDir, configDir), asked = a.one("in"), which = asked === undefined ? every : every.filter((x) => x.id === asked || x.name.toLowerCase() === asked.toLowerCase());
   if (every.length === 0) { console.error("This workshop has no factory yet. kiln init makes one."); return 1; }
   if (asked !== undefined && which.length !== 1) return usage(which.length === 0 ? `This workshop has no factory "${named(asked)}". It has: ${every.map((x) => named(x.name)).join(", ")}` : `More than one factory is called "${named(asked)}". Give its id: ${which.map((x) => x.id).join(", ")}`);
   const h = await hearAll(which), of = new Map(h.items.map((x) => [x.item, x.of])), me = personHere(hostDir, configDir), needs = orderNeeds(h.items.map((x) => x.item), order as NeedsOrder | undefined).map((i) => { const at = of.get(i)!; return needOf(i, at, h.called.get(at.id) ?? new Map(), me); });

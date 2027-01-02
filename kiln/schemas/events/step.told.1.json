@@ -24,7 +24,8 @@
        "document",
        "note",
        "findings",
-       "command"
+       "command",
+       "page"
       ],
       "type": "string"
      },

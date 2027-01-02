@@ -2,8 +2,8 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
+import { steadyMain } from "#record/release.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { WorkshopStore } from "#server/factory-registry.ts";
 import type { Route } from "#server/http.ts";
@@ -14,7 +14,6 @@ import { findZed, startZed } from "./editor.ts";
 import { ownCopyOf, PlaceService, type Opened } from "./place-service.ts";
 import { act, look, only, text, type Fields } from "./web-acts.ts";
 
-export const MAIN = fileURLToPath(new URL("./main.ts", import.meta.url));
 interface Dirs { hostDir: string; configDir: string }
 const same = (a: string, b: string): boolean => resolve(a) === resolve(b);
 /** The tasks for Zed. Its names of what is open are from its documentation of tasks. A folder of KILN is named only where it is not the usual one. */
@@ -37,7 +36,7 @@ export const fromHome = (p: string): string => { const h = homedir(); return p =
 export class EditorService {
   private readonly d: EditorDeps; private readonly places: PlaceService;
   constructor(d: EditorDeps) { this.d = d; this.places = new PlaceService({ hostDir: d.hostDir, me: d.me, ...(d.zed ? { zed: d.zed } : {}), ...(d.start ? { start: d.start } : {}) }); }
-  texts(): { tasks: string; keys: string } { return { tasks: tasksText(tasksFor(MAIN, this.d)), keys: KEYS_TEXT }; }
+  texts(): { tasks: string; keys: string } { return { tasks: tasksText(tasksFor(steadyMain(), this.d)), keys: KEYS_TEXT }; }
   /** The repository that KILN reads for it, and the person's own copy: what they said, or what git tells. */
   private async copyOf(t: Thing): Promise<{ repo: string | null; own: string | null }> {
     const s = new WorkshopStore(this.d.hostDir); let said: string | null; try { said = s.ownCopy(t.key)?.folder ?? null; } finally { s.close(); }

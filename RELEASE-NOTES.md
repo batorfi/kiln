@@ -24,10 +24,13 @@ The first version of KILN that others can install. It is for Macs with Apple sil
 - `kiln update` takes a newer version from GitHub after a yes, and `kiln update --back` returns to the one before
 - `kiln demo` shows a finished feature, from the first gate to the last
 - Before a feature begins KILN says when the OpenRouter account does not cover it
-- Five short documents for the first days
+- A feature begins with what your knowledge base says about it: KILN gives up to four fitting pages to the agent that gathers what is known
+- The constitution, the experience charter and the design system are approved only by somebody with the role Decider
+- The documentation at [batorfi.github.io/kiln](https://batorfi.github.io/kiln/): from the first idea to the architecture, with a story, every command and every word. It is also one file for your AI assistant
+- A team can begin in an empty repository that all of you reach, such as a private one on GitHub: `kiln team init --remote <address>`
 
 ### Checked
-- Whole suite: 3,892 of 3,905 tests passed. The 13 others compare our source with older rules of ours, and failed before this version too
+- Whole suite: 3,920 of 3,933 tests passed. The 13 others compare our source with older rules of ours, and failed before this version too
 - Crash tests: 190 passed. KILN is killed at every step, and goes on where it was
 
 ### Known to be wrong

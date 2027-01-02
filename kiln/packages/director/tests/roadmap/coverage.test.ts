@@ -47,3 +47,9 @@ test("computing coverage is pure and deterministic — same inputs, same output"
   const rows = [{ id: "r1", short: "J1.1 and J3.2" }, { id: "r2", short: "J3.1" }];
   assert.deepEqual(computeCoverage(CHARTER, rows), computeCoverage(CHARTER, rows));
 });
+
+test("the journeys of a charter with the headings that KILN asks for are counted too", () => {
+  const text = "# Charter\n\n## Principles\n\n- None.\n\n## Journeys\n\n- J1 **Book a table**: J1.1 choose a day, J1.2 take a table\n\n## Screen map\n\n- S1\n";
+  const { coverage, faults } = computeCoverage(text, [{ id: "r1", short: "Book a table (J1.1)" }]);
+  assert.equal(coverage.length, computeCoverage(text.replace("## Journeys", "## Top journeys"), []).coverage.length); assert.ok(coverage.length > 0); assert.deepEqual(faults, []);
+});

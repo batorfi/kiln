@@ -1,0 +1,23 @@
+---
+layout: default
+---
+{%- capture nl %}
+  {% endcapture -%}
+{%- comment -%} An example that is invented and a warning have their own colour. They are recognised by their first word, so that the Markdown stays free of marks. {%- endcomment -%}
+{%- capture plain -%}<blockquote>{{ nl }}<p><strong>{%- endcapture -%}{%- capture a -%}{{ plain }}Invented{%- endcapture -%}{%- capture b -%}{{ plain }}Careful{%- endcapture -%}
+{%- assign content = content | replace: a, '<blockquote class="invented"><p><strong>Invented' | replace: b, '<blockquote class="careful"><p><strong>Careful' -%}
+{%- capture about -%}
+<div class="k-for">{% if page.tags contains "everybody" %}<span>For everybody</span>{% elsif page.tags contains "user" %}<span>For everybody who uses KILN</span>{% elsif page.tags contains "engineer" %}<span>For engineers</span>{% endif %}{% if page.minutes %}<span>{{ page.minutes }} minutes</span>{% endif %}{% if page.before %}{% assign first = site.html_pages | where: "title", page.before | first %}<span>Before this: {% if first %}<a href="{{ first.url | relative_url }}">{{ page.before }}</a>{% else %}{{ page.before }}{% endif %}</span>{% endif %}</div>
+{%- endcapture -%}
+{%- if page.minutes -%}{{ content | replace_first: "</p>", "</p>@@about" | replace_first: "@@about", about }}{%- else -%}{{ content }}{%- endif -%}
+{%- assign below = site.html_pages | where: "parent", page.title | sort: "nav_order" -%}
+{%- if below.size > 0 and page.url != "/" -%}
+<h2 class="no_toc">In this part</h2>
+<dl class="k-pages">{% for p in below %}<div><dt><a href="{{ p.url | relative_url }}">{{ p.title }}</a></dt><dd>{{ p.description }}</dd></div>{% endfor %}</dl>
+{%- endif -%}
+{%- capture order -%}{%- include_cached order.html -%}{%- endcapture -%}
+{%- assign all = order | strip | split: ";;" -%}{%- assign before = nil -%}{%- assign next = nil -%}{%- assign seen = false -%}
+{%- for one in all -%}{%- assign it = one | split: "|" -%}{%- if seen -%}{%- assign next = it -%}{%- break -%}{%- endif -%}{%- if it[0] == page.url -%}{%- assign seen = true -%}{%- else -%}{%- assign before = it -%}{%- endif -%}{%- endfor -%}
+{%- if seen and page.url != "/" -%}
+<nav class="k-next" aria-label="Before and next">{% if before %}<a href="{{ before[0] | relative_url }}" rel="prev"><small>Before</small>{{ before[1] }}</a>{% else %}<span></span>{% endif %}{% if next %}<a href="{{ next[0] | relative_url }}" rel="next"><small>Next</small>{{ next[1] }}</a>{% endif %}</nav>
+{%- endif -%}

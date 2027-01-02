@@ -44,6 +44,9 @@ export async function clone(remote: string, path: string): Promise<void> {
   await git(".", ["clone", "-q", "-c", "core.symlinks=false", "--", remote, path]);
 }
 
+/** Whether nothing was ever put into the repository that this is a fresh clone of (r70): no branch, no tag. */
+export const isEmpty = async (path: string): Promise<boolean> => (await git(path, ["for-each-ref", "--count=1"])).trim() === "";
+
 async function entriesOfMode(path: string, mode: string): Promise<string[]> {
   return names(await git(path, ["ls-files", "-s", "-z"])).filter((l) => l.startsWith(`${mode} `)).map((l) => l.slice(l.indexOf("\t") + 1));
 }

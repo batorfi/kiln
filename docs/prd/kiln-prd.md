@@ -537,6 +537,12 @@ as one item (FEED-1). Instead of a suggestion to the owners of the constitution,
 | CONC-15 | **In a team**: shared set, owners, reviews, quorum for the vision and PRD of a shared product; signed versions that every workshop checks itself; nothing restricted, no draft and no conversation leaves a workshop. | Should |
 | CONC-16 | **Concepts screen** and `kiln concept`. | Must |
 
+### 6.26 Documentation
+
+| ID | Requirement | Priority |
+|---|---|---|
+| DOC-1 | **The documentation of KILN** (approved 2027-01-02, r70). KILN is documented for people from beginners to experienced engineers, as a website and as a bundle for AI assistants, from one source, and always for the released version. | Must |
+
 ## 7. Non-functional requirements
 
 | Area | Requirement |

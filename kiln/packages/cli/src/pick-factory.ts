@@ -18,6 +18,8 @@ export const NEEDS_STORE: ReadonlySet<string> = new Set([
 ]);
 /** These take a factory only with some of their words, and then they need it. */
 const SOMETIMES: Readonly<Record<string, (a: readonly string[]) => boolean>> = { "feed route": (a) => ["gate-evidence", "step-question", "candidate"].includes(valueOf(a, "destination") ?? ""), "check config": (a) => a.includes("--apply"), "note promote": (a) => valueOf(a, "to") !== undefined };
+/** r70: these read a knowledge base and can do without a factory: for another base than a factory's, or where there is none yet. With one they look in its pages, and would otherwise say that nothing is there. */
+const IF_ANY: ReadonlySet<string> = new Set(["wiki search", "wiki read", "wiki for-zed"]), ofFactory = (a: readonly string[]): boolean => (valueOf(a, "vault") ?? "factory") === "factory" && valueOf(a, "vault-path") === undefined;
 /** A concept that is drawn from an explore space needs no factory. */
 const ELSEWHERE = (name: string, a: readonly string[]): boolean => name.startsWith("concept ") && valueOf(a, "from-space") !== undefined;
 /** The value of an option, as `--in x` or `--in=x`. */
@@ -27,9 +29,10 @@ const without = (a: readonly string[], name: string): string[] => { const i = a.
 /** The same words with the factory in them. A text: which one is not known. `quiet`: another agent asks, and gets no names that it may not have. */
 export function withFactoryNamed(argv: readonly string[], quiet = false): string[] | string {
   const end = argv.indexOf("--"), mine = end < 0 ? argv : argv.slice(0, end), tail = end < 0 ? [] : argv.slice(end), name = meantBy(argv).name, same = [...argv];
-  if (name === null || !(NEEDS_STORE.has(name) || SOMETIMES[name]?.(mine)) || valueOf(mine, "store") !== undefined || ELSEWHERE(name, mine) || mine.includes("--help")) return same;
+  const perhaps = name !== null && IF_ANY.has(name) && ofFactory(mine);
+  if (name === null || !(perhaps || NEEDS_STORE.has(name) || SOMETIMES[name]?.(mine)) || valueOf(mine, "store") !== undefined || ELSEWHERE(name, mine) || mine.includes("--help")) return same;
   const all = factoriesOf(resolve(valueOf(mine, "host-dir") ?? DEFAULT_HOST_STORE_PATH), resolve(valueOf(mine, "config-dir") ?? DEFAULT_CONFIG_DIR)), asked = valueOf(mine, "in"), some = asked === undefined ? all : all.filter((x) => x.id === asked || x.name.toLowerCase() === asked.toLowerCase());
-  if (some.length === 1) return [...without(mine, "in"), "--store", some[0]!.store, ...tail]; if (quiet) return same;
+  if (some.length === 1) return [...without(mine, "in"), "--store", some[0]!.store, ...tail]; if (quiet || (perhaps && all.length === 0 && asked === undefined)) return same;
   const list = all.map((x) => named(x.name)).join(", ");
   return all.length === 0 ? "This workshop has no factory yet. kiln init makes one. A factory elsewhere is named with --store and its folder" : asked === undefined ? `This workshop has ${all.length} factories. Say which one with --in: ${list}` : some.length === 0 ? `This workshop has no factory "${named(asked)}". It has: ${list}` : `More than one factory is called "${named(asked)}". Give its id: ${some.map((x) => x.id).join(", ")}`;
 }

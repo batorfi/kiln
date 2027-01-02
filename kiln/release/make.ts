@@ -7,6 +7,7 @@ import { join, relative, sep } from "node:path";
 import { VERSION, type ReleaseList } from "#record/release.ts";
 import { digestOfRole } from "#server/setup/roles.ts";
 import { FORM } from "#record/form.ts";
+import { bundle, NAME as DOCS, wrongBundle } from "./bundle.ts";
 import { partStays, sorted, wrongIn } from "./look.ts";
 import { tgz, type Packed } from "./tar.ts";
 
@@ -14,7 +15,7 @@ export class NotMade extends Error { override name = "NotMade"; }
 export interface Part { name: string; version: string; licence: string }
 export interface Listed extends ReleaseList { files: Record<string, string>; parts: Part[]; checks: { name: string; said: string }[]; madeWith: string }
 /** Beside the package, on GitHub. */
-export interface Published extends Omit<Listed, "files"> { package: OneFile; demo: OneFile | null; news: string[]; wrong: string[]; withdrawn: Record<string, string>; agents: Record<string, string> }
+export interface Published extends Omit<Listed, "files"> { package: OneFile; demo: OneFile | null; /** The documentation for AI assistants (r70). */ docs: OneFile | null; news: string[]; wrong: string[]; withdrawn: Record<string, string>; agents: Record<string, string> }
 export interface OneFile { name: string; bytes: number; sha256: string }
 export interface How {
   repo: string; version: string; out: string; checks?: Listed["checks"]; news?: string[]; wrong?: string[]; withdrawn?: Record<string, string>; demo?: string | null;
@@ -65,14 +66,24 @@ export function gather(h: Pick<How, "repo" | "version" | "parts" | "checks">, fr
 /** The texts of the roles, told apart without their words, so that an update can say which are newer before anything is fetched. */
 export const agentsIn = (texts: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(texts).map(([role, text]) => [role, digestOfRole(text)]));
 const readFor = (repo: string): Record<string, string> => Object.fromEntries(git(repo, "ls-tree", "-r", "--name-only", "HEAD", "kiln.config/agents").split("\n").filter((f) => f.endsWith(".md")).map((f) => [f.slice(f.lastIndexOf("/") + 1, -3), git(repo, "show", `HEAD:${f}`)]));
+/** The documentation of this commit for AI assistants, or null where there is none. */
+function docsOf(h: Pick<How, "repo" | "version">, at: number): Buffer | null {
+  if (git(h.repo, "ls-tree", "--name-only", "HEAD", "docs/site/").trim() === "") return null; const room = mkdtempSync(join(tmpdir(), "kiln-docs-"));
+  try {
+    execFileSync("tar", ["-xf", "-", "-C", room], { input: execFileSync("git", ["archive", "--format=tar", "HEAD", "docs/site"], { cwd: h.repo, maxBuffer: 512 << 20 }) }); const files = bundle(join(room, "docs/site"), h.version);
+    const wrong = [...wrongBundle(files), ...files.filter((f) => f.path.endsWith(".md")).flatMap((f) => wrongIn(f.path, f.data.toString(), [homedir(), hostname()]).map((w) => `${w.file}:${w.line}: ${w.what}`))]; if (wrong.length > 0) throw new NotMade(`the bundle of the documentation is not right:\n${wrong.slice(0, 30).map((w) => `  ${w}`).join("\n")}`);
+    return tgz(files, at);
+  } finally { rmSync(room, { recursive: true, force: true }); }
+}
 /** Makes it twice, compares, and writes what belongs on GitHub into a folder of its own. */
 export function make(h: How): Made {
   const from = commitFor(h.repo, h.version), pack = (): { data: Buffer; list: Listed } => { const g = gather(h, from); return { data: tgz(g.files.map((f) => ({ ...f, path: `kiln-${h.version}/${f.path}` })), from.at), list: g.list }; };
-  const one = pack(), two = pack(), sum = sha256(one.data); if (sum !== sha256(two.data)) throw new NotMade("made a second time, the package is another one");
+  const one = pack(), two = pack(), sum = sha256(one.data); if (sum !== sha256(two.data)) throw new NotMade("made a second time, the package is another one"); const docs = docsOf(h, from.at);
   const folder = join(h.out, h.version); if (existsSync(folder)) throw new NotMade(`${folder} is there already. Look at it, and remove it if it may go`); mkdirSync(folder, { recursive: true });
   const name = `kiln-${h.version}.tgz`, file = join(folder, name); writeFileSync(file, one.data);
   let demo: OneFile | null = null; if (h.demo) { const d = readFileSync(h.demo); demo = { name: `kiln-demo-${h.version}.tgz`, bytes: d.length, sha256: sha256(d) }; writeFileSync(join(folder, demo.name), d); }
-  const { files: _files, ...rest } = one.list, list: Published = { ...rest, package: { name, bytes: one.data.length, sha256: sum }, demo, agents: agentsIn(readFor(h.repo)), news: h.news ?? [], wrong: h.wrong ?? [], withdrawn: h.withdrawn ?? {} };
+  if (docs) writeFileSync(join(folder, DOCS), docs);
+  const { files: _files, ...rest } = one.list, list: Published = { ...rest, package: { name, bytes: one.data.length, sha256: sum }, demo, docs: docs && { name: DOCS, bytes: docs.length, sha256: sha256(docs) }, agents: agentsIn(readFor(h.repo)), news: h.news ?? [], wrong: h.wrong ?? [], withdrawn: h.withdrawn ?? {} };
   writeFileSync(join(folder, "release.json"), `${JSON.stringify(list, null, 1)}\n`);
   const script = join(import.meta.dirname, "install.sh"); if (existsSync(script)) writeFileSync(join(folder, "install.sh"), stamped(readFileSync(script, "utf8"), list), { mode: 0o755 });
   return { file, list, folder };

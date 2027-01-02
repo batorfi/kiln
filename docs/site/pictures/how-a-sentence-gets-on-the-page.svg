@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 724 370" width="724" height="370" role="img"><title>How a sentence gets on the page</title><style>text{font:13.5px Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#14201F}.m{fill:#56625F;font-size:12.5px}.s{fill:#56625F;font-size:11.5px}.h{font-weight:650}.dash{stroke-dasharray:4 4}.c{text-anchor:middle}.e{text-anchor:end}.frame{fill:none;stroke:#7F8985}.back{fill:#FAF8F3}.box{fill:#FFFFFF;stroke:#7F8985}.kiln{fill:#DCEEEA;stroke:#0F766E}.you{fill:#FBEBCB;stroke:#8A4B04}.judge{fill:#ECE5F9;stroke:#5B33B0}.l{stroke:#56625F;fill:none;stroke-width:1.4}.a{fill:#56625F}
+@media (prefers-color-scheme:dark){text{fill:#E9EFEC}.m,.s{fill:#9DB1AC}.back{fill:#0B1514}.box{fill:#152624;stroke:#5E7873}.frame{stroke:#5E7873}.kiln{fill:#16403B;stroke:#2DD4BF}.you{fill:#3A2A0E;stroke:#F2B24A}.judge{fill:#2A1F4A;stroke:#C2A9F5}.l{stroke:#9DB1AC}.a{fill:#9DB1AC}}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="724" height="370" rx="10" class="back"/>
+<path d="M87 38V342" class="l dash" style="opacity:.55"/>
+<path d="M260 38V342" class="l dash" style="opacity:.55"/>
+<path d="M433 38V342" class="l dash" style="opacity:.55"/>
+<path d="M606 38V342" class="l dash" style="opacity:.55"/>
+<rect x="21" y="0" width="132" height="38" rx="8" class="you"/><text x="87" y="24" class="c h">You</text>
+<rect x="194" y="0" width="132" height="38" rx="8" class="kiln"/><text x="260" y="24" class="c h">KILN</text>
+<rect x="367" y="0" width="132" height="38" rx="8" class="box"/><text x="433" y="24" class="c h">The concept-maker</text>
+<rect x="540" y="0" width="132" height="38" rx="8" class="box"/><text x="606" y="24" class="c h">Your page</text>
+<rect x="102.3" y="58" width="142.4" height="17" class="back"/>
+<text x="173.5" y="71" class="c m">what you have in mind</text>
+<path d="M87 78H258" class="l" marker-end="url(#a)"/>
+<rect x="262.5" y="98" width="168" height="17" class="back"/>
+<text x="346.5" y="111" class="c m">your message and the page</text>
+<path d="M260 118H431" class="l" marker-end="url(#a)"/>
+<rect x="268.9" y="138" width="155.20000000000002" height="17" class="back"/>
+<text x="346.5" y="151" class="c m">a question, three ideas</text>
+<path d="M433 158H262" class="l" marker-end="url(#a)"/>
+<rect x="164.2" y="178" width="191.6" height="28" rx="6" class="box"/>
+<text x="260" y="197" class="c m">keeps them beside the page</text>
+<rect x="99.1" y="218" width="148.8" height="17" class="back"/>
+<text x="173.5" y="231" class="c m">1, 2 and 3: yes or no?</text>
+<path d="M260 238H89" class="l" marker-end="url(#a)"/>
+<rect x="124.69999999999999" y="258" width="97.60000000000001" height="17" class="back"/>
+<text x="173.5" y="271" class="c m">1 and 2, not 3</text>
+<path d="M87 278H258" class="l" marker-end="url(#a)"/>
+<rect x="352.2" y="298" width="161.60000000000002" height="17" class="back"/>
+<text x="433" y="311" class="c m">1 and 2, accepted by you</text>
+<path d="M260 318H604" class="l" marker-end="url(#a)"/>
+</svg>
