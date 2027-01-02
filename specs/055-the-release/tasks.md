@@ -77,7 +77,7 @@ description: "Task list for the release of KILN (r32)"
 - [x] T031 The pages with the keyboard, at 390 pixels, in dark (SC-011).
 - [x] T032 Killed at any moment while it updates: `kiln/release/tests/update-kill.proof.test.ts` (SC-004, SC-005).
 - [x] T033 A look for security: what is fetched, unpacked and started.
-- [ ] T034 The whole suite, all crash tests, `npm run check`. SETUP-3 in the product requirements. `notes.md`, with what is known to be wrong. The release notes: one file, `RELEASE-NOTES.md`, and `npm run release -- notes` (asked for on 2027-01-02).
+- [x] T034 The whole suite, all crash tests, `npm run check`. SETUP-3 in the product requirements. `notes.md`, with what is known to be wrong. The release notes: one file, `RELEASE-NOTES.md`, and `npm run release -- notes` (asked for on 2027-01-02).
 
 ## Phase 9: After a yes for each (part I)
 

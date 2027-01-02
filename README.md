@@ -185,7 +185,7 @@ Factories on other machines, guided tours through code, specifications recovered
 
 ## Work on KILN itself
 
-KILN is TypeScript and runs directly on Node, with no build step. It has four dependencies of its own, each with [its reason](./kiln/DEPENDENCIES.md).
+KILN is TypeScript and runs directly on Node `^22.19.0 || >=24.1.0`, with no build step. Node 23 does not work. It has four dependencies of its own, each with [its reason](./kiln/DEPENDENCIES.md).
 
 ```bash
 cd kiln && npm ci        # once
