@@ -7,7 +7,7 @@ nav_order: 6
 tags: [everybody, architect, rules]
 minutes: 9
 before: The documents of a feature
-status: draft
+status: stable
 ---
 
 # Write the constitution
@@ -123,7 +123,7 @@ The first command shows what is missing on the main branch. The second asks, and
 
 A feature that is already being built keeps the rules with which it began.
 
-> **Careful.** For the charter and the design system KILN checks that whoever approves has the role Decider. For the constitution it doesn't check this when you approve it. Agree in your team who may change it. Putting it on the main branch does need the role.
+Whoever approves the constitution needs the role Decider, as for the charter and the design system. If you work alone, you have it. In a team, agree who else gets it: this is the strongest text of the project.
 
 ## Look after it
 

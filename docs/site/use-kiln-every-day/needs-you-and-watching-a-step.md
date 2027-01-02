@@ -7,7 +7,7 @@ nav_order: 3
 tags: [everybody]
 minutes: 7
 before: The pages in the browser
-status: draft
+status: stable
 ---
 
 # Needs you, and watching a step

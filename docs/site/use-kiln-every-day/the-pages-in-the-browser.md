@@ -7,7 +7,7 @@ nav_order: 1
 tags: [everybody]
 minutes: 6
 before: Your first feature
-status: draft
+status: stable
 ---
 
 # The pages in the browser

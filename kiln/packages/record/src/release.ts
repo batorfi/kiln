@@ -1,5 +1,5 @@
 // r32 T001 (FR-011, research R1): which KILN this is. A package has the list of its release at the top; without one KILN runs from its source folder.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -38,6 +38,8 @@ export const release = (): Release => (mine ??= releaseOf(PROGRAM));
 export const releaseInWords = (r: Release): string => `kiln ${r.version} (${[...(r.commit ? [r.commit.slice(0, 7)] : []), r.installed ? "installed" : "from source"].join(", ")})`;
 /** The folder with the versions beside each other, of which this is one. */
 export const versionsAt = (program: string = PROGRAM): string => dirname(resolve(program));
+/** KILN for a text that a person copies into the settings of another program: by the link to the version in use, so that the text holds after an update too. From source there is only the one. */
+export function steadyMain(program: string = PROGRAM): string { const main = "kiln/packages/cli/src/main.ts", current = join(versionsAt(program), "current"); return existsSync(join(program, LIST)) && existsSync(join(current, LIST)) ? join(current, main) : join(program, main); }
 /** Below 0: `a` is older. A version for trying comes before the one that it tries. */
 export function compare(a: string, b: string): number {
   const of = (v: string): number[] => { const m = VERSION.exec(v); if (!m) throw new Error(`"${v}" is no version of KILN`); return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? Infinity : Number(m[4])]; }, x = of(a), y = of(b);

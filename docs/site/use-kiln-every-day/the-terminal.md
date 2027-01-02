@@ -7,7 +7,7 @@ nav_order: 2
 tags: [engineer]
 minutes: 6
 before: The pages in the browser
-status: draft
+status: stable
 ---
 
 # The terminal

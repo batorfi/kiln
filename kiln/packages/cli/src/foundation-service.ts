@@ -61,7 +61,8 @@ export interface Settle { store: string; configDir: string; worktree: string; ki
 /** Whether this person may, now. The text itself is looked at when it is approved. */
 export async function maySettle(o: Settle): Promise<{ prior?: string } | No> {
   const { store, kind, mode } = o;
-  if (kind !== "constitution") { const who = requireDecider(o.configDir, o.by); if (!who.ok) return { why: "decider", detail: who.detail }; if (!o.adopted && !(await briefState(store)).approved) return { why: "brief", detail: "approve the product brief first" }; }
+  const who = requireDecider(o.configDir, o.by); if (!who.ok) return { why: "decider", detail: who.detail }; // r70: the constitution too, as human@batorfi decided on 2027-01-02
+  if (kind !== "constitution" && !o.adopted && !(await briefState(store)).approved) return { why: "brief", detail: "approve the product brief first" };
   const prior = await latestVersion(store, kind);
   if (mode === "approve" && prior !== undefined) return { why: "approved-already", detail: `a ${kind} is already approved at ${prior} — a later change is an amendment: kiln ${kind} amend` };
   if (mode === "amend" && prior === undefined) return { why: "none-yet", detail: `no ${kind} has been approved yet — approve the first one with: kiln ${kind} approve` };

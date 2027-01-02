@@ -7,7 +7,7 @@ nav_order: 4
 tags: [everybody]
 minutes: 7
 before: The pages in the browser
-status: draft
+status: stable
 ---
 
 # The bench and the Feed

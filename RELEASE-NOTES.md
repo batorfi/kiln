@@ -25,6 +25,7 @@ The first version of KILN that others can install. It is for Macs with Apple sil
 - `kiln demo` shows a finished feature, from the first gate to the last
 - Before a feature begins KILN says when the OpenRouter account does not cover it
 - A feature begins with what your knowledge base says about it: KILN gives up to four fitting pages to the agent that gathers what is known
+- The constitution, the experience charter and the design system are approved only by somebody with the role Decider
 - Five short documents for the first days
 
 ### Checked

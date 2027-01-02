@@ -201,6 +201,9 @@ test("constitution: every principle must cite; a placeholder approved at init is
     assert.equal(await w.silent(() => framingCommand("constitution", "amend", ["--file", uncited, ...w.common])), 1);
     assert.equal(await w.silent(() => framingCommand("constitution", "approve", ["--file", w.file("c.md", CONSTITUTION), ...w.common])), 1, "already approved at 1.0.0: that is an amendment");
     assert.equal(await w.silent(() => framingCommand("constitution", "amend", ["--file", w.file("c.md", CONSTITUTION), ...w.common])), 0, "constitution amendments are versioned, not time-gated");
+    writeRoster(w.configDir, [{ person: "zsolt", roles: ["Operator"] }, { person: "anna", roles: ["Decider"] }]);
+    assert.equal(await w.silent(() => framingCommand("constitution", "amend", ["--file", w.file("c.md", `${CONSTITUTION}\n### Principle 9\nNobody asked.\n*Cited from:* zsolt\n`), ...w.common])), 1, "only a Decider changes the constitution");
+    assert.doesNotMatch(readFileSync(join(w.worktree, ".specify", "memory", "constitution.md"), "utf8"), /Nobody asked/, "what was refused is not in the file either");
     assert.deepEqual((await w.events("constitution.approved")).map((e) => (e.data as { version: string }).version), ["1.0.0", "1.1.0"]);
     assert.ok(existsSync(join(w.worktree, ".specify", "memory", "constitution.md")));
   } finally {

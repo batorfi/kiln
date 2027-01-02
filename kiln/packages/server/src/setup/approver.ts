@@ -1,6 +1,6 @@
 // `server/src/setup/approver.ts` (r29, research.md R5, spec FR-007/FR-008 as clarified 2026-12-22): the
 // experience charter and the design system may be approved or amended only by a person holding the workshop's
-// own `decider` role (the constitution's "Experience Charter" section: "the named experience owner, or a
+// own `decider` role, and since r70 the constitution too (the constitution's "Experience Charter" section: "the named experience owner, or a
 // Decider"). This is the SAME check `durable/src/gate/move.ts` makes on every gate move (`roleFor(...,
 // "Decider")` over `rosterEntries`), made tolerant of the two spellings a workshop actually carries:
 // `createKilnHome` writes the lowercase role `"decider"` and the owner's bare name, while a person acts as

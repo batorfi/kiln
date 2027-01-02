@@ -7,7 +7,7 @@ nav_order: 5
 tags: [lead, engineer]
 minutes: 7
 before: The record
-status: draft
+status: stable
 ---
 
 # Insights and health

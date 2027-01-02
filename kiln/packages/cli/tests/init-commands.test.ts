@@ -143,7 +143,7 @@ test("US4/T040 (FR-050/051, SC-007): once a scan has already run for this factor
   }
 });
 
-test("r29 (FR-007/FR-008, T020): --charter-approve true and --design-system-approve true are REFUSED for an owner who no longer holds the Decider role — neither event is committed, the refusal is recorded in setup.yaml", async (t) => {
+test("r29 (FR-007/FR-008, T020), r70: --constitution-approve, --charter-approve and --design-system-approve true are REFUSED for an owner who no longer holds the Decider role — no event is committed, the refusal is recorded in setup.yaml", async (t) => {
   const skip = skipOption(await probeLiveModel()).skip;
   if (skip) {
     t.skip(skip);
@@ -165,7 +165,7 @@ test("r29 (FR-007/FR-008, T020): --charter-approve true and --design-system-appr
     const state = readFileSync(join(w.dir, "setup.yaml"), "utf8");
     assert.match(state, /charter:[\s\S]*approved: false[\s\S]*refused:[^\n]*Decider/);
     assert.match(state, /designSystem:[\s\S]*approved: false[\s\S]*refused:[^\n]*Decider/);
-    assert.match(state, /constitution:[\s\S]*approved: true/, "the constitution is not role-guarded");
+    assert.match(state, /constitution:\s+origin: \w+\s+approved: false\s+refused:[^\n]*Decider/); assert.doesNotMatch(state, /approved: true/);
   } finally {
     w.cleanup();
     rmSync(repo, { recursive: true, force: true });

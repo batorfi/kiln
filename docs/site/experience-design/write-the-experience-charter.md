@@ -54,7 +54,7 @@ From this line alone it follows that the letters have to be large and that nothi
 
 If a feature names a step of a journey in its title or its sentence, such as "Book a table (J1.1, J1.2)", KILN counts it. At the Roadmap gate you then see which steps are covered by a feature and which are not. J1.3 without a feature means that guests can book and never learn whether it worked.
 
-This needs the numbers. Each journey stands on a line of its own that begins with `- J1`, and its steps are called `J1.1`, `J1.2` and so on. **Without numbers KILN counts nothing,** and says nothing about journeys. Look for them in a draft by the planner, and add them if they are missing.
+This needs the numbers. Each journey stands on a line of its own that begins with `- J1`, and its steps are called `J1.1`, `J1.2` and so on. **Without numbers KILN counts nothing,** and says nothing about journeys. The planner is asked to write them like this. Look whether its draft has them, and add them if they are missing. Into the sentences of the roadmap you write them yourself.
 
 It is an aid and stops nothing.
 

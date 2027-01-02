@@ -1,10 +1,12 @@
 // r44 T031, T032 (FR-010, FR-011, FR-013, FR-023): the texts for Zed, where a person's copies are, and the instructions, whose every command is run here as Zed would run it.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gitIn } from "../../scan/tests/support/repo.ts";
+import { steadyMain } from "#record/release.ts";
 import { EditorService, KEYS, tasksFor } from "../src/editor-service.ts";
 import { agentRoom, type AgentRoom } from "./support/agent-room.ts";
 import { playedZed } from "./support/editor.ts";
@@ -43,3 +45,10 @@ test("the door answers for the page, and takes nothing it does not know; the ter
   });
   const [t, c, set, no] = await Promise.all([kiln(["editor", "text", ...dirs(r)]), kiln(["editor", "copy", ...dirs(r)]), kiln(["editor", "copy", "billing", r.repo, ...dirs(r)]), kiln(["editor", "copy", "billing", ...dirs(r)])]); assert.match(t.stdout, /zed: open tasks[\s\S]*KILN: ask about this place[\s\S]*alt-q/); assert.match(c.stdout, /^billing: .*shop$/m); assert.equal(set.code, 0, set.stderr); assert.equal(no.code, 2);
 }));
+test("the texts to copy name the version in use and no number, so they hold after an update; from source they name the folder", () => {
+  const root = mkdtempSync(join(tmpdir(), "kiln-steady-")), main = "kiln/packages/cli/src/main.ts"; try {
+    for (const v of ["0.1.1", "0.1.2"]) { mkdirSync(join(root, v)); writeFileSync(join(root, v, "release.json"), "{}"); } symlinkSync("0.1.1", join(root, "current")); const before = steadyMain(join(root, "0.1.1")); assert.equal(before, join(root, "current", main));
+    rmSync(join(root, "current")); symlinkSync("0.1.2", join(root, "current")); assert.equal(steadyMain(join(root, "0.1.2")), before); assert.equal(steadyMain(join(root, "0.1.1/")), before, "also when the older one still runs");
+    const source = join(root, "source"); mkdirSync(source); assert.equal(steadyMain(source), join(source, main)); assert.equal(steadyMain(), MAIN);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
