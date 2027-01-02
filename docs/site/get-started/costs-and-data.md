@@ -28,7 +28,7 @@ KILN is free, and there is no account for it. Models that run elsewhere cost mon
 | The code itself | $0.19 |
 | Questions about the specification | $0.18 |
 
-Most of the money goes into thinking before the code and checking after it, because strong models do that. A larger feature, a larger project and every document you send back cost more. This is one measurement and no promise.
+Each line is rounded. Most of the money goes into thinking before the code and checking after it, because strong models do that. A larger feature, a larger project and every document you send back cost more. This is one measurement and no promise.
 
 ### Three limits
 

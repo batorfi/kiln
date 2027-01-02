@@ -155,7 +155,7 @@ kiln factory spec-kit --to-main [--yes]
 <span class="k-mark yours">yours</span> The factory `<factory>` works with the profile: which models it may use, and where they run.
 
 ```text
-kiln factory set-profile <factory> local-only|remote-capable --store <dir> [--config-dir <dir>]
+kiln factory set-profile <factory> local-only|hybrid|remote-first --store <dir> [--config-dir <dir>]
 ```
 
 Where its models may run.

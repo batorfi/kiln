@@ -30,7 +30,7 @@ Twelve gates in their order. [The twelve gates](../how-the-pipeline-works/the-tw
 | **Documentation** | `8-docs` | approve, revise, reject | if you hand it over |
 | **Merge** | `9-pr` | approve, reject | only if you say so for this gate |
 
-Commands and the record use the short name.
+Commands and the record use the short name. You can hand over gates once you have approved the Specification, see [Gates and decisions](../the-key-concepts/gates-and-decisions.md#when-you-dont-want-to-decide-everything). At the two reviews there is no reject: go on to Verification, and reject there.
 
 ## What each decision does
 
@@ -40,7 +40,7 @@ Commands and the record use the short name.
 | **Revise** | The document goes back to its writer with your comments. At the two reviews the worker gets them |
 | **Reject** | The feature goes back to an earlier gate that you choose. At the Roadmap gate nothing begins. From Concept and from Merge it can also go back to the roadmap |
 | **Restart** | The code is built again from the safe point |
-| **Split** | The feature is too large, and becomes several |
+| **Split** | The feature is too large. A part of it becomes a feature of its own |
 
 Everything but approve needs a few words from you, because somebody has to work with them.
 

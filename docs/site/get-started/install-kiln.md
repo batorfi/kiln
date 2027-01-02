@@ -17,7 +17,7 @@ You install KILN with one line in the terminal. It needs no password, and you ca
 
 | | Why | How to get it |
 |---|---|---|
-| A Mac with Apple silicon | KILN has not been tried on anything else | |
+| A Mac with Apple silicon | KILN has not been tried on anything else, neither Linux nor Windows | |
 | Node 22.19 or newer | KILN runs on it | [nodejs.org](https://nodejs.org) |
 | git | Your project and KILN's own files are kept in it | `xcode-select --install` |
 | [Spec Kit](https://github.com/github/spec-kit) | KILN writes its specifications with it | `uv tool install specify-cli` |

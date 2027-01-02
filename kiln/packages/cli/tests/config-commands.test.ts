@@ -209,6 +209,7 @@ test("kiln factory set-profile writes factories/<name>.yaml, commits config.chan
       assert.equal(committed.length, 1);
       assert.equal(committed[0].actor, "human@test");
 
+      const said = await kiln(["factory", "set-profile", "--help"], {}, 15_000); for (const p of ["local-only", "hybrid", "remote-first"]) assert.match(said.stdout, new RegExp(p)); assert.doesNotMatch(said.stdout, /remote-capable/);
       const bad = await kiln(["factory", "set-profile", "billing", "not-a-real-profile", "--store", store, "--config-dir", configDir, "--by", "human@test"], {}, 15_000);
       assert.equal(bad.code, 1);
       assert.match(bad.stdout, /factory-profile-invalid/);

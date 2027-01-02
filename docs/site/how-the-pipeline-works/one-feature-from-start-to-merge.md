@@ -52,7 +52,7 @@ The last line is worth a second look. Nearly all the money went into documents, 
 
 ## When KILN is stopped
 
-You can end KILN at any moment, and your Mac may crash. Every step is saved before the next one begins. When KILN starts again, it goes on where it was. At most, the step that was running is done once more.
+You can end KILN at any moment, and your Mac may crash. Every step is saved before the next one begins. When KILN starts again, it goes on where it was. At most one request to a model, or one use of a tool, is done once more.
 
 ## See it for your own feature
 

@@ -126,7 +126,17 @@ With `local-only` there can be no `egress` and no `tier_overrides`. What looks l
 
 ## Limits for the whole workshop
 
-`policies/egress.yaml` has `rules` and `web` like a factory. What is forbidden here, no factory can allow. `policies/budgets.yaml` has `factory_usd`, and no factory can set a higher one.
+`policies/egress.yaml` has `rules` and `web` like a factory. What is forbidden here, no factory can allow. For example, so that changes to code and everything else from your projects never go to a model elsewhere:
+
+```yaml
+rules:
+  - { category: diff, locality: remote, allow: false }
+  - { category: source, locality: remote, allow: false }
+```
+
+A judge that runs elsewhere can then not read the code either. Choose one on your machine.
+
+`policies/budgets.yaml` has `factory_usd`, and no factory can set a higher one.
 
 `policies/research.yaml`:
 

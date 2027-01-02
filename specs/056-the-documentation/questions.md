@@ -14,3 +14,14 @@ Asked of a person with the website, and of an assistant once without and once wi
 | 8 | In which file do I forbid all my factories to send code changes to models elsewhere? | `policies/egress.yaml` of the workshop | `look-it-up/the-settings.md` |
 | 9 | Can I add a gate of my own, such as a threat model, to my features today? | It can be written down and checked, but features take the standard route and no agent works at it yet | `how-the-pipeline-works/make-the-pipeline-yours.md` |
 | 10 | Has KILN been tried on Linux? | No. Only on Macs with Apple silicon | `get-started/install-kiln.md` |
+
+## Tried on 2027-01-02 (SC-003)
+
+Two assistants of the same kind (Claude), each fresh and with the same ten questions.
+
+| | Right | Page named |
+|---|---|---|
+| Without the bundle, without any tool | 0 known. Ten times "I don't know", each with a guess that was marked | |
+| With the bundle and the two sentences of the page "For your AI assistant" | 10 of 10 | 10 of 10 |
+
+The second one opened 22 files. It also named what did not agree: the help of `kiln factory set-profile` gave a value that the command refuses, researchers stood under two strengths, and three pages said too little. All of it was put right.

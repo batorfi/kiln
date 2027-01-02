@@ -23,7 +23,7 @@ You don't choose a model for each of more than twenty agents. Each agent asks fo
 | Strength | Who uses it | Why |
 |---|---|---|
 | **Strongest** | All judges, and the writer of the specification | Whatever they miss, everybody after them misses too |
-| **Standard** | Most writers, researchers and the keeper | Good text and good structure, often |
+| **Standard** | Most writers, the planner and the keeper | Good text and good structure, often |
 | **Cheap** | The worker who writes code, and small helpers | They work a lot, and others check them |
 
 The setup asks only for two models: one that judges and one that works. If you have no cheap one, the standard one does its jobs, and one single model can do everything. But then it judges its own work, and KILN tells you so. You can change an agent's strength at any time, except for judges. They always use the strongest.

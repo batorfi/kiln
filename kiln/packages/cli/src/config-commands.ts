@@ -10,7 +10,7 @@ import { GATE_USAGE } from "./gate-usage.ts";
 import { flags, need } from "./cli-flags.ts";
 import { applyHere, changeSettings } from "./policy-service.ts";
 
-const PROFILE_USAGE = "usage: kiln factory set-profile <factory> local-only|remote-capable --store <dir> [--config-dir <dir>]     where its models may run";
+const PROFILE_USAGE = "usage: kiln factory set-profile <factory> local-only|hybrid|remote-first --store <dir> [--config-dir <dir>]     where its models may run";
 const usage = (why: string): number => {
   console.error(`${why}\n${GATE_USAGE}`);
   return 2;
