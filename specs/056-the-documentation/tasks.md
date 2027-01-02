@@ -33,8 +33,8 @@ Tests come first and must fail first. Nothing is pushed before a yes. **[P]**: c
 
 ## Phase 5: The story (part D, US3)
 
-- [ ] T016 [US3] `kiln/release/screens.ts`: the story's workshop with played models, and its pictures (FR-011, FR-015).
-- [ ] T017 [US3] Part 6, nine pages (FR-014).
+- [x] T016 [US3] `kiln/release/screens.ts`: the story's workshop with played models, and its pictures (FR-011, FR-015).
+- [x] T017 [US3] Part 6, nine pages (FR-014).
 - [ ] T018 The person reads the story.
 
 ## Phase 6: Every day, editors, services, teams (part E, US2)

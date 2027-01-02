@@ -5,31 +5,49 @@ import { join } from "node:path";
 import { DEMO_FACTORY } from "#server/door/demo.ts";
 import { programAt } from "./tests/support/installed.ts";
 import { withChrome, type Page } from "../packages/cli/tests/support/chrome.ts";
-import { room, setUp, waitsAt, walk, type Room } from "./walk.ts";
+import { BOOK, STAFF, type Play } from "./story/booking.ts";
+import { room, setUp, walk, type Room } from "./walk.ts";
 
 const ROOT = join(import.meta.dirname, "../.."), OUT = join(ROOT, "docs/site/pictures");
 class Here extends Error {}
-/** Plays the story until `gate` waits for the first time, and stops there: the factory stays at work. */
-export async function until(r: Room, gate: string): Promise<void> { await walk(r, (at) => { if (at === gate) throw new Here(gate); }).catch((e: unknown) => { if (!(e instanceof Here)) throw e; }); }
+/** Plays until `gate` waits for the `nth` time, and stops there: the factory stays at work. */
+export async function until(r: Room, gate: string, nth = 1, play?: Play): Promise<void> { let n = 0; await walk(r, (at) => { if (at === gate && ++n === nth) throw new Here(gate); }, play).catch((e: unknown) => { if (!(e instanceof Here)) throw e; }); }
 /** One page, as it is in a window of this size. */
 export async function photo(p: Page, file: string, o: { width: number; height: number; dark: boolean }): Promise<void> {
   await p.look(o.width, o.dark); await p.send("Emulation.setDeviceMetricsOverride", { width: o.width, height: o.height, deviceScaleFactor: 2, mobile: false });
   const r = await p.send("Page.captureScreenshot", { format: "png" }); writeFileSync(file, Buffer.from(r.data as string, "base64"));
 }
-export async function screens(out: string, pages: readonly { name: string; page: string; gate?: true; ready: string; /** Also in the colours for the dark: for a page that can choose between two pictures. */ dark?: true }[], said: (line: string) => void = () => {}): Promise<void> {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "k70-screens-"))); mkdirSync(out, { recursive: true }); mkdirSync(join(dir, "room"));
-  const program = await programAt(join(dir, "program"), "0.1.1", { writable: true }), r = await room(join(dir, "room"), [process.execPath, "--disable-warning=ExperimentalWarning", join(program, "kiln/packages/cli/src/main.ts")], join(ROOT, "kiln.config/agents"));
+/** One picture: the page, what shows that it is there, and what a person has done on it (`first`, code for the page). */
+export interface Shot { name: string; page: string; /** The gate that waits stands in the address. */ gate?: true; ready: string; first?: string; /** Also in the colours for the dark: for a page that can choose between two pictures. */ dark?: true; height?: number }
+/** A story that is played up to a gate, and what is photographed there. */
+export interface Scene { play?: Play; gate: string; nth?: number; shots: readonly Shot[] }
+/** Each scene has a room of its own, so they are played side by side. */
+export async function screens(out: string, scenes: readonly Scene[], said: (line: string) => void = () => {}): Promise<void> {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "k70-screens-"))); mkdirSync(out, { recursive: true });
   try {
-    await setUp(r); await r.owner(); await until(r, "3-spec"); said("the Specification gate waits");
-    const at = JSON.parse(readFileSync(join(r.home, "kiln", DEMO_FACTORY, "front-door.json"), "utf8")) as { port: number; secret: string };
-    const gate = await waitsAt(r, "3-spec", new Set());
-    for (const x of pages) await withChrome(`http://127.0.0.1:${at.port}/${x.page}?secret=${at.secret}${x.gate ? `#/${encodeURIComponent(gate)}` : ""}`, async (p) => {
-      await p.until(x.ready); await new Promise((y) => setTimeout(y, 600));
-      for (const dark of x.dark ? [false, true] : [false]) await photo(p, join(out, `${x.name}${dark ? "-dark" : ""}.png`), { width: 1440, height: 900, dark }); said(x.name);
-    });
-  } finally { await r.close(); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+    const program = await programAt(join(dir, "program"), "0.1.1", { writable: true });
+    const ended = await Promise.allSettled(scenes.map(async (s, i) => {
+      const at = join(dir, `room${i}`); mkdirSync(at); const r = await room(at, [process.execPath, "--disable-warning=ExperimentalWarning", join(program, "kiln/packages/cli/src/main.ts")], join(ROOT, "kiln.config/agents"), s.play ? { play: s.play } : {});
+      try {
+        await setUp(r, s.play); await r.owner(); await until(r, s.gate, s.nth, s.play); said(`${s.play?.feature ?? "the demo"}: ${s.gate} waits`);
+        const door = JSON.parse(readFileSync(join(r.home, "kiln", DEMO_FACTORY, "front-door.json"), "utf8")) as { port: number; secret: string }, gate = s.shots.some((x) => x.gate) ? (JSON.parse(await r.must("now", "--json")) as { factories: { features: { gate: { gateId: string } | null }[] }[] }).factories[0]!.features[0]!.gate!.gateId : "";
+        for (const x of s.shots) await withChrome(`http://127.0.0.1:${door.port}/${x.page}?secret=${door.secret}${x.gate ? `#/${encodeURIComponent(gate)}` : ""}`, async (p) => {
+          await p.until(x.ready); if (x.first) await p.run(x.first); await new Promise((y) => setTimeout(y, 600));
+          for (const dark of x.dark ? [false, true] : [false]) await photo(p, join(out, `${x.name}${dark ? "-dark" : ""}.png`), { width: 1440, height: x.height ?? 900, dark }); said(x.name);
+        });
+      } finally { await r.close(); }
+    }));
+    const failed = ended.flatMap((e) => (e.status === "rejected" ? [e.reason as Error] : [])); if (failed.length) throw new AggregateError(failed, failed.map((e) => e.message).join("\n"));
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 }
-if (import.meta.main) await screens(process.argv[2] ?? OUT, [
-  { name: "screen-factory", page: "f/tea-shop/", ready: "document.querySelector('main h1')", dark: true },
-  { name: "screen-specification", page: "f/tea-shop/gate", gate: true, ready: "document.querySelector('main h1') && /Specification/.test(document.querySelector('main').innerText)" },
-], (l) => console.log(l));
+const H1 = "document.querySelector('main h1')", says = (w: string): string => `${H1} && /${w}/.test(document.querySelector('main').innerText)`;
+/** Scrolls until the first smallest piece of the page with these words stands `above` points below the upper edge. */
+const to = (w: string, above: number): string => `const e = [...document.querySelectorAll('main *')].filter((x) => x.children.length === 0 && x.getClientRects().length && /${w}/.test(x.textContent))[0]; if (!e) throw new Error('nothing says ${w}'); scrollTo(0, scrollY + e.getBoundingClientRect().top - ${above});`;
+export const SCENES: readonly Scene[] = [
+  { gate: "3-spec", shots: [{ name: "screen-factory", page: "f/tea-shop/", ready: H1, dark: true }, { name: "screen-specification", page: "f/tea-shop/gate", gate: true, ready: says("Specification") }] },
+  { play: BOOK, gate: "gate0", shots: [{ name: "screen-roadmap", page: "f/tea-shop/roadmap", ready: says("Reminders") }] },
+  { play: BOOK, gate: "2-architecture", shots: [{ name: "screen-architecture", page: "f/tea-shop/gate", gate: true, ready: says("Architecture"), first: to("Between looking and saving", 330) }] },
+  { play: BOOK, gate: "3-spec", nth: 2, shots: [{ name: "screen-second-round", page: "f/tea-shop/gate", gate: true, ready: says("Name the holiday"), first: to("Name the holiday", 380) }] },
+  { play: STAFF, gate: "2a-experience", shots: [{ name: "screen-experience", page: "f/tea-shop/gate", gate: true, ready: says("On a phone"), first: to("On a phone", 190) }] },
+];
+if (import.meta.main) { const only = process.argv[3]; await screens(process.argv[2] ?? OUT, only ? SCENES.filter((s) => s.shots.some((x) => x.name.includes(only))) : SCENES, (l) => console.log(l)); }

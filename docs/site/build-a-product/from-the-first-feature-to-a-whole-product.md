@@ -64,4 +64,4 @@ KILN ends at the merge. How your product gets to its users is your matter, and y
 
 If you no longer want to use KILN, you lose nothing of your product. The code, the documents and the tests are in your repository. The knowledge base is a folder with text files. What ends is the factory, and not what it built.
 
-**Careful:** this page is advice from our own work on KILN, which is built in the same way. Nobody has yet used KILN for months on a product of their own. If you do, tell us where we are wrong.
+> **Careful:** this page is advice from our own work on KILN, which is built in the same way. Nobody has yet used KILN for months on a product of their own. If you do, tell us where we are wrong.

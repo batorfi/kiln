@@ -36,7 +36,7 @@ This has two reasons. A model that runs its own tests can also say that they pas
 
 If your project has to fetch packages, you allow one separate command for that. It runs before the model has written anything, and it is the only one that may use the network. If your tests start a small server on your own machine, you can allow that too.
 
-**Careful:** the closed space rests on what macOS offers. It is a strong fence and not a prison. If you build something really delicate, use a machine on which there is nothing to lose.
+> **Careful:** the closed space rests on what macOS offers. It is a strong fence and not a prison. If you build something really delicate, use a machine on which there is nothing to lose.
 
 ## Commits
 

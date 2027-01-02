@@ -31,7 +31,7 @@ A knowledge base is a set of short pages that say what is true about your projec
 
 ## What is in it
 
-**Invented example:** a page from the tea shop of Mara and Ben.
+> **Invented example:** a page from the tea shop of Mara and Ben.
 
 ```markdown
 ---

@@ -79,4 +79,4 @@ If two or three features went well, take a part that you know less. If they didn
 
 You don't have to build everything with KILN. Many changes in an old product are small, and an assistant is the better tool for them.
 
-**Careful:** we have measured one small feature in a small project. How KILN does in a codebase with a million lines, we don't know yet.
+> **Careful:** we have measured one small feature in a small project. How KILN does in a codebase with a million lines, we don't know yet.

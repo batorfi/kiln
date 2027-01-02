@@ -10,5 +10,5 @@ For whoever writes or changes a page. The first page, `understand/what-is-an-ai-
 - **Invented examples** say that they are invented. The people are Mara and Ben and their tea shop.
 - **Commands** exist and run as they stand. The test tries them.
 - **Pictures** are told in words. A diagram comes from `kiln/release/draw.ts`.
-- **Two callouts have a colour of their own.** They begin with "**Invented" or "**Careful".
+- **Callouts are quotations.** They begin with "> **Invented" or "> **Careful", which have a colour of their own, or in the story with "> **What this shows". The test finds one without the ">".
 - A page takes at most ten minutes. If it gets longer, it is two pages.

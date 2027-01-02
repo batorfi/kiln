@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { parse } from "yaml";
 import { DRAWINGS, draw } from "../../../release/draw.ts";
+import { BOOK } from "../../../release/story/booking.ts";
 import { COMMANDS } from "../src/command-list.ts";
 import { notKnown } from "../src/help.ts";
 import { usageOf } from "../src/usage-lines.ts";
@@ -29,6 +30,7 @@ function wrong({ at, text }: Page, titles: string[]): string[] {
   for (const [, picture, to] of plain.matchAll(/(!?)\[(?:[^\]]*)\]\(([^)\s]+)\)/g)) { if (/^https:/.test(to!)) continue; if (/^http:/.test(to!)) { out.push(`${to} is not protected`); continue; } const [file, part] = to!.split("#"), there = file ? join(SITE, dirname(at), file) : join(SITE, at), rel = relative(SITE, there); if (!picture && TO_COME.some((t) => rel.startsWith(t))) continue;
     if (!existsSync(there)) out.push(`${to} leads nowhere`); else if (part && ![...readFileSync(there, "utf8").matchAll(/^#+ (.+)$/gm)].some((h) => nameOf(h[1]!) === part)) out.push(`${to}: the page has no such part`); }
   for (const [, alt] of plain.matchAll(/!\[([^\]]*)\]/g)) if (alt!.length < 40) out.push("a picture is not told in words");
+  if (/^\*\*(Careful|Invented|What this shows)/m.test(body)) out.push("a callout is no quotation, so it has no colour");
   const lines = [...[...body.matchAll(/```sh\n([\s\S]*?)```/g)].flatMap((x) => x[1]!.trim().split("\n")), ...[...plain.matchAll(/`(kiln [^`\n]+)`/g)].map((x) => x[1]!)].filter((l) => l.startsWith("kiln "));
   for (const l of lines) { const [, ...a] = words(l); if (l === "kiln --version") continue; const usage = notKnown(a) === null ? usageOf(a.filter((x) => !x.startsWith("-"))) : null; if (!usage) { out.push(`there is no "${l}"`); continue; } for (const o of a.filter((x) => x.startsWith("--"))) if (!usage.includes(o)) out.push(`"${l}": there is no ${o}`); }
   const used = new Set([...plain.replace(/^\[\^[^\]]+\]:.*$/gm, "").matchAll(/\[\^([\w-]+)\]/g)].map((x) => x[1]!)), told = new Set([...body.matchAll(/^\[\^([\w-]+)\]:/gm)].map((x) => x[1]!)), named = new Map(((f.sources ?? []) as { id: string; resource: string }[]).map((s) => [s.id, s.resource]));
@@ -37,7 +39,7 @@ function wrong({ at, text }: Page, titles: string[]): string[] {
 }
 const pages = files(SITE).map((p) => ({ at: relative(SITE, p), text: readFileSync(p, "utf8") })), titles = pages.map((p) => String((parse(/^---\n([\s\S]*?)\n---/.exec(p.text)![1]!) as { title: string }).title));
 
-test("nothing is wrong with any page", () => { assert.ok(pages.length >= 46); assert.deepEqual(pages.flatMap((p) => wrong(p, titles).map((w) => `${p.at}: ${w}`)), []); assert.equal(new Set(titles).size, titles.length, "no two pages have one title"); });
+test("nothing is wrong with any page", () => { assert.ok(pages.length >= 56); assert.deepEqual(pages.flatMap((p) => wrong(p, titles).map((w) => `${p.at}: ${w}`)), []); assert.equal(new Set(titles).size, titles.length, "no two pages have one title"); });
 test("each part has a first page beside its folder, and its pages stand in an order without a gap", () => {
   for (const d of readdirSync(SITE, { withFileTypes: true }).filter((e) => e.isDirectory() && !/^_|^assets$|^pictures$/.test(e.name))) { const at = join(SITE, d.name); assert.ok(existsSync(`${at}.md`), d.name); const order = readdirSync(at).filter((f) => f.endsWith(".md")).map((f) => (parse(/^---\n([\s\S]*?)\n---/.exec(readFileSync(join(at, f), "utf8"))![1]!) as { nav_order: number }).nav_order).sort((a, b) => a - b); assert.deepEqual(order, order.map((_, i) => i + 1), d.name); }
 });
@@ -51,6 +53,12 @@ test("the diagrams in the folder are those that the script draws, each is used, 
 test("each photo of KILN is on a page, and each picture that a page names in HTML is there and told in words", () => {
   const all = pages.map((p) => p.text).join("\n"); for (const f of readdirSync(join(SITE, "pictures")).filter((n) => n.endsWith(".png"))) assert.ok(all.includes(`pictures/${f}`), `${f} is on no page`);
   for (const [, at] of all.matchAll(/(?:src|srcset)="(pictures\/[^"]+)"/g)) assert.ok(existsSync(join(SITE, at!)), at); for (const [img] of all.matchAll(/<img [^>]+>/g)) assert.ok((/alt="([^"]*)"/.exec(img)?.[1] ?? "").length >= 40, img);
+});
+test("the story quotes what its screens show: the same words of a requirement, before and after the comment, and the same four features", () => {
+  const at = (n: string): string => pages.find((p) => p.at === `the-example/${n}.md`)!.text, heard = (role: string, round: number): string => JSON.stringify(BOOK.script({ role, before: 0, tools: [], brief: `it is the gate Specification, round ${round}. The documents of the feature are in specs/001-book-a-table. ` }));
+  const book = at("book-a-table"), said = (r: number, id: string): string => new RegExp(`\\*\\*${id}\\*\\*: ([^\\\\]+)`).exec(heard("spec-writer", r))![1]!; assert.ok(book.includes(`**FR-003** ${said(1, "FR-003")}`)); assert.ok(book.includes(`**FR-004** ${said(2, "FR-004")}`)); assert.ok(pages.find((p) => p.at === "the-key-concepts/the-documents-of-a-feature.md")!.text.includes(`**FR-003** ${said(2, "FR-003")}`));
+  for (const [part, text] of BOOK.decisions.flatMap((d) => d.comments ?? [])) assert.ok(book.includes(`kiln gate comment ${part} "${text}"`)); const planned = (JSON.parse((BOOK.script({ role: "planner", before: 0, tools: [], brief: "" })[0] as { say: string }).say) as { features: { title: string }[] }).features.map((f) => f.title); let last = -1; for (const t of planned) { const i = at("the-roadmap").indexOf(`| ${t} |`); assert.ok(i > last, t); last = i; }
+  for (const p of pages.filter((x) => x.at.startsWith("the-example"))) assert.match(p.text, /\*\*Invented\.\*\*/, p.at);
 });
 test("the played shop refuses KILN from its source folder, which would use the settings of this repository", async () => {
   const { room } = await import("../../../release/walk.ts"); await assert.rejects(room("/nowhere", [process.execPath, join(REPO, "kiln/packages/cli/src/main.ts")], "/nowhere"), /uses the settings of this repository/);

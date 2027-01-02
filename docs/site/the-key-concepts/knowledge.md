@@ -27,7 +27,7 @@ With agents this gets worse, because they write code that nobody had in their he
 - **The agent that begins each feature.** Before the Concept it gathers what is known, and KILN gives it up to four pages that fit.
 - **Your other assistants**, such as Claude Code or the agent in Zed, if you allow it.
 
-**Careful:** the later agents don't get these pages themselves. They get `known.md`, in which the first one wrote down what matters. So read it at the Concept. If something is missing there, say so in a comment. If it holds for every feature, write it into the constitution.
+> **Careful:** the later agents don't get these pages themselves. They get `known.md`, in which the first one wrote down what matters. So read it at the Concept. If something is missing there, say so in a comment. If it holds for every feature, write it into the constitution.
 
 ## Where the pages come from
 

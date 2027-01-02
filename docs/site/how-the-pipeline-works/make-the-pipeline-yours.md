@@ -78,7 +78,7 @@ KILN reads both and shows the route, or says what is wrong with it:
 
 `kiln flow list --flow <name>`
 
-**Careful:** this is as far as it goes today. A feature that you begin at the Roadmap gate always takes the standard route, and KILN has no agent that would work at a gate of yours.
+> **Careful:** this is as far as it goes today. A feature that you begin at the Roadmap gate always takes the standard route, and KILN has no agent that would work at a gate of yours.
 
 Until then there are two ways that work. Put the question into the constitution, so that the architecture designer and its critic have to answer it. Or ask it yourself at the Architecture gate, as a comment.
 

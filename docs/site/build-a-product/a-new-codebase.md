@@ -69,4 +69,4 @@ From now on each feature goes through the twelve gates. Two rules help at the be
 
 This is more reading and deciding than you may like on the first day. In return the agents have something to stand on, and so do you. If you want to try an idea over a weekend, take an assistant, or a spike. Come back when the idea is worth keeping.
 
-**Careful:** the steps of this page are tested with an invented shop and played models. We have not yet built a whole new product with real models from the first line on.
+> **Careful:** the steps of this page are tested with an invented shop and played models. We have not yet built a whole new product with real models from the first line on.

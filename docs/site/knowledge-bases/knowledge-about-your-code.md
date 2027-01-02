@@ -43,7 +43,7 @@ After each gate that you decide, KILN writes down what was decided and what came
 
 The story is the most honest of these. No model tells it. KILN puts it together from your decisions, in their order, with what you wrote at each gate. The rounds that you sent back are in it too.
 
-**Invented example**, from the story of "Book a table":
+> **Invented example**, from the story of "Book a table":
 
 > Round 1 of the Architecture was sent back by Mara: "A calendar service is too much. Ben has a list." In round 2 the holidays come from a file.
 
