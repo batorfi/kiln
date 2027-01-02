@@ -96,7 +96,7 @@ test("no source file anywhere listens or connects with a port or host — except
   const allowlist = JSON.parse(readFileSync(join(kilnDir, "checks", "network-allowlist.json"), "utf8")) as { entries: Array<{ path: string; loopbackOnly?: boolean; egress?: string }> };
   // r34: the one file that may read the public web, by policy. It listens nowhere, and has its own proof (packages/bench/tests/web.test.ts).
   const byPolicy = allowlist.entries.filter((e) => e.egress === "policy").map((e) => e.path);
-  assert.deepEqual(byPolicy, ["packages/bench/src/web.ts"]);
+  assert.deepEqual([...byPolicy].sort(), ["packages/bench/src/web.ts", "packages/cli/src/releases.ts", "packages/cli/src/update.ts", "packages/workers/src/credit.ts"]); // r32: GitHub when a person asks for a version or the demo, and what is left at OpenRouter; each has a test of its own, named in the list
   const allowedFetch = new Set(allowlist.entries.filter((e) => e.loopbackOnly).map((e) => e.path));
   const files: string[] = [];
   const walk = (d: string): void => {

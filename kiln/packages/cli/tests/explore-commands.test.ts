@@ -51,7 +51,7 @@ test("the status names the pages whose code has changed since they were written"
 test("commands for gates, features and roadmaps refuse a space with the contract's sentence", () => withWorld(SHOP, async (w) => {
   await explore(w, "open", w.repo);
   const store = join(w.home.home, "shop", "store");
-  for (const args of [["gate", "list"], ["feature", "list"], ["roadmap", "show"], ["owner"], ["scan", "status"]]) {
+  for (const args of [["gate", "list"], ["feature", "state"], ["roadmap", "rows"], ["owner"], ["scan", "status"]]) {
     const r = await kiln([...args, "--store", store]);
     assert.equal(r.code, 1, args.join(" "));
     assert.equal(r.err.trim(), "this is an explore space: it has no roadmap and no gates. To adopt the factory: kiln init --from-space shop");

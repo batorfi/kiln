@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { CHECK_NAMES, runChecks } from "#checks/index.ts";
 import { checkConfig } from "#checks/config.ts";
 import { askedBy } from "./acting.ts";
+import { helpFor, helpText, notKnown } from "./help.ts";
 import { startAgain } from "./start-again.ts";
 import { GATE_USAGE } from "./gate-usage.ts";
 import type { CheckName, CheckResult } from "#checks/index.ts";
@@ -12,7 +13,7 @@ import { isEntryPoint } from "#record/entry.ts";
 import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { release } from "#record/release.ts";
 
-const USAGE = `usage: kiln check [${CHECK_NAMES.join("|")}]… [--json]\n       kiln check config --dir <path> [--json]  (r17: check a kiln.config/-shaped tree other than the repository root's)\n${GATE_USAGE}\n       kiln confirm [--list] | <number> [--drop]  (what Claude Code prepared, and what waits for your yes)\n       kiln brief draft|approve|show  ·  kiln constitution|charter|design-system draft|approve|amend  ·  kiln decision propose|approve-list|list|decide|show  ·  kiln skeleton init|verify  (r29: a new product — run any with no arguments for its own usage)`;
+const USAGE = `usage: kiln check [${CHECK_NAMES.join("|")}]… [--json]\n       kiln check config --dir <path> [--json]  (check a kiln.config/-shaped tree other than the repository root's)\n${GATE_USAGE}\n       kiln confirm [--list] | <number> [--drop]  (what Claude Code prepared, and what waits for your yes)\n       kiln brief draft|approve|show  ·  kiln constitution|charter|design-system draft|approve|amend  ·  kiln decision propose|approve-list|list|decide|show  ·  kiln skeleton init|verify  (a new product — run any with no arguments for its own usage)`;
 
 function render(r: CheckResult): string {
   const count = r.scanned === undefined ? "" : ` — scanned ${r.scanned} files`;
@@ -26,8 +27,10 @@ function render(r: CheckResult): string {
 /** r32: these look after the program itself and do not use the workshop. */
 const NO_HOME = new Set(["uninstall", "update", "doctor", "_try", "demo", "help", "--version", "--help", undefined]);
 export async function main(argv: readonly string[]): Promise<number> {
+  const said = helpFor(argv); if (said !== null) return said; const no = notKnown(argv); if (no !== null) { console.error(no); return 2; }
   if (release().installed && !NO_HOME.has(argv[0])) { const { usedHere } = await import("./update.ts"), why = await usedHere(argv[0]); if (why !== null) { console.error(why); return 1; } }
   const agent = askedBy(); // r68: every command goes through here, so nothing that is for the person can be done by another way
+  if (argv[0] !== "check" || argv.includes("--apply")) { const { withFactoryNamed } = await import("./pick-factory.ts"), whole = withFactoryNamed(argv, agent !== null); if (typeof whole === "string") { console.error(`${whole}.`); return 2; } argv = whole; } // the checks of KILN's own source run also where none of its parts is installed
   return agent === null ? asked(argv) : import("./prepared-commands.ts").then((m) => m.asAgent(agent, argv, asked));
 }
 function asked(argv: readonly string[]): number | Promise<number> {
@@ -114,6 +117,7 @@ function run(argv: readonly string[]): number | Promise<number> {
   if (command === "doctor") return import("./doctor-commands.ts").then((m) => m.doctorCommand(rest));
   if (command === "_try") return import("./update.ts").then((m) => m.tryHere());
   if (command === "update") return import("./update-commands.ts").then((m) => m.updateCommand(rest));
+  if (command === "demo") return import("./demo.ts").then((m) => m.demoCommand(rest));
   if (command === "uninstall") return import("./update-commands.ts").then((m) => m.uninstallCommand(rest)); // r32
   if (command === "init") return import("./init-commands.ts").then((m) => m.initCommand(rest));
   // r28 (US3, FR-061): the knowledge step's own detached ingest worker — never invoked directly by a person,
@@ -128,7 +132,7 @@ function run(argv: readonly string[]): number | Promise<number> {
   if (command === "brief") return import("./brief-commands.ts").then((m) => m.briefCommand(rest[0], rest.slice(1)));
   if (command === "constitution" || command === "charter" || command === "design-system") return import("./framing-commands.ts").then((m) => m.framingCommand(command, rest[0], rest.slice(1)));
   if (command !== "check") {
-    console.error(command ? `unknown command "${command}"\n${USAGE}` : USAGE);
+    console.error(helpText());
     return 2;
   }
   const json = rest.includes("--json");

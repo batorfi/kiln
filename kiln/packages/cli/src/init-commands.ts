@@ -3,11 +3,12 @@ import { DEFAULT_CONFIG_DIR } from "#record/places.ts";
 import { mkdirSync } from "node:fs";
 import { writeSetupState } from "#record/config/read.ts";
 import type { FirstFactory } from "#server/setup/registry.ts";
-import { downloadDemoFactory } from "#server/setup/roadmap.ts";
 import { DEFAULT_HOST_STORE_PATH } from "#durable/paths.ts";
 import { ExploreError } from "#explore/clone.ts";
 import { findSpace } from "#explore/space.ts";
+import { openRouterCredit } from "#workers/credit.ts";
 import { flags } from "./cli-flags.ts";
+import { creditText } from "./credit-view.ts";
 import { giverOf, loadState, NotYet, repositoryOf, runStep, SETUP_STEPS, spacesHome, startFrom, type SetupStep } from "./setup-steps.ts";
 import { setupInBrowser } from "./setup-door.ts";
 
@@ -20,6 +21,11 @@ function usage(why: string): number {
   return 2;
 }
 
+/** r32 (FR-015): after a model at OpenRouter was set up, what the account has left there. */
+async function sayCredit(f: Record<string, string>): Promise<void> {
+  if (f["remote-provider-type"] !== "openrouter") return; const name = /^(?:env:)?([A-Za-z_][A-Za-z0-9_]*)$/.exec(f["remote-credentials"] ?? "")?.[1];
+  for (const l of creditText({ at: Date.now(), hosts: [{ host: "OpenRouter", tells: true, ...(await openRouterCredit(name === undefined ? {} : { key: name })) }] })) console.log(l);
+}
 
 export async function initCommand(args: string[]): Promise<number> {
   const noBrowser = args.includes("--no-browser");
@@ -33,15 +39,6 @@ export async function initCommand(args: string[]): Promise<number> {
   // responsible for that first creation (FR-004's own "one KILN home shown before creation").
   mkdirSync(configDir, { recursive: true });
 
-  // FR-074: a read-only demo factory, downloaded only on explicit request, available before — and
-  // independent of — the engineer's own first real decision; never part of the ordinary step walk (`kiln
-  // init --download-demo <dest>` alone, any time, including before "first_roadmap" has ever run).
-  if (f["download-demo"] !== undefined) {
-    const result = downloadDemoFactory(f["download-demo"]);
-    console.log(JSON.stringify(result));
-    return 0;
-  }
-
   if (f["from-space"] !== undefined && f.step !== undefined && f.step !== "first_factory") return usage("--from-space goes with the step first_factory");
   if (f.step !== undefined) {
     if (!(SETUP_STEPS as readonly string[]).includes(f.step)) return usage(`"${f.step}" is not one of this row's own seven setup steps`);
@@ -53,6 +50,7 @@ export async function initCommand(args: string[]): Promise<number> {
       return 1;
     }
     console.log(`done: ${f.step}`);
+    if (f.step === "models") await sayCredit(f);
     return 0;
   }
 
@@ -97,6 +95,7 @@ export async function initCommand(args: string[]): Promise<number> {
         return 1;
       }
       console.log(`done: ${name}`);
+      if (name === "models") await sayCredit(f);
     }
     state.steps.team = { status: "reachable" };
     writeSetupState(configDir, state);

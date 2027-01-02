@@ -24,7 +24,7 @@ import { NotShown, showTo, type Viewer } from "./viewer.ts";
 /** It is not allowed, with the sentence for Claude. */
 export class NotAllowed extends Error {}
 /** These tell of KILN, of this machine or of the permissions themselves. They need none. */
-const FREE = new Set(["confirm", "doctor", "check", "check config", "check model", "flow list", "mcp", "agent list", "agent show", "agent fits", "agent may-open", "agent allow", "agent change", "agent end", "agent leave", "editor text", "init", "workshop list", "workshop start", "owner", "uninstall", "update"]);
+const FREE = new Set(["confirm", "doctor", "check", "check config", "check model", "flow list", "mcp", "agent list", "agent show", "agent fits", "agent may-open", "agent allow", "agent change", "agent end", "agent leave", "editor text", "init", "workshop list", "workshop start", "owner", "uninstall", "update", "demo"]);
 export const isFree = (m: Meant): boolean => FREE.has(m.name ?? "");
 const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, "-"), WHERE = "The person can allow it in KILN under Models & policy, Other agents";
 

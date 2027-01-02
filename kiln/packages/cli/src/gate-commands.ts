@@ -71,7 +71,9 @@ import { ensureVault } from "#knowledge/vault.ts";
 import { makeWorkshopPinConsumer } from "#knowledge/workshop-pin.ts";
 import { startConfigWatch } from "./config-watch.ts";
 import { currentConfig } from "#workers/config-roster.ts";
+import { askedBy } from "./acting.ts";
 import { renderBrief } from "./brief-text.ts";
+import { creditOver } from "./credit-view.ts";
 import { inWordsOnly } from "./meet-view.ts";
 import { feedRoutes } from "./feed-routes.ts";
 import { FoundationService } from "./foundation-service.ts";
@@ -474,7 +476,8 @@ export async function gateCommand(sub: string | undefined, args: string[]): Prom
       // r20 (WEB-6, FR-027): the ten-part brief as readable text — the same facts, at the same moment, the browser's rendering of the same gate would carry (research.md R10).
       const brief = await client.brief(f.gate);
       const usual = brief ? await (await import("./insight-commands.ts")).usually(f.store, brief.headline.gateKey, f["host-dir"], f["config-dir"]) : ""; // r36: only for information, after the ten parts
-      console.log(brief ? renderBrief(brief as never) + usual : "no open gate to brief (it does not exist, or has already settled)");
+      const begins = (brief?.evidence as { begins?: { next: object | null; missing: string[]; limitUsd: number } } | null | undefined)?.begins, left = begins?.next && begins.missing.length === 0 && askedBy() === null ? await creditOver(client, begins.limitUsd) : ""; // r32: what the account has left is for the person
+      console.log(brief ? renderBrief(brief as never) + left + usual : "no open gate to brief (it does not exist, or has already settled)");
       return 0;
     } else if (sub === "evidence") {
       // r20 (US6, T045, BRIEF-6): the real request/grant — the SAME check and the SAME `kiln.evidence`

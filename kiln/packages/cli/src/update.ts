@@ -61,9 +61,11 @@ const tried = (version: string): Promise<void> => new Promise((yes, no) => execF
 const tops = (): Program[] => { const all = (programs(root()) ?? []).filter((p) => p.stays), pids = new Set([...all.map((p) => p.pid), process.pid]); return all.filter((p) => !pids.has(p.parent)); };
 const note = (e: { type: "kiln.updated" | "kiln.taken-back"; data: object }): void => { if (existsSync(PLACES.host)) appendEvent(join(PLACES.host, "events.jsonl"), { ...e, subject: "kiln", actor: personHere(PLACES.host, PLACES.settings) }); };
 
+/** Unpacks a package that was checked, also the one of the demo. */
+export function unpacked(file: string, room: string): boolean { try { execFileSync("tar", ["-xzf", file, "-C", room], { stdio: "ignore" }); return true; } catch { return false; } }
 /** Unpacks, looks at each file, and puts it beside the others. Nothing uses it yet. */
 async function bring(version: string, room: string, file: string): Promise<void> {
-  try { execFileSync("tar", ["-xzf", file, "-C", room], { stdio: "ignore" }); } catch { throw new NotUpdated("The package could not be unpacked. Is the disk full? Nothing was changed"); }
+  if (!unpacked(file, room)) throw new NotUpdated("The package could not be unpacked. Is the disk full? Nothing was changed");
   const from = join(room, `kiln-${version}`), list = existsSync(from) ? listIn(from) : null; if (list?.version !== version) throw new NotUpdated("The package holds another version than it says. Nothing was changed"); await place(from, root());
 }
 /** Fetches and changes to it. Comes back when the new one runs, or when nothing has to be started again. */

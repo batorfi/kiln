@@ -6,6 +6,7 @@ Made from KILN's own list. Not written by hand: `node cli/tests/tools/gen-skills
 |---|---|---|
 | `kiln doctor` | what this machine can do | reads |
 | `kiln init` | sets KILN up | in a terminal of the person |
+| `kiln demo` | opens a finished feature of an invented shop, to read | in a terminal of the person |
 | `kiln owner` | starts one factory, and runs until it is ended | in a terminal of the person |
 | `kiln workshop start` | starts the workshop with all its factories, and runs until it is ended | in a terminal of the person |
 | `kiln update` | fetches the newest KILN from GitHub and changes to it | **prepared**, the person confirms |
@@ -47,6 +48,8 @@ kiln agent end <name>    it may not ask any more
 kiln agent leave <name>    one that nobody allowed is not shown any more
 kiln agent fits <number>    whether the plugin of Claude Code and KILN fit each other. 0 yes, 1 no
 kiln agent may-open <file>…    for the guard of that plugin. 0 yes, 3 KILN holds one of them back
+kiln demo [--file <package>] [--yes]    fetches one finished feature of an invented shop after a yes, and opens it to read
+kiln demo --remove    removes it again
 kiln doctor [--json] [--profile <local-only|remote-capable>]
 kiln editor open <file[:line[-last]]> [--in <folder>] [--as-of <commit>] [--anyway]    opens it in Zed. With a commit, KILN first looks whether it still reads as it did there
 kiln editor text    the tasks and keys for Zed, to copy

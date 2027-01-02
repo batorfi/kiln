@@ -3,9 +3,10 @@ import { startWebServer, type IncomingMessage, type Route, type ServerResponse, 
 import { AtHand, Unknown, type Asked } from "./at-hand.ts";
 import { atKeptPort, keepAddress } from "./address.ts";
 import { Insights, NoSuch } from "../insight/insights.ts";
+import type { Story } from "./demo.ts";
 import { Factories, type Known } from "./factories.ts";
 import { Frames, type Frame } from "./frame.ts";
-import { FACTORY_PAGES, OLD, PAGE_HEADERS, saying, WORKSHOP_PAGES, type PageAt } from "./pages.ts";
+import { DEMO_PAGE, DEMO_PAGES, DRAWING_POLICY, FACTORY_PAGES, OLD, PAGE_HEADERS, saying, WORKSHOP_PAGES, type PageAt } from "./pages.ts";
 import { ask, isFeed, passes, passOn, say } from "./pass-on.ts";
 
 export interface DoorOptions {
@@ -26,10 +27,14 @@ export interface DoorOptions {
   asked?: () => Asked[];
   /** How many entries of Health need a look. */
   health?: () => number;
+  /** r32 T024 (FR-018): the door of the demo. Whatever else is asked of it, it only reads. `leave`: the page that the person came from. */
+  demo?: { story: Story; drawings: ReadonlyMap<string, string>; leave: string | null; /** Removes the demo and ends this door. It is the one thing that can be done here. */ remove: () => Promise<void> };
 }
 export interface Door { readonly port: number; readonly secret: string; /** With the secret in it: for the terminal only. */ readonly url: string; readonly notes: string[]; readonly factories: Factories; /** Looks again at what no event tells: the list of factories, the Feed, the memory. */ look(): void; close(): Promise<void> }
 
 const NOT_RUNNING = "this factory is not running. Start it in a terminal with kiln owner, and this page goes on by itself", LOOK_MS = 30_000;
+
+const IN_DEMO = "This is a demo. Nothing can be decided, changed or started in it", DEMO_READS = new Set(["/records"]);
 
 /** Whoever decides was here, so the account of what happened begins again. */
 const DECIDES = new Set(["/gate/decide"]);
@@ -41,14 +46,14 @@ function readSeen(x: unknown): { at: number; seen: Record<string, number> } {
 
 export async function openDoor(o: DoorOptions): Promise<Door> {
   let last: string | null = null, fed: number | null = null, health: number | null = null, asked: Asked[] = [], keep = (): void => {};
-  const frames: Frames = new Frames(() => ({ alone: o.alone, factories: factories.now(), usual: factories.usual(last), fed, health, asks: asked.length }), o.memory);
+  const frames: Frames = new Frames(() => ({ alone: o.alone, factories: factories.now(), usual: factories.usual(last), fed, health, asks: asked.length, ...(o.demo ? { demo: true as const } : {}) }), o.memory);
   const countHealth = (): void => { try { health = o.health?.() ?? null; } catch { health = null; } try { asked = o.asked?.() ?? []; } catch { asked = []; } };
   const factories: Factories = new Factories({ list: o.factories, changed: () => { frames.changed(); }, turned: () => void countFed() });
   const countFed = async (): Promise<void> => { const id = factories.usual(last), to = id === null ? null : factories.behind(id), r = to && (await ask<{ waiting: number }>(to, "/feed?only=count")); fed = r && Number.isInteger(r.waiting) ? r.waiting : null; frames.changed(); };
 
   const atHand = new AtHand({ hostDir: o.hostDir, me: o.me, factories: () => factories, ...(o.asked ? { asked: o.asked } : {}) });
   const insights = new Insights({ hostDir: o.hostDir, me: o.me, factories: () => { const now = new Map(factories.now().map((f) => [f.id, f.state])); return factories.places().map((f) => ({ ...f, running: now.get(f.id) !== "not running" })); } });
-  const here = (): void => { void atHand.here().catch(() => {}); }; // it is only where an account begins
+  const here = (): void => { if (!o.demo) void atHand.here().catch(() => {}); }; // it is only where an account begins
   const answer = (res: ServerResponse, status: number, body: object): void => { res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" }).end(JSON.stringify(body)); };
   /** What the door knows by itself. False: it is something else. `id`: in the address of a factory. */
   async function own(req: IncomingMessage, res: ServerResponse, path: string, id?: string): Promise<boolean> {
@@ -83,8 +88,25 @@ export async function openDoor(o: DoorOptions): Promise<Door> {
     if (DECIDES.has(path) && req.method === "POST" && res.statusCode === 200) void atHand.seen().catch(() => {});
     if (isFeed(path) && req.method === "POST") void countFed();
   }
+  /** The demo, before every other rule: what is not reading is refused, and what is not named here is not there. */
+  async function inDemo(demo: NonNullable<DoorOptions["demo"]>, req: IncomingMessage, res: ServerResponse, pathname: string): Promise<void> {
+    if (req.method === "POST" && pathname === "/api/demo/remove") { const x = await readJson(req).catch(() => null) as { confirmed?: unknown } | null; if (x?.confirmed !== true) return say(res, 422, "say that the demo is to be removed"); await demo.remove(); return answer(res, 200, { removed: true }); }
+    if (req.method !== "GET") return say(res, 403, IN_DEMO);
+    if (pathname === "/api/demo") return answer(res, 200, { ...demo.story, leave: demo.leave });
+    if (pathname === "/api/demo/drawing") { const text = demo.drawings.get(new URL(req.url ?? "/", "http://127.0.0.1").searchParams.get("name") ?? ""); if (text === undefined) return say(res, 404, "there is no such drawing"); res.writeHead(200, { ...PAGE_HEADERS, "content-security-policy": DRAWING_POLICY }).end(text); return; }
+    if (pathname === "/api/frame") return answer(res, 200, frames.now()); if (pathname === "/api/frame/events") return frames.follow(req, res);
+    const m = /^\/f\/([^/]+)\/(.*)$/.exec(pathname), id = m && m[1] === demo.story.factory ? m[1] : null, missing = (): void => nothing(res, pathname.startsWith("/api/") || m?.[2]?.startsWith("api/") === true, "this is not part of the demo");
+    if (id !== null && m![2]!.startsWith("api/")) { if (!(await own(req, res, m![2]!.slice(3), id))) missing(); return; }
+    if (id !== null && m![2] === "") { res.writeHead(302, { location: "/" }).end(); return; } // the shop itself: its twelve gates
+    if (id !== null) return Object.hasOwn(FACTORY_PAGES, m![2]!) && DEMO_PAGES.has(m![2]!) ? page(res, FACTORY_PAGES[m![2]!]!) : missing();
+    if (pathname.startsWith("/api/")) { if (!DEMO_READS.has(pathname.slice(4)) || !(await own(req, res, pathname.slice(4)))) missing(); return; }
+    if (pathname === "/") return page(res, DEMO_PAGE); if (DEMO_PAGES.has(pathname)) return page(res, WORKSHOP_PAGES[pathname]!);
+    const file = pathname.endsWith(".html") ? undefined : o.files.get(pathname.slice(1)); if (file) { res.writeHead(200, { "content-type": file.type, "x-content-type-options": "nosniff", "cache-control": "no-cache" }).end(file.body); return; }
+    missing();
+  }
   async function other(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const { pathname } = new URL(req.url ?? "/", "http://127.0.0.1"), api = pathname.startsWith("/api/") || /^\/f\/[^/]+\/api\//.test(pathname);
+    if (o.demo) return inDemo(o.demo, req, res, pathname);
     if (pathname.startsWith("/api/")) {
       const path = pathname.slice(4);
       if (path === "/frame" && req.method === "GET") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" }).end(JSON.stringify(frames.now())); return; }
@@ -126,7 +148,7 @@ export async function openDoor(o: DoorOptions): Promise<Door> {
   const ofWorkshop: Route[] = o.workshop?.({ look: () => look(), factories }) ?? [];
   const refusal = `KILN does not know this browser. Open the address that \`${o.started}\` printed.`;
   // the original of a fed picture and the drawing of a screen are asked for by the page's own markup, which cannot send the header; the name of the one and the digest of the other cannot be guessed
-  const byCookie = (path: string): boolean => !/^\/(?:api|f\/[^/]+\/api)\//.test(path) || /^\/(?:api|f\/[^/]+\/api)\/(?:feed\/original|gate\/drawing)$/.test(path);
+  const byCookie = (path: string): boolean => !/^\/(?:api|f\/[^/]+\/api)\//.test(path) || /^\/(?:api|f\/[^/]+\/api)\/(?:feed\/original|gate\/drawing|demo\/drawing)$/.test(path);
   const { server, address, notes } = await atKeptPort<WebServer>(o.dir, (port, secret) => startWebServer({ port, secret, door: { other, byCookie, refusal } }), o.port);
   last = address.last;
   keep = () => { try { keepAddress(o.dir, { ...address, last }); } catch { /* it is only where the person was last */ } };

@@ -14,7 +14,7 @@ export const MODELS = [{ name: "played-judge:1", size: 4e9 }, { name: "played-wo
 interface Message { role: string; content: unknown; tool_calls?: unknown[] }
 const textOf = (c: unknown): string => (typeof c === "string" ? c : Array.isArray(c) ? c.map((x) => (x as { text?: string }).text ?? "").join("") : "");
 /** `agents`: the folder with the texts of the roles. By them it knows who is asking. */
-export async function playOllama(agents: string, script: Script, o: { /** Milliseconds before each answer. */ wait?: number } = {}): Promise<PlayedOllama> {
+export async function playOllama(agents: string, script: Script, o: { /** Milliseconds before each answer. */ wait?: number; /** Before each answer. */ asked?: () => void } = {}): Promise<PlayedOllama> {
   const roles = readdirSync(agents).filter((f) => f.endsWith(".md")).map((f) => ({ role: f.slice(0, -3), text: readFileSync(join(agents, f), "utf8").replace(/^---\n[\s\S]*?\n---\n/, "").trim() })), heard: Heard[] = [], loaded = new Set<string>(), known = new Map<string, readonly Step[]>();
   const answer = (messages: Message[], tools: string[]): { content: string | null; calls: { name: string; args: object }[] } => {
     const system = messages.filter((m) => m.role === "system" || m.role === "developer").map((m) => textOf(m.content)).join("\n"), role = roles.find((r) => r.text.length > 0 && system.includes(r.text.slice(0, 400)))?.role;
@@ -31,7 +31,7 @@ export async function playOllama(agents: string, script: Script, o: { /** Millis
       if (req.url === "/api/version") return send({ version: "0.35.1" }); if (req.url === "/api/tags") return send({ models: MODELS.map((m) => ({ ...m, model: m.name })) }); if (req.url === "/api/ps") return send({ models: [...loaded].map((name) => ({ name, model: name })) });
       if (req.url === "/api/show") return send({ model_info: { "played.context_length": 131072 } }); if (req.url === "/api/generate") { if (body.keep_alive === 0) loaded.delete(body.model); else loaded.add(body.model); return send({ done: true }); }
       if (req.url !== "/v1/chat/completions") { res.statusCode = 404; return res.end(); }
-      const a = answer(body.messages as Message[], ((body.tools ?? []) as { function: { name: string } }[]).map((t) => t.function.name)), message = { role: "assistant", content: a.content, ...(a.calls.length ? { tool_calls: a.calls.map((c, index) => ({ index, id: `c${++n}`, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } })) } : {}) };
+      o.asked?.(); const a = answer(body.messages as Message[], ((body.tools ?? []) as { function: { name: string } }[]).map((t) => t.function.name)), message = { role: "assistant", content: a.content, ...(a.calls.length ? { tool_calls: a.calls.map((c, index) => ({ index, id: `c${++n}`, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } })) } : {}) };
       const usage = { prompt_tokens: Math.ceil(raw.length / 4), completion_tokens: Math.ceil(JSON.stringify(message).length / 4), total_tokens: 0 }; usage.total_tokens = usage.prompt_tokens + usage.completion_tokens; const base = { id: `r${n}`, created: 1, model: body.model }, finish = a.calls.length ? "tool_calls" : "stop";
       setTimeout(() => {
         if (!body.stream) return send({ ...base, object: "chat.completion", choices: [{ index: 0, message, finish_reason: finish }], usage });

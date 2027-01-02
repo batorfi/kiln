@@ -30,6 +30,7 @@ import { Board } from "#server/board-port.ts";
 import { meetView, nameOf, refIn, underWayView } from "./meet-view.ts";
 import { pinsOf, type WalkState } from "#durable/walk/state.ts";
 import { prepareFactorySettings } from "#record/config/factory-settings.ts";
+import { creditOf, type AskCredit, type CreditView } from "./credit-view.ts";
 import { readConfig, readTeamConfig, readWorkshopConfig, type ParsedConfig } from "#record/config/read.ts";
 import { roleFor, rosterEntries } from "#record/config/roster.ts";
 import { gateName, inWords, whoIs } from "#server/in-words.ts";
@@ -52,7 +53,7 @@ import { leadsTo, MOVES, notThere, partsOf, railOf, type Block, type Item, type 
 import { inside, type FactoryPlaces, type Shown } from "./place-service.ts";
 import { act, key as keyOf, look, modelSaid, only, plannerIn, query, text, type Fields } from "./web-acts.ts";
 
-export interface GateServiceDeps { f: Factory; storeDir: string; hostDir: string; configDir: string; /** Where the code is, when a feature does not say it. */ repoPath: string; me: () => string; /** r44. Left out: places are shown as text. */ places?: FactoryPlaces }
+export interface GateServiceDeps { f: Factory; storeDir: string; hostDir: string; configDir: string; /** Where the code is, when a feature does not say it. */ repoPath: string; me: () => string; /** r32. A test plays the host. */ credit?: AskCredit; /** r44. Left out: places are shown as text. */ places?: FactoryPlaces }
 interface Known { flow: FlowDefinition; record: FeatureRecord | null; name: string }
 const at_ = (parts: Part[], n: number): Block[] => parts.find((p) => p.n === n)!.blocks;
 const NOT_HERE = "there is no such gate in this factory", featureIn = (gateId: string): string | undefined => /^gate:([^:]+):/.exec(gateId)?.[1];
@@ -80,7 +81,6 @@ function saidOf(call: { name: string; arguments: Record<string, unknown> }): { s
   return { shown: plain(call.name), says: Object.entries(call.arguments).map(([name, v]) => ({ name: plain(name), text: plain(typeof v === "string" ? v : JSON.stringify(v, null, 2) ?? "") })), hidden };
 }
 
-const DRAWING_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox";
 export class GateService {
   private readonly d: GateServiceDeps;
   constructor(d: GateServiceDeps) { this.d = d; }
@@ -193,6 +193,8 @@ export class GateService {
     try { const all = rosterEntries(readWorkshopConfig(this.d.configDir)); can = all.map((e) => actorFor(String(e.person))).filter((p, n, list) => p !== me && list.indexOf(p) === n && roleFor(all, p, "Decider")).map((p) => ({ value: p, name: whoIs(p, me) })); team = readTeamConfig(this.d.configDir) !== undefined; } catch { /* the settings are said to be unreadable where they matter */ }
     return { can, to: doc?.to ? whoIs(doc.to, me) : null, by: doc?.from ? whoIs(doc.from, me) : null, at: doc?.handedAt ?? null, team };
   }
+  /** r32 (FR-015): asked here, because the key of this process is the one that pays. */
+  private async credit(): Promise<CreditView> { let c: ParsedConfig; try { c = readConfig(this.d.configDir); } catch { return { hosts: [], at: Date.now() }; } return creditOf(c, this.d.f.factoryId, this.d.credit); }
   private settings(c: ParsedConfig | null, flow: FlowDefinition, triage: unknown): object {
     const mine = c?.factories.get(this.d.f.factoryId), cap = flow.gates.find((g) => g.mitigationCap)?.mitigationCap;
     return { profile: (mine?.profile as string | undefined) ?? "local-only", profiles: [{ value: "local-only", name: "Only on this machine" }, { value: "hybrid", name: "Here, and elsewhere where it is allowed" }, { value: "remote-first", name: "Elsewhere first" }], budgetUsd: ((mine?.budget as { factory_usd?: number } | undefined)?.factory_usd) ?? null,
@@ -413,6 +415,6 @@ export class GateService {
   async prefs(): Promise<object> { const on = (await this.read<NotifyPrefsDocData>("kiln.notify-prefs", this.d.me()))?.notifyOn ?? []; return { on, gates: flowOf(CURRENT_FLOW).gates.map((g) => ({ value: g.key, name: g.name })) }; }
 
   routes(): Route[] {
-    return [look("/gate/read", (r) => this.gate(query(r, "id"))), look("/gate/document", (r) => this.document(query(r, "id"))), look("/gate/change", (r) => this.change(query(r, "id"), query(r, "file"), new URL(r.url ?? "/", "http://127.0.0.1").searchParams.get("since") === "yes", new URL(r.url ?? "/", "http://127.0.0.1").searchParams.get("other"))), act("/gate/draft", (a) => this.draft(a)), { path: "/gate/drawing", handle: (req, res) => this.drawing(req, res) }, look("/now", () => this.now()), look("/notify/prefs", () => this.prefs()), act("/gate/decide", (a) => this.decide(a)), act("/gate/act", (a) => this.act(a))];
+    return [look("/credit", () => this.credit()), look("/gate/read", (r) => this.gate(query(r, "id"))), look("/gate/document", (r) => this.document(query(r, "id"))), look("/gate/change", (r) => this.change(query(r, "id"), query(r, "file"), new URL(r.url ?? "/", "http://127.0.0.1").searchParams.get("since") === "yes", new URL(r.url ?? "/", "http://127.0.0.1").searchParams.get("other"))), act("/gate/draft", (a) => this.draft(a)), { path: "/gate/drawing", handle: (req, res) => this.drawing(req, res) }, look("/now", () => this.now()), look("/notify/prefs", () => this.prefs()), act("/gate/decide", (a) => this.decide(a)), act("/gate/act", (a) => this.act(a))];
   }
 }

@@ -51,18 +51,18 @@ description: "Task list for the release of KILN (r32)"
 
 **Goal**: a newcomer types little and is understood. **Independent test**: `cli/tests/{help,pick-factory,credit}.test.ts`.
 
-- [ ] T019 [US2] `cli/src/help.ts` from the list of commands: one screen, a word, all; `--version`; no internal number in any help text (FR-011, FR-012).
-- [ ] T020 [US2] `cli/src/pick-factory.ts`: the only factory, `--in` everywhere, several are named, the nearest word (FR-013, R7).
-- [ ] T021 [US2] `workers/src/credit.ts` with its entry for the network, and the look before a feature begins, in setup and on the pages, from p7 (FR-015, R9).
-- [ ] T022 [US2] The skills of the plugin know the new commands: `cli/src/command-list.ts`, `node cli/tests/tools/gen-skills.ts`. An installed KILN is found.
+- [x] T019 [US2] `cli/src/help.ts` from the list of commands: one screen, a word, all; `--version`; no internal number in any help text (FR-011, FR-012).
+- [x] T020 [US2] `cli/src/pick-factory.ts`: the only factory, `--in` everywhere, several are named, the nearest word (FR-013, R7).
+- [x] T021 [US2] `workers/src/credit.ts` with its entry for the network, and the look before a feature begins, in setup and on the pages, from p7 (FR-015, R9).
+- [x] T022 [US2] The skills of the plugin know the new commands: `cli/src/command-list.ts`, `node cli/tests/tools/gen-skills.ts`. An installed KILN is found.
 
 ## Phase 6: The demo (part F, US3)
 
-**Goal**: a finished feature to read, without a model. **Independent test**: `cli/tests/demo-browser.test.ts`.
+**Goal**: a finished feature to read, without a model. **Independent test**: `cli/tests/demo.test.ts`.
 
-- [ ] T023 [US3] `kiln/release/demo.ts`: the tea shop, walked through all twelve gates with played models, invented people and written answers (FR-016, FR-019).
-- [ ] T024 [US3] The front door that only reads: every address that changes something is refused, held by a test over all addresses (FR-018).
-- [ ] T025 [US3] `kiln demo`, `--remove`, the offer in setup, the page from p2 and p3. The old demo of r28 goes (FR-017, FR-018).
+- [x] T023 [US3] `kiln/release/demo.ts`: the tea shop, walked through all twelve gates with played models, invented people and written answers (FR-016, FR-019).
+- [x] T024 [US3] The front door that only reads: every address that changes something is refused, held by a test over all addresses (FR-018).
+- [x] T025 [US3] `kiln demo`, `--remove`, the offer in setup, the page from p2 and p3. The old demo of r28 goes (FR-017, FR-018).
 
 ## Phase 7: The documents (part G, US1, US2)
 

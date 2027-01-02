@@ -27,7 +27,8 @@ Made from KILN's own list. Not written by hand: `node cli/tests/tools/gen-skills
 
 ```text
 kiln notify set --store <dir> --person <actor> --gates <key,key,…>  (which gate kinds should actively notify this person — information only)
-kiln needs --store <dir> [--order default|oldest-first|teammates-first|by-factory]  (Needs you — waiting on you, suggestions, worth knowing)
+kiln needs [--in <factory>] [--json]  (what waits for you, in words, in every factory of your workshop)
+kiln needs --store <dir> [--order default|oldest-first|teammates-first|by-factory]  (the same of one factory, for scripts)
 kiln status --store <dir>  (the same workshop/factory projection the browser's live view shows)
 kiln here needs    what waits for you in the factory of this folder
 kiln here status    what its features do now

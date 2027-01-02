@@ -1,6 +1,6 @@
 // r32 (FR-030, FR-016): a person's whole way with KILN, played: from an empty home over setup and twelve gates to the merge, by the commands that a person types. The program is the one that is named; the models, GitHub and the person are played.
 import { spawn, type ChildProcess } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { playOllama, type PlayedOllama } from "./played-models.ts";
@@ -14,11 +14,11 @@ export const TEST = "node --test tests/";
 const put = (root: string, files: Record<string, string>): void => { for (const [p, text] of Object.entries(files)) { mkdirSync(dirname(join(root, p)), { recursive: true }); writeFileSync(join(root, p), text); } };
 
 /** An account of its own in `root`, with a project, a stand-in for GitHub and one for Ollama. `program`: the command `kiln` that is tried. `agents`: the folder with the texts of the roles that it brings. */
-export async function room(root: string, program: readonly string[], agents: string, o: { env?: Record<string, string> } = {}): Promise<Room> {
+export async function room(root: string, program: readonly string[], agents: string, o: { env?: Record<string, string>; /** Before each answer of a model. */ asked?: () => void } = {}): Promise<Room> {
   const home = join(root, "home"), repo = join(root, "tea-shop"), remote = join(root, "remote.git"), bin = join(root, "bin"); mkdirSync(home, { recursive: true }); mkdirSync(repo);
   writeFileSync(join(home, ".gitconfig"), "[user]\n\tname = Mara\n\temail = mara@example.invalid\n[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n");
   const env: NodeJS.ProcessEnv = { PATH: `${bin}:${process.env.PATH}`, HOME: home, TMPDIR: process.env.TMPDIR, LANG: "en_US.UTF-8", USER: "mara", KILN_ZED: "", KILN_BROWSER: "", GIT_TERMINAL_PROMPT: "0", ...(process.env.UV_CACHE_DIR ? { UV_CACHE_DIR: process.env.UV_CACHE_DIR } : {}), ...o.env }; // nothing else of the account that runs this
-  const ollama = await playOllama(agents, story), git = (...a: string[]): string => execFileSync("git", a, { cwd: repo, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }); ollama.bin(bin); env.KILN_OLLAMA_PORT = String(ollama.port); playGh(root, remote).set((s) => Object.assign(s, { at: "example/tea-shop", next: 11, me: "mara", now: new Date().toISOString() }));
+  const ollama = await playOllama(agents, story, o.asked ? { asked: o.asked } : {}), git = (...a: string[]): string => execFileSync("git", a, { cwd: repo, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }); ollama.bin(bin); env.KILN_OLLAMA_PORT = String(ollama.port); playGh(root, remote).set((s) => Object.assign(s, { at: "example/tea-shop", next: 11, me: "mara", now: new Date().toISOString() }));
   put(repo, BEFORE); git("init", "-q"); git("add", "-A"); git("commit", "-qm", "The page of the tea shop"); execFileSync("git", ["clone", "-q", "--bare", repo, remote], { env });
   const ssh = join(bin, "played-ssh"); writeFileSync(ssh, `#!/bin/sh\nfor x; do last="$x"; done\nexec \${last%% *} '${remote}'\n`); chmodSync(ssh, 0o755); git("config", "core.sshCommand", ssh); git("remote", "add", "origin", "git@github.com:example/tea-shop.git"); git("fetch", "-q", "origin"); git("branch", "-q", "--set-upstream-to=origin/main", "main");
   const started: ChildProcess[] = [], run = (args: string[]): ChildProcess => { const p = spawn(program[0]!, [...program.slice(1), ...args], { cwd: repo, env, stdio: ["ignore", "pipe", "pipe"] }); started.push(p); p.once("exit", () => started.splice(started.indexOf(p), 1)); return p; };
@@ -26,7 +26,7 @@ export async function room(root: string, program: readonly string[], agents: str
   return {
     root, home, repo, env, ollama, kiln,
     async must(...args) { const r = await kiln(...args); if (r.code !== 0) throw new Error(`kiln ${args.join(" ")} ended with ${r.code}\n${r.out}${r.err}`); return r.out; },
-    owner: () => new Promise((yes, no) => { const at = join(home, "kiln/factories"), p = run(["owner", "--store", join(at, readdirSync(at).find((d) => existsSync(join(at, d, "store"))) ?? "", "store")]); let said = ""; const more = (d: Buffer): void => { said += d; if (/^ready$/m.test(said)) yes(p); }; p.stdout!.on("data", more); p.stderr!.on("data", more); p.once("exit", (c) => no(new Error(`kiln owner ended with ${c}\n${said}`))); }),
+    owner: () => new Promise((yes, no) => { const p = run(["owner"]); let said = ""; const more = (d: Buffer): void => { said += d; if (/^ready$/m.test(said)) yes(p); }; p.stdout!.on("data", more); p.stderr!.on("data", more); p.once("exit", (c) => no(new Error(`kiln owner ended with ${c}\n${said}`))); }),
     async close() { for (const p of [...started]) { const gone = new Promise((r) => p.once("exit", r)); p.kill("SIGTERM"); const late = setTimeout(() => p.kill("SIGKILL"), 10_000); await gone; clearTimeout(late); } await ollama.close(); },
   };
 }

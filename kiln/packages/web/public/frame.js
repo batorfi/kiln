@@ -45,7 +45,7 @@ window.kiln = (function () {
       var href = m.ofFactory ? to(m.to) : m.to;
       return h("li", {}, h("a", { "class": "nav-rail__item", href: href, "aria-current": href === location.pathname ? "page" : href !== "/" && location.pathname.indexOf(href + "/") === 0 || href === "/needs" && location.pathname === "/prepared" || href === "/health" && location.pathname === "/version" ? "true" : null }, m.name, m.to === "/feed" ? badge(f.fed, "waiting for your say") : m.to === "/needs" ? badge(f.waits, "waiting for you") : m.to === "/health" ? badge(f.health, f.health === 1 ? "needs a look" : "need a look") : null));
     });
-    var all = f.factories.map(function (x) {
+    var all = (f.demo ? [] : f.factories).map(function (x) {
       var s = STATE[x.state] || [x.state, "off"];
       return h("li", {}, h("a", { "class": "nav-rail__factory", href: to("", x.id), "aria-current": x.id === factory ? "true" : null }, h("span", { "class": "nav-rail__factory-row" }, h("span", { "class": "nav-rail__dot nav-rail__dot--" + s[1] }), h("span", { "class": "nav-rail__factory-name" }, x.name)), h("span", { "class": "nav-rail__factory-state" }, s[0])));
     });
@@ -53,7 +53,7 @@ window.kiln = (function () {
     while (nav.children.length > 1) nav.lastElementChild.remove(); // the name of KILN stands in the page itself
     nav.append(h("ul", { "class": "nav-rail__list" }, items));
     if (all.length) nav.append(h("p", { "class": "nav-rail__section-label" }, "Factories"), h("ul", { "class": "nav-rail__list nav-rail__list--factories" }, all));
-    nav.append(h("div", { "class": "nav-rail__spacer" }), h("div", { "class": "nav-rail__host" }, h("strong", {}, "This machine"), m ? "memory " + m.used + " of " + m.total + " GB in use" : "its memory is not known", m ? h("div", { "class": "nav-rail__meter" }, fill) : null));
+    if (!f.demo) nav.append(h("div", { "class": "nav-rail__spacer" }), h("div", { "class": "nav-rail__host" }, h("strong", {}, "This machine"), m ? "memory " + m.used + " of " + m.total + " GB in use" : "its memory is not known", m ? h("div", { "class": "nav-rail__meter" }, fill) : null));
     if (had) nav.querySelectorAll("a").forEach(function (a) { if (a.getAttribute("href") === had) a.focus({ preventScroll: true }); });
   }
   /** What the person typed stays where it is. Nothing can be pressed until KILN is back. */
@@ -72,9 +72,11 @@ window.kiln = (function () {
     if (missing) return; missing = true;
     setTimeout(function () { missing = false; if (!now || document.body.dataset.away) { wasAway = true; return; } if (!typed()) again.forEach(function (go) { go(); }); }, 1000);
   }
+  /** r32: each page of the demo says that it is one. */
+  function demo() { document.documentElement.setAttribute("data-demo", ""); if (main && !document.querySelector(".demo-line")) main.prepend(h("div", { "class": "demo-line", role: "note" }, h("span", {}, h("strong", {}, "This is a demo."), " An invented shop and invented people. Nothing runs, nothing costs, and nothing can be decided."), h("a", { href: "/" }, "Back to the twelve gates"))); }
   function heard(f) {
-    now = f; rail(f);
-    var me = f.factories.find(function (x) { return x.id === factory; }), off = me && !(main && main.hasAttribute("data-record")) && (me.state === "not running" || me.state === "cannot be read"); // the front door reads a record itself, also when its factory does not run
+    now = f; rail(f); if (f.demo) demo();
+    var me = f.factories.find(function (x) { return x.id === factory; }), off = me && !f.demo && !(main && main.hasAttribute("data-record")) && (me.state === "not running" || me.state === "cannot be read"); // the front door reads a record itself, also when its factory does not run
     if (off) { trouble(me.state === "not running" ? me.name + " is not running." : me.name + " cannot be read.", me.state === "not running" ? "Start it in a terminal with kiln owner, and this page goes on by itself. What you typed is kept in this window." : "Its folder is not there, or another KILN made it. KILN changed nothing there.", true); wasAway = true; }
     else { trouble(null); if (wasAway) { wasAway = false; if (!typed()) again.forEach(function (go) { go(); }); } }
     watchers.forEach(function (w) { w(f); });

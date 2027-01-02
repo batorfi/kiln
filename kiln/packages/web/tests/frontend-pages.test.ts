@@ -39,10 +39,10 @@ test("T002c: every sample loads data/shared.js and, if it has one, its own data;
 // r61 T012, T013 (FR-001, FR-002, FR-011)
 const PAGES = readdirSync(publicDir).filter((f) => f.endsWith(".html")), SERVED = readdirSync(publicDir);
 test("what KILN serves is its pages, their scripts and styles, and nothing in a page is a script or a style", () => {
-  assert.deepEqual(SERVED.filter((f) => !/\.(?:html|js|css)$/.test(f)), []); assert.equal(PAGES.length, 28);
+  assert.deepEqual(SERVED.filter((f) => !/\.(?:html|js|css)$/.test(f)), []); assert.equal(PAGES.length, 29);
   for (const f of PAGES) {
     const html = read(publicDir + f); assert.doesNotMatch(html, /\sstyle=|<style|\son[a-z]+=|<script(?![^>]*\ssrc="\/[a-z0-9-]+\.js"><\/script>)/i, f); assert.doesNotMatch(html, /href="#"/, f);
-    for (const [, file] of html.matchAll(/(?:src|href)="\/([a-z0-9-]+\.(?:js|css))"/g)) assert.ok(SERVED.includes(file!), `${f}: ${file}`); assert.match(html, /<script src="\/frame\.js">/, f); assert.match(html, /<nav class="nav-rail" aria-label="KILN">/, f);
+    for (const [, file] of html.matchAll(/(?:src|href)="\/([a-z0-9-]+\.(?:js|css))"/g)) assert.ok(SERVED.includes(file!), `${f}: ${file}`); assert.match(html, /<script src="\/frame\.js">/, f); if (f === "demo.html") assert.match(html, /This is a demo\./); else assert.match(html, /<nav class="nav-rail" aria-label="KILN">/, f); // the demo's own page stands apart from the workshop and has no menu
   }
 });
 test("no name and no number of the samples is in anything that KILN serves", () => {

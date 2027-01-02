@@ -19,6 +19,10 @@ test("one line: it says what it puts where, and then `kiln` works from every fol
   assert.match(r.out, /at the end of ~\/\.zshrc, then open a new window:\n  export PATH="\$HOME\/\.local\/bin:\$PATH"/); assert.deepEqual(wrote(p), [".local"], "nothing beside it, and no file of the terminal was touched"); assert.deepEqual(readdirSync(p.root).sort(), ["1.0.0", "current", "kiln"]); assert.deepEqual(readdirSync(join(p.home, ".local")).sort(), ["bin", "share"]);
   assert.equal(readlinkSync(join(p.root, "current")), "1.0.0"); assert.equal(readFileSync(p.kiln, "utf8"), launcher(p.root)); assert.equal(spawnSync("/usr/bin/touch", [join(p.root, "1.0.0/x")]).status, 1, "nobody writes into the program");
   const c = kiln(p, "check"); assert.equal(c.status, 0, c.stdout + c.stderr); assert.match(c.stdout, /There is no workshop yet\. Set yours up with: kiln init/); assert.equal(c.stderr, "");
+  const v = kiln(p, "--version"); assert.match(v.stdout, /^kiln 1\.0\.0 \([0-9a-f]{7}, installed\)\n$/); assert.deepEqual(wrote(p), [".local"], "asking for the version sets nothing up");
+  // r32 T022: the plugin of Claude Code finds it, also when its folder is not in the PATH
+  const plugin = join(p.home, "..", "plugin of 1.0.0"); cpSync(join(import.meta.dirname, "../../plugin"), plugin, { recursive: true }); const asked = (...a: string[]) => spawnSync(join(plugin, "bin/kiln"), a, { env: p.env, cwd: p.home, encoding: "utf8" });
+  assert.equal(asked("--where").stdout.trim(), p.kiln); const by = asked("--version"); assert.equal(by.status, 0, by.stderr); assert.equal(by.stdout, v.stdout);
 });
 test("a checksum that is not the published one, a file that came in part, no answer: each is said, and nothing is there", async () => {
   const bad = join(shop, "1.0.0-rc.9"); mkdirSync(bad, { recursive: true }); cpSync(two.file, join(bad, "kiln-1.0.0-rc.9.tgz")); const script = readFileSync(join(one.folder, "install.sh"), "utf8").replace("version=1.0.0", "version=1.0.0-rc.9");

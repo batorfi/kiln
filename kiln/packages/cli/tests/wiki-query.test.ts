@@ -54,7 +54,7 @@ test("not found and unchecked end well, with their words; a stopped model does n
 }, { script: (i, n) => { if (n === 1) return reply(i, [JSON.stringify({ answer: "", missing: "the price" })]); if (n < 4) return reply(i, ["Just words \u001b[31m"]); throw new Error("PRIVATE-REASON broken"); } }));
 
 test("wrong use is 2, and what cannot be done is 1 and asks nothing", () => rig(async (r) => {
-  const all = await Promise.all([r.run("query"), r.run("query", Q, "--vault", "moon"), r.run("query", Q, "--colour", "x"), r.run("file", "q-1234567890"), kiln(["wiki", "query", Q]), r.run("query", Q, "--by", "ben"), r.run("query", "x".repeat(2001)), r.run("query", Q, "--vault", "team"), r.run("stop", "q-1234567890"), r.run("query", Q, "--file-as", "leases"), r.run("query", Q, "--file-as", "../x")]);
+  const all = await Promise.all([r.run("query"), r.run("query", Q, "--vault", "moon"), r.run("query", Q, "--colour", "x"), r.run("file", "q-1234567890"), kiln(["wiki", "query", Q, "--host-dir", join(r.w.root, "no-workshop"), "--config-dir", join(r.w.root, "no-settings")]), r.run("query", Q, "--by", "ben"), r.run("query", "x".repeat(2001)), r.run("query", Q, "--vault", "team"), r.run("stop", "q-1234567890"), r.run("query", Q, "--file-as", "leases"), r.run("query", Q, "--file-as", "../x")]);
   assert.deepEqual(all.map((x) => x.code), [2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1], all.map((x) => x.stderr.split("\n")[0]).join("\n")); assert.equal(r.sent.length, 0); assert.match(all[5].stderr, /private to them/);
 }));
 

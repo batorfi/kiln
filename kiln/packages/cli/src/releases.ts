@@ -22,7 +22,7 @@ async function ask(address: string, signal: AbortSignal): Promise<Response> {
   const start = new URL(address), played = start.hostname === "127.0.0.1"; let at = start;
   for (let i = 0; i < 6; i++) {
     if (played ? at.origin !== start.origin : at.protocol !== "https:" || at.port !== "" || (at.hostname !== HOST && !PASSED_ON.test(at.hostname))) throw new NoRelease("wrong", "GitHub sent the question on to another place, which was not followed");
-    let r: Response; try { r = await fetch(at, { redirect: "manual", signal, credentials: "omit", referrerPolicy: "no-referrer", headers: { "user-agent": "KILN", accept: "application/octet-stream" } }); } catch { throw silent(); }
+    let r: Response; try { r = await fetch(at, { redirect: "manual", signal, referrerPolicy: "no-referrer", headers: { "user-agent": "KILN", accept: "application/octet-stream" } }); } catch { throw silent(); }
     if (r.status >= 300 && r.status < 400) { await r.body?.cancel(); const to = r.headers.get("location"); if (to === null) throw silent(); try { at = new URL(to, at); } catch { throw silent(); } continue; }
     if (r.status === 404) { await r.body?.cancel(); throw new NoRelease("none", "there is no such release"); } if (r.status !== 200 || r.body === null) { await r.body?.cancel(); throw silent(); } return r;
   }
