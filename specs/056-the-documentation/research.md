@@ -10,7 +10,7 @@ The theme brings the list of parts, the search inside the browser and a layout f
 
 **Instead of**: publishing the folder `docs/` without a workflow file. GitHub offers only the root or `docs/` for that, and the design documents would be on the website. Another theme with more in it (Starlight, Docusaurus) needs Node packages and a build of our own.
 
-**When it is published**: with each release, and when a person starts it by hand for a correction. The specification said "follows the main branch" (FR-021). But main can hold what no release has (US6). So the website follows the releases.
+**When it is published**: with each release, and when a person starts it by hand for a correction. The specification first said "follows the main branch" (FR-021). But main can hold what no release has (US6). So the website follows the releases.
 
 ## R2. The look, light and dark
 
@@ -46,7 +46,11 @@ The format keeps the name `index.md` for lists. So the first page of a part is c
 
 ## R9. Seeing it before it is public
 
-GitHub makes the website only once it is switched on. To see it before, this Mac needs Ruby 3 and Jekyll. The Mac has Ruby 2.6, which is too old. **Needs the person's yes**, because it is a download. Without it, the first look is at the public website.
+GitHub makes the website only once it is switched on. To see it before, this Mac needs Ruby 3 and Jekyll. The Mac has Ruby 2.6, which is too old. The person said yes to the download on 2027-01-02: Ruby 3.3 from Homebrew, GitHub's package of Jekyll, and the theme. They lie outside the repository.
+
+What the preview on this Mac showed: GitHub's Jekyll has an old Sass, which does not know `rgb(0 0 0 / 35%)`. Settings with a pattern in brackets stand on lines of their own. Pages keep addresses with `.html`, so that the path to a picture is the same on GitHub, in the bundle and on the website. Theme files under `assets/` get no layout of ours.
+
+The pictures of KILN's screens on the pages of parts 2 and 3 come with the script of part D (R6).
 
 ## R10. Sources for the "why" pages
 

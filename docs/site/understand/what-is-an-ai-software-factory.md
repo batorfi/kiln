@@ -6,7 +6,7 @@ parent: Understand
 nav_order: 1
 tags: [everybody, software-factory]
 minutes: 6
-status: draft
+status: stable
 sources:
   - id: orosz-2026
     title: "What's a “software factory” anyway?"
@@ -85,7 +85,6 @@ It is worth the effort when a misunderstanding would be expensive: when a featur
 - In KILN, agents write, judges check, and people decide.
 - It pays off for work in which a misunderstanding would be expensive, and not for small changes.
 
-**Next:** [Why the agentic lifecycle needs management](./why-the-agentic-lifecycle-needs-management.md)
 
 [^orosz-2026]: Gergely Orosz, *What's a "software factory" anyway?*, The Pragmatic Engineer, 8 December 2026. Covers the history of the term and how companies use it today. We read the part that is free. [newsletter.pragmaticengineer.com](https://newsletter.pragmaticengineer.com/p/what-is-a-software-factory)
 [^panickssery-2024]: Arjun Panickssery, Samuel R. Bowman and Shi Feng, *LLM Evaluators Recognize and Favor Their Own Generations*, 2024. Tested three models on summaries of news articles. The authors did not control for how good the summaries really were. [arxiv.org](https://arxiv.org/abs/2404.13076)

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 724 362" width="724" height="362" role="img"><title>Workshop, factory and feature</title><style>text{font:13.5px Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#14201F}.m{fill:#56625F;font-size:12.5px}.s{fill:#56625F;font-size:11.5px}.h{font-weight:650}.dash{stroke-dasharray:4 4}.c{text-anchor:middle}.e{text-anchor:end}.frame{fill:none;stroke:#7F8985}.back{fill:#FAF8F3}.box{fill:#FFFFFF;stroke:#7F8985}.kiln{fill:#DCEEEA;stroke:#0F766E}.you{fill:#FBEBCB;stroke:#8A4B04}.judge{fill:#ECE5F9;stroke:#5B33B0}.l{stroke:#56625F;fill:none;stroke-width:1.4}.a{fill:#56625F}
+@media (prefers-color-scheme:dark){text{fill:#E9EFEC}.m,.s{fill:#9DB1AC}.back{fill:#0B1514}.box{fill:#152624;stroke:#5E7873}.frame{stroke:#5E7873}.kiln{fill:#16403B;stroke:#2DD4BF}.you{fill:#3A2A0E;stroke:#F2B24A}.judge{fill:#2A1F4A;stroke:#C2A9F5}.l{stroke:#9DB1AC}.a{fill:#9DB1AC}}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="724" height="362" rx="10" class="back"/>
+<rect x="0" y="0" width="692" height="334" rx="12" class="frame"/>
+<text x="18" y="26" class="h">Your workshop: what is common to all</text>
+<rect x="18" y="42" width="94" height="40" rx="8" class="box"/><text x="65" y="67" class="c h">You</text>
+<rect x="120" y="42" width="94" height="40" rx="8" class="box"/><text x="167" y="67" class="c h">Models</text>
+<rect x="222" y="42" width="94" height="40" rx="8" class="box"/><text x="269" y="67" class="c h">Agents</text>
+<rect x="324" y="42" width="94" height="40" rx="8" class="box"/><text x="371" y="67" class="c h">Bench</text>
+<rect x="426" y="42" width="248" height="40" rx="8" class="box"/><text x="550" y="67" class="c h">Common knowledge</text>
+<text x="18" y="108" class="h">Factories: one for each product</text>
+<rect x="18" y="122" width="320" height="196" rx="10" class="kiln" style="fill-opacity:.4"/>
+<text x="34" y="146" class="h">The shop's page</text>
+<rect x="34" y="158" width="288" height="40" rx="8" class="box"/><text x="178" y="183" class="c h">Repository, in a copy of its own</text>
+<rect x="34" y="206" width="140" height="40" rx="8" class="box"/><text x="104" y="231" class="c h">Knowledge</text>
+<rect x="182" y="206" width="140" height="40" rx="8" class="box"/><text x="252" y="231" class="c h">Record</text>
+<rect x="34" y="256" width="288" height="48" rx="8" class="you"/><text x="178" y="277" class="c h">One feature</text><text x="178" y="295" class="c m">“Book a table”</text>
+<rect x="354" y="122" width="320" height="196" rx="10" class="kiln" style="fill-opacity:.4"/>
+<text x="370" y="146" class="h">The till</text>
+<rect x="370" y="158" width="288" height="40" rx="8" class="box"/><text x="514" y="183" class="c h">Repository, in a copy of its own</text>
+<rect x="370" y="206" width="140" height="40" rx="8" class="box"/><text x="440" y="231" class="c h">Knowledge</text>
+<rect x="518" y="206" width="140" height="40" rx="8" class="box"/><text x="588" y="231" class="c h">Record</text>
+<rect x="370" y="256" width="288" height="48" rx="8" class="you"/><text x="514" y="277" class="c h">One feature</text><text x="514" y="295" class="c m">“Print the daily sum”</text>
+</svg>

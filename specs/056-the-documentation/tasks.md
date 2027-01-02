@@ -7,21 +7,21 @@ Tests come first and must fail first. Nothing is pushed before a yes. **[P]**: c
 ## Phase 1: The first page (part A, US1)
 
 - [x] T001 [US1] `docs/site/understand/what-is-an-ai-software-factory.md` in full, with its diagram and its sources.
-- [ ] T002 [US1] The person reads it and says what the tone should be (FR-009). What they say is written into `docs/site/_writing.md` for all other pages.
+- [x] T002 [US1] The person reads it and says what the tone should be (FR-009). What they say is written into `docs/site/_writing.md` for all other pages.
 
 ## Phase 2: The frame (part B)
 
-- [ ] T003 Tests in `kiln/packages/cli/tests/documentation.test.ts`, with six prepared mistakes (FR-026, FR-027, SC-006).
-- [ ] T004 `docs/site/_config.yml`, `_sass/`, `_includes/`: the theme with KILN's look, light and dark, title lines, the page before and after (FR-003, FR-019, FR-020).
-- [ ] T005 [P] `kiln/release/draw.ts` and its test: one look for all diagrams (FR-010).
-- [ ] T006 [P] `.github/workflows/website.yml`: builds with a release or by hand, every step named by its exact version (FR-018, FR-021).
-- [ ] T007 The website on this Mac after a yes, compared with the designs (SC-007, SC-008).
+- [x] T003 Tests in `kiln/packages/cli/tests/documentation.test.ts`, with six prepared mistakes (FR-026, FR-027, SC-006).
+- [x] T004 `docs/site/_config.yml`, `_sass/`, `_includes/`: the theme with KILN's look, light and dark, title lines, the page before and after (FR-003, FR-019, FR-020).
+- [x] T005 [P] `kiln/release/draw.ts` and its test: one look for all diagrams (FR-010).
+- [x] T006 [P] `.github/workflows/website.yml`: builds with a release or by hand, every step named by its exact version (FR-018, FR-021).
+- [x] T007 The website on this Mac after a yes, compared with the designs (SC-007, SC-008).
 
 ## Phase 3: Understand, start, concepts (part B, US1, US2)
 
-- [ ] T008 [US1] Part 1, the other three pages. Sources are searched, opened and read (FR-008).
-- [ ] T009 [US2] Part 2, from the five documents of r32, and the first page with its three ways (FR-003, FR-004).
-- [ ] T010 [US2] Part 3, eight pages.
+- [x] T008 [US1] Part 1, the other three pages. Sources are searched, opened and read (FR-008).
+- [x] T009 [US2] Part 2, from the five documents of r32, and the first page with its three ways (FR-003, FR-004).
+- [x] T010 [US2] Part 3, eight pages.
 - [ ] T011 The person reads parts 1 to 3.
 
 ## Phase 4: Pipeline, product, knowledge (part C, US2)

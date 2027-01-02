@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -14 702 370" width="702" height="370" role="img"><title>The agentic lifecycle, and what is lost without management</title><style>text{font:13.5px Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;fill:#14201F}.m{fill:#56625F;font-size:12.5px}.s{fill:#56625F;font-size:11.5px}.h{font-weight:650}.dash{stroke-dasharray:4 4}.c{text-anchor:middle}.e{text-anchor:end}.frame{fill:none;stroke:#7F8985}.back{fill:#FAF8F3}.box{fill:#FFFFFF;stroke:#7F8985}.kiln{fill:#DCEEEA;stroke:#0F766E}.you{fill:#FBEBCB;stroke:#8A4B04}.judge{fill:#ECE5F9;stroke:#5B33B0}.l{stroke:#56625F;fill:none;stroke-width:1.4}.a{fill:#56625F}
+@media (prefers-color-scheme:dark){text{fill:#E9EFEC}.m,.s{fill:#9DB1AC}.back{fill:#0B1514}.box{fill:#152624;stroke:#5E7873}.frame{stroke:#5E7873}.kiln{fill:#16403B;stroke:#2DD4BF}.you{fill:#3A2A0E;stroke:#F2B24A}.judge{fill:#2A1F4A;stroke:#C2A9F5}.l{stroke:#9DB1AC}.a{fill:#9DB1AC}}</style><defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" class="a"/></marker></defs><rect x="-16" y="-14" width="702" height="370" rx="10" class="back"/>
+<text x="100" y="12" class="c h">The work</text>
+<text x="480" y="12" class="c h">What is lost if nobody manages it</text>
+<rect x="20" y="28" width="160" height="46" rx="8" class="you"/><text x="100" y="48" class="c h">Decide</text><text x="100" y="66" class="c m">what to build</text>
+<path d="M180 51H296" class="l dash"/>
+<rect x="300" y="28" width="360" height="46" rx="8" class="back"/><text x="480" y="56" class="c h">Work that nobody asked for</text>
+<path d="M100 74V92" class="l" marker-end="url(#a)"/>
+<rect x="20" y="94" width="160" height="46" rx="8" class="you"/><text x="100" y="114" class="c h">Agree</text><text x="100" y="132" class="c m">what counts as done</text>
+<path d="M180 117H296" class="l dash"/>
+<rect x="300" y="94" width="360" height="46" rx="8" class="back"/><text x="480" y="122" class="c h">Everybody understands it differently</text>
+<path d="M100 140V158" class="l" marker-end="url(#a)"/>
+<rect x="20" y="160" width="160" height="46" rx="8" class="box"/><text x="100" y="180" class="c h">Build</text><text x="100" y="198" class="c m">step by step</text>
+<path d="M180 183H296" class="l dash"/>
+<rect x="300" y="160" width="360" height="46" rx="8" class="back"/><text x="480" y="188" class="c h">Hundreds of decisions nobody saw</text>
+<path d="M100 206V224" class="l" marker-end="url(#a)"/>
+<rect x="20" y="226" width="160" height="46" rx="8" class="judge"/><text x="100" y="246" class="c h">Check</text><text x="100" y="264" class="c m">by somebody else</text>
+<path d="M180 249H296" class="l dash"/>
+<rect x="300" y="226" width="360" height="46" rx="8" class="back"/><text x="480" y="254" class="c h">The model says its own work is fine</text>
+<path d="M100 272V290" class="l" marker-end="url(#a)"/>
+<rect x="20" y="292" width="160" height="46" rx="8" class="box"/><text x="100" y="312" class="c h">Remember</text><text x="100" y="330" class="c m">what and why</text>
+<path d="M180 315H296" class="l dash"/>
+<rect x="300" y="292" width="360" height="46" rx="8" class="back"/><text x="480" y="320" class="c h">Reasons in a chat that was closed</text>
+<path d="M20 315H-2V51H18" class="l" marker-end="url(#a)"/>
+</svg>

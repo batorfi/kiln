@@ -167,7 +167,7 @@ KILN changes. Who changes it finds out at once which pages speak of it. A new ve
 - **FR-018**: The website MUST be published with GitHub Pages, from files in KILN's own repository. We MUST NOT build a program that makes websites.
 - **FR-019**: It MUST have a search, a list of all parts, a way to the page before and after, light and dark as the reader's machine has it, and it MUST work with the keyboard and at a width of 390 pixels.
 - **FR-020**: It MUST NOT load anything from others, set a cookie, or count its readers.
-- **FR-021**: Only a person MUST be able to switch it on. Afterwards it follows the main branch.
+- **FR-021**: Only a person MUST be able to switch it on. Afterwards it is made anew with each release, and when a person starts it by hand for a correction. It does not follow the main branch, which can hold what no release has (changed with the yes of the person on 2027-01-02).
 
 **The bundle**
 
