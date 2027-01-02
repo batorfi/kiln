@@ -20,7 +20,7 @@ Most ideas come when you are doing something else. The **Feed** takes them in wi
 
 > **Invented.** The items are made up. The screen is KILN's own.
 
-You can feed it in four ways: on the page, with the button **Feed KILN** that stands on most pages, from the terminal, or from [your editor](../knowledge-bases/use-it-outside-kiln.md). You can also let KILN watch a folder, and every file that you put there is copied.
+You can feed it in four ways: on the page, with the button **Feed KILN** that stands on most pages, from the terminal, or from [your editor](../work-in-your-editor/from-a-finding-to-its-line-and-back.md). You can also let KILN watch a folder, and every file that you put there is copied.
 
 A model on your Mac reads each item when no factory needs it, and suggests a place. **Nothing goes anywhere until you say so.**
 

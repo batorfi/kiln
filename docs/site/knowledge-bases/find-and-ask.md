@@ -74,4 +74,4 @@ In the browser it is the button **Keep it as a page**. The page says that it com
 
 ## Ask from your editor or from Claude Code
 
-Other assistants can ask the knowledge base as well, if you allow it. You decide what each may ask about, and see what it got. The parts about editors and other services show how this is set up.
+Other assistants can ask the knowledge base as well, if you allow it. You decide what each may ask about, and see what it got. How this is set up is in [Let Zed's agent ask KILN](../work-in-your-editor/let-zeds-agent-ask-kiln.md).

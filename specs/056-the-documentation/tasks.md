@@ -42,9 +42,9 @@ Tests come first and must fail first. Nothing is pushed before a yes. **[P]**: c
 ## Phase 6: Every day, editors, services, teams (part E, US2)
 
 - [x] T018c [US2] A page on writing the constitution, in part 5, asked for on 2027-01-02. Older pages that said too much about who gets the constitution are corrected.
-- [x] T018d Found while writing, and put right (approved by human@batorfi on 2027-01-02 where it changes a rule or a text of an agent): approving the constitution needs the role Decider; the planner is asked to number the journeys of a charter; the texts for Zed and for other agents name the version in use and no number, so that they hold after an update.
+- [x] T018d Found while writing, and put right (approved by human@batorfi on 2027-01-02 where it changes a rule or a text of an agent): approving the constitution needs the role Decider; the planner is asked to number the journeys of a charter; the texts for Zed and for other agents name the version in use and no number, so that they hold after an update; `kiln wiki search`, `read` and `for-zed` look into the only factory when none is named.
 - [x] T019 [US2] Part 7 (now 9), five pages.
-- [ ] T020 [US2] Part 9, seven pages, Zed in full (FR-029).
+- [x] T020 [US2] Part 9, seven pages, Zed in full (FR-029).
 - [ ] T021 [US2] Part 10, seven services.
 - [ ] T022 [US2] Part 11, five pages.
 - [ ] T023 The person reads parts 7, 9, 10 and 11.

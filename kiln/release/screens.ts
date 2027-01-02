@@ -58,6 +58,7 @@ export const SCENES: readonly Scene[] = [
   { play: { ...BOOK, before: { ...BOOK.before, ".specify/memory/experience-charter.md": CHARTER, ".specify/memory/design-system/design-system.md": DESIGN_SYSTEM } }, gate: "gate0", shots: [{ name: "screen-charter", page: "f/tea-shop/foundations", at: "/charter", ready: says("Free or taken comes first") }] },
   { play: { ...BOOK, before: { ...BOOK.before, ".specify/memory/constitution.md": CONSTITUTION } }, gate: "gate0", shots: [{ name: "screen-constitution", page: "f/tea-shop/foundations", at: "/constitution", ready: says("No new package") }] },
   { play: BOOK, gate: "3-spec", then: day, shots: [{ name: "screen-needs", page: "needs", ready: says("Open the brief") }, { name: "screen-feed", page: "feed", ready: says("window table") }, { name: "screen-health", page: "health", ready: says("Free disk space") }] },
+  { play: BOOK, gate: "3-spec", then: async (r) => { await r.must("agent", "allow", "Zed", "--about", "tea-shop", "--runs", "here", "--yes"); }, shots: [{ name: "screen-other-agents", page: "policy/agents", at: "/", ready: says("model runs on this machine") }] },
   { gate: "6a-ui-review", shots: [{ name: "screen-ui-review", page: "f/tea-shop/gate", gate: true, ready: says("UI review"), height: 1000 }] },
 ];
 if (import.meta.main) { const only = process.argv[3]; await screens(process.argv[2] ?? OUT, only ? SCENES.filter((s) => s.shots.some((x) => x.name.includes(only))) : SCENES, (l) => console.log(l)); }

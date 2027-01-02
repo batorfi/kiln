@@ -42,7 +42,7 @@ If you rename a page in Obsidian, let it change the links as well.
 
 ## Zed
 
-Zed shows the pages as text. To follow links with a click, it needs a small file with settings. KILN shows it to you with `kiln wiki for-zed`, and adds it if you say `--yes`. The part about editors has the details.
+Zed shows the pages as text. To follow links with a click, it needs a small file with settings. KILN shows it to you with `kiln wiki for-zed`, and adds it if you say `--yes`. [Read and write knowledge in Zed](../work-in-your-editor/read-and-write-knowledge-in-zed.md) has the details.
 
 ## Git
 
